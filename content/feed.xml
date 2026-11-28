@@ -10,7 +10,136 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 28 Nov 2026 12:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 28 Nov 2026 20:09:00 +0000</lastBuildDate>
+
+      <item>
+      <title><![CDATA[Your LLM App Has No Test Suite — LangSmith's evaluate() Runs Your Chain Against a Fixed Dataset and Surfaces Regressions Before They Ship]]></title>
+      <link>https://cloudcodetree.com/ai-news/2026-11-28-07-langsmith-dataset-evaluators-ci-llm-regression-testing</link>
+      <guid isPermaLink="false">2026-11-28-07-langsmith-dataset-evaluators-ci-llm-regression-testing</guid>
+      <pubDate>Sat, 28 Nov 2026 20:09:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <description><![CDATA[LangSmith lets you run your chain against a labeled test dataset, score each output, and assert on mean quality in CI — no production traffic needed to catch regressions before they ship.]]></description>
+      <category>AI</category>
+      <category>Workflow</category>
+      <category>Developer Tools</category>
+      <category>Agents</category>
+      <category>Building AI Products</category>
+      <content:encoded><![CDATA[**Run your LLM chain against a fixed labeled dataset, score each output, and assert on mean quality in CI — catches prompt regressions before they reach users, no production traffic required.**
+
+Most LLM app testing is anecdotal: you run some prompts by hand and judge whether the output "looks right." LangSmith's offline evaluation loop formalizes that into a reproducible dataset + scorer + assertion that runs in CI.
+
+**What you'll be able to do after this:**
+- Run your LLM chain against a fixed labeled dataset and get a scored report per row
+- Write custom evaluators (deterministic or LLM-as-judge) that fit your quality criteria
+- Block deploys when mean output quality drops below a threshold
+
+**The basic loop:**
+
+```python
+from langsmith import Client
+
+client = Client()
+
+# 1. Upload labeled examples you've verified by hand
+dataset = client.create_dataset("my-llm-eval", description="...")
+client.create_examples(
+    inputs=[{"question": "What is the capital of France?"}],
+    outputs=[{"answer": "Paris"}],
+    dataset_id=dataset.id,
+)
+
+# 2. Write a scorer
+def exact_match(run, example):
+    return {"score": 1.0 if run.outputs["answer"] == example.outputs["answer"] else 0.0}
+
+# 3. Run the eval
+results = client.evaluate(
+    chain,
+    data="my-llm-eval",
+    evaluators=[exact_match],
+    experiment_prefix="ci-run",
+)
+
+# 4. Assert in CI
+assert results.stats["score"]["mean"] >= 0.85, "Quality regression detected"
+```
+
+**Using an LLM as the scorer:** For semantic quality (relevance, correctness, tone), pass a Claude call that returns `{"score": 0–1, "reasoning": "..."}`. Always request reasoning — it makes regressions debuggable. For CI gates, prefer deterministic scorers (exact match, keyword presence, word count) for speed and cost; run LLM judges on a sampled subset.
+
+LangSmith's experiment view diffs each run against the baseline, so you can see which test cases regressed, not just the aggregate.
+
+**What fails in practice:**
+- Getting 50 labeled examples is work upfront, and labels drift as your app evolves — budget for periodic re-labeling.
+- LangSmith requires a hosted API key; the free tier caps at 5,000 runs per month. Self-hosting is enterprise-only. For an open-source alternative, [Langfuse](https://langfuse.com) has a comparable evaluation API and runs in Docker.
+- LLM-as-judge scorers are subject to position bias and inconsistency — validate judge accuracy against human labels before trusting a CI gate built on them alone.
+
+**Sources:** [DigitalOcean: LangSmith debugging & evaluation tutorial](https://www.digitalocean.com/community/tutorials/langsmith-debudding-evaluating-llm-agents) · [LangChain observability & evaluation tutorial](https://docs.langchain.com/langsmith/observability-llm-tutorial.md) · [DataCamp: LangSmith vs Langfuse comparison](https://www.datacamp.com/blog/langfuse-vs-langsmith)
+]]></content:encoded>
+    </item>
+
+      <item>
+      <title><![CDATA[Your LangGraph Agent Forgets Every Conversation the Moment the Process Restarts — Swap MemorySaver for PostgresSaver to Persist Thread State Across Deploys]]></title>
+      <link>https://cloudcodetree.com/ai-news/2026-11-28-06-langgraph-checkpointer-memorysaver-postgres-persistent-agent-memory</link>
+      <guid isPermaLink="false">2026-11-28-06-langgraph-checkpointer-memorysaver-postgres-persistent-agent-memory</guid>
+      <pubDate>Sat, 28 Nov 2026 20:08:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <description><![CDATA[LangGraph's MemorySaver stores checkpoints in RAM and loses them on restart. PostgresSaver writes each turn to Postgres; the same thread_id resumes any conversation across deploys.]]></description>
+      <category>AI</category>
+      <category>Tutorial</category>
+      <category>Agents</category>
+      <category>Best Practices</category>
+      <category>Building AI Products</category>
+      <content:encoded><![CDATA[**LangGraph's MemorySaver is in-process and volatile — your agent forgets every conversation on restart. PostgresSaver writes each turn to a Postgres table; the same thread_id resumes any conversation across deploys.**
+
+**What you'll be able to do after this:**
+- Persist agent conversation state across process restarts and redeploys
+- Migrate from development (MemorySaver) to production (PostgresSaver) with no changes to agent logic
+- Resume any conversation thread by passing the same thread_id you used to start it
+
+LangGraph's checkpointer API separates _what the agent does_ from _where it stores state_. `MemorySaver` is the development default: zero config, runs in RAM, gone on restart. For production, `langgraph-checkpoint-postgres` swaps in a Postgres table without changing your graph.
+
+**Install:**
+
+```bash
+pip install langgraph langgraph-checkpoint-postgres "psycopg[binary,pool]"
+```
+
+**Wire it up:**
+
+```python
+from langgraph.checkpoint.postgres import PostgresSaver
+from psycopg_pool import ConnectionPool
+
+pool = ConnectionPool(DB_URI)
+checkpointer = PostgresSaver(pool)
+checkpointer.setup()   # creates the checkpoint table once
+
+graph = builder.compile(checkpointer=checkpointer)
+```
+
+**Use thread_id to resume conversations:**
+
+```python
+config = {"configurable": {"thread_id": "user-123-session-abc"}}
+
+# First message
+result = graph.invoke({"messages": [HumanMessage("What's the capital of France?")]}, config)
+
+# A week later — same thread_id, same conversation history
+result = graph.invoke({"messages": [HumanMessage("And what's the population?")]}, config)
+```
+
+MemorySaver and PostgresSaver share the same `compile(checkpointer=...)` interface, so dev-to-prod is a one-line change.
+
+**What breaks in production:**
+- Checkpoint rows accumulate indefinitely. Add a cron to delete threads older than N days.
+- PostgresSaver opens a connection per step by default — use a connection pool (as above) for production load; the pool example from the official docs is the right starting point.
+- For async graphs, use `AsyncPostgresSaver` from `langgraph.checkpoint.postgres.aio` — same API, non-blocking I/O.
+- The checkpointer persists the full state graph at every step. For long conversations, row sizes grow; prune state keys you no longer need or compress before storing.
+
+**Sources:** [LangGraph add-memory docs](https://docs.langchain.com/oss/python/langgraph/add-memory/) · [langgraph-checkpoint-postgres PyPI](https://pypi.org/project/langgraph-checkpoint-postgres/) · [DigitalOcean: LangGraph + Mem0 integration tutorial](https://digitalocean.com/community/tutorials/langgraph-mem0-integration-long-term-ai-memory)
+]]></content:encoded>
+    </item>
 
       <item>
       <title><![CDATA[Your FastMCP Server Restarts Every Claude Code Session and Lives on Your Machine — Four Lines Move It to Streamable HTTP and Let Anyone on Your Team Connect]]></title>
@@ -6269,123 +6398,10 @@ No arguments audits the working directory. Target a specific file:
 ]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[Your FAISS Index Lives in RAM and Disappears at Process Exit — ChromaDB's `PersistentClient` Survives Restarts and Grows Without Reloading All Documents]]></title>
-    <link>https://docs.trychroma.com/getting-started</link>
-    <guid isPermaLink="false">2026-11-11-01-chromadb-persistent-client-local-vector-store-rag-dev</guid>
-    <pubDate>Wed, 11 Nov 2026 04:10:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>RAG</category>
-    <category>Vectors</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[chromadb.PersistentClient(path="./chroma_db") stores your vector collection to SQLite on disk; add documents across runs, query them, and migrate to a server without changing your collection code.]]></description>
-    <content:encoded><![CDATA[**`chromadb.PersistentClient(path="./chroma_db")` stores your vector collection to SQLite on disk — add documents incrementally across script runs and migrate to a production server without touching your query code.**
-
-**What you'll be able to do after this:** persist a vector store between runs, add documents incrementally without reloading all embeddings, and move from local dev to a hosted Chroma server when you outgrow single-process storage.
-
-**Three takeaways:**
-- Use `EphemeralClient()` for in-memory test fixtures, `PersistentClient(path=...)` for anything that needs to survive a restart
-- Use `get_or_create_collection()` instead of `create_collection()` — it's idempotent and safe to call on every run
-- Production migration is one line: swap `PersistentClient(...)` for `HttpClient(host=..., port=8000)` — your collection name, add, and query code stay the same
-
-**Walk-through:**
-
-```bash
-pip install chromadb sentence-transformers
-```
-
-```python
-import chromadb
-from chromadb.utils import embedding_functions
-
-ef = embedding_functions.SentenceTransformerEmbeddingFunction(
-    model_name="all-MiniLM-L6-v2"
-)
-
-# Local SQLite persistence — data survives process exit
-client = chromadb.PersistentClient(path="./chroma_db")
-
-# Idempotent — safe to call each run
-collection = client.get_or_create_collection(name="docs", embedding_function=ef)
-
-# add() skips duplicate IDs; use upsert() to overwrite
-collection.add(
-    documents=["Chroma stores vectors in SQLite on disk."],
-    ids=["doc-1"]
-)
-
-results = collection.query(query_texts=["local vector storage"], n_results=1)
-print(results["documents"])
-```
-
-**Production migration:** When you need concurrent access or remote storage, run `chroma run --path ./chroma_db` to start the Chroma server, then swap the client:
-
-```python
-client = chromadb.HttpClient(host="localhost", port=8000)
-# collection.add() and collection.query() code unchanged
-```
-
-**Gotcha — SQLite version:** Chroma requires SQLite ≥ 3.35. If you hit a `RuntimeError` about SQLite, run `python -c "import sqlite3; print(sqlite3.sqlite_version)"`. Python 3.11 ships a newer SQLite than 3.9 on most Linux distros; upgrading Python is usually the fix. Alternatively, `pip install pysqlite3-binary` overrides the system version.
-
-**Where FAISS still wins:** FAISS is faster for large-scale ANN search and doesn't need a separate process for multi-writer concurrency. Use Chroma when you want metadata filtering, incremental adds, or the HTTP server handoff — it trades raw ANN throughput for a more usable operational model.
-
-**Sources:** [ChromaDB docs — Getting Started](https://docs.trychroma.com/getting-started) · [DataCamp ChromaDB step-by-step tutorial](https://www.datacamp.com/tutorial/chromadb-tutorial-step-by-step-guide) · [Local RAG with ChromaDB + Ollama — BestLLMFor](https://bestllmfor.com/guide/rag-chromadb-ollama-python/)
-]]></content:encoded>
-  </item>
+  
 
 
-
-  <item>
-    <title><![CDATA[Your Claude Code Session Hangs Forever When an Unattended Agent Hits a Permission Prompt — `denyInsteadOfPrompting` Makes It Fail Fast Instead]]></title>
-    <link>https://cloudcodetree.com/ai-news/2026-11-10-06-claude-code-deny-instead-of-prompting-headless-unattended</link>
-    <guid isPermaLink="false">2026-11-10-06-claude-code-deny-instead-of-prompting-headless-unattended</guid>
-    <pubDate>Tue, 10 Nov 2026 20:14:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Set "denyInsteadOfPrompting": true under permissions in .claude/settings.json to convert any unapproved tool call into an immediate denial rather than an indefinite hang during unattended or CI runs.]]></description>
-    <content:encoded><![CDATA[**Set `"denyInsteadOfPrompting": true` under `permissions` in `.claude/settings.json` to convert any unapproved tool call into an immediate denial rather than an indefinite hang during unattended or CI runs.**
-
-By default, when Claude Code hits a tool call it hasn't been given explicit permission for, it pauses and waits for you to approve or deny it. In an interactive session that's correct. In a background agent, a subagent, or a CI step — it means the process hangs indefinitely, often for hours, until someone notices the terminal.
-
-`permissions.denyInsteadOfPrompting`, added in v2.1.319, converts that pause into a fast failure: the call is denied immediately, the turn continues with an error result visible to Claude, and the agent can either recover or report cleanly.
-
-**Configuration:**
-
-```json
-// .claude/settings.json (project-level) or ~/.claude/settings.json (user-level)
-{
-  "permissions": {
-    "denyInsteadOfPrompting": true,
-    "allow": [
-      "Bash(npm test:*)",
-      "Bash(git status:*)",
-      "Read(**)"
-    ]
-  }
-}
-```
-
-Explicit `allow` rules are unaffected — those calls still execute without prompting or denial. Only calls that *would have asked* get denied instead.
-
-**Side effects to plan for:**
-
-- The `/ask` tool is unavailable with this setting on. Claude cannot pause to request confirmation; it must commit to a direction or report that it cannot proceed.
-- MCP elicitation requests are cancelled automatically, unless you have an `Elicitation` hook that answers them programmatically.
-
-**When to use it:** Any unattended agent that must fail fast rather than hang: CI validation runs, scheduled agents, backend automation triggered by webhooks. It also surfaces permission gaps quickly during development — run your agent once against a new task, watch what it tries to do, and add allow rules for the legitimate calls.
-
-**Limits:** The setting does not change which calls require approval — it only changes the response when approval is missing. Explicit allow rules always take precedence; this setting only fires when no matching allow or deny rule applies.
-
-**Sources:** [SmartScope: denyInsteadOfPrompting (v2.1.319)](https://smartscope.blog/en/blog/claude-code-automatic-permission-prompt-denial-denyinsteadofprompting-v2-2026/) · [DevelopersDigest: Deny Instead of Prompting](https://www.developersdigest.tech/blog/claude-code-deny-instead-of-prompting-2026) · [AgentPatterns: Deny-Fallback Permissions for Unattended Agents](https://agentpatterns.ai/patterns/agent-design/deny-fallback-unattended-permissions/)
-]]></content:encoded>
-  </item>
-
+  
   
   
   
