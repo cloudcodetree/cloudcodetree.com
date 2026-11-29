@@ -10,7 +10,160 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sun, 29 Nov 2026 04:12:00 +0000</lastBuildDate>
+    <lastBuildDate>Sun, 29 Nov 2026 12:05:00 +0000</lastBuildDate>
+
+
+  <item>
+  <title><![CDATA[Your Claude Agent Overshoots the Context Limit Mid-Run — The Token Counting API Checks Request Size Before the Call]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-29-04-anthropic-token-counting-api-preflight-context-overflow-guard</link>
+  <guid isPermaLink="false">2026-11-29-04-anthropic-token-counting-api-preflight-context-overflow-guard</guid>
+  <pubDate>Sun, 29 Nov 2026 12:05:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[Call count_tokens before sending large requests — it's free, doesn't consume generation quota, and tells you whether you'll hit the context ceiling before the real call fails.]]></description>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**Before an agent turn that accumulates tools, documents, and history, call `count_tokens` to check whether you're about to overflow the context limit — the endpoint is free, runs on its own rate limit, and doesn't consume any generation quota.**
+
+Your agent accumulates conversation history, tool schemas, and document context across turns. At some point one of those turns overshoots the model's context limit, the API returns an error, and you're stuck retrying with a truncated prompt you assembled under pressure.
+
+The token counting endpoint gives you a preflight check. Send the same request you'd pass to `messages.create` — with tools, images, documents, `cache_control` blocks included — and get back an approximate count before spending a generation call.
+
+**Python SDK:**
+```python
+from anthropic import Anthropic
+
+client = Anthropic()
+response = client.messages.count_tokens(
+    model="claude-sonnet-4-6",
+    system="You are a helpful assistant.",
+    tools=[...],      # include your full tool list
+    messages=[...]    # include the full accumulated history
+)
+print(response.input_tokens)  # approximate token count
+```
+
+**Rate limits and cost:** Token counting has its own separate rate limit — not shared with `messages.create` — so preflight calls don't eat into your generation quota. The count endpoint is not billed.
+
+**Practical pattern in an agent loop:**
+```python
+MODEL_MAX = 200_000  # for claude-sonnet-4-6
+OUTPUT_BUDGET = 4_096  # your max_tokens for the response
+
+count = client.messages.count_tokens(
+    model=model, system=system, tools=tools, messages=messages
+).input_tokens
+
+if count > MODEL_MAX - OUTPUT_BUDGET:
+    # truncate oldest non-essential messages before proceeding
+    messages = truncate_history(messages, target_tokens=MODEL_MAX - OUTPUT_BUDGET - 2000)
+```
+
+**What it won't tell you:** The count is approximate — per Anthropic's docs, the actual input token count may differ slightly. Including `cache_control` blocks in the count request is correct for size estimation, but actual cache hits only happen on the real `messages.create` call, not on the preflight count. Don't use the preflight count to predict cache savings.
+
+**Limit:** The endpoint returns a single `input_tokens` field with no breakdown by message or block, so you can't use it to find which part of the history is bloating the request — that requires manual instrumentation.
+
+**Sources:** [Anthropic token counting docs](https://platform.claude.com/docs/en/build-with-claude/token-counting) · [Token counting API reference](https://platform.claude.com/docs/en/api/http/beta/messages/count_tokens) · [LiteLLM: Anthropic count tokens](https://docs.litellm.ai/docs/anthropic_count_tokens)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[What's in the Claude Design to Claude Code Handoff Bundle (and What You Need to Add Before Starting)]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-29-05-claude-design-handoff-bundle-contents-handoff-md-claude-code</link>
+  <guid isPermaLink="false">2026-11-29-05-claude-design-handoff-bundle-contents-handoff-md-claude-code</guid>
+  <pubDate>Sun, 29 Nov 2026 12:04:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[The Claude Design handoff bundle carries design tokens, component specs, and interaction notes — but not your existing component library. Add a HANDOFF.md that closes that gap before Claude Code starts.]]></description>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>Design</category>
+  <category>Claude Design</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**The Claude Design handoff bundle carries tokens, layout hierarchy, and interaction notes — but nothing about your existing codebase. Without a bridging file, Claude Code generates new components instead of using the ones you already have.**
+
+**What you'll be able to do after this:**
+- Know exactly what the bundle contains and what it misses
+- Write a `HANDOFF.md` that tells Claude Code which existing components to use
+- Avoid the "Claude Code ignores the design system and starts from scratch" failure mode
+
+## What the bundle contains
+
+In Claude Design: **Export menu → "Handoff to Claude Code…"** packages:
+
+- **Design tokens** — colors, spacing, typography values from the design
+- **Component specifications** — layout hierarchy, element relationships, nesting structure
+- **Interaction notes** — hover states, transitions captured by the design tool
+- **Reference assets** — exported images and icons
+
+What it **doesn't** contain: any reference to your codebase's existing component library. The bundle is generated from the design in isolation. If your app already has a `<Button variant="primary">`, Claude Code won't know to use it — it will generate a new one from the spec.
+
+## The fix: add a HANDOFF.md
+
+Place this file in your project root (or wherever you unzip the bundle) before starting Claude Code:
+
+```markdown
+# Design handoff — [feature name]
+
+## Use existing components (not generated ones)
+- Buttons: `<Button>` from `@/components/ui/button` — all variants covered
+- Form fields: `<Input>`, `<Label>` from `@/components/ui/form`
+- Modals: `<Dialog>` from `@/components/ui/dialog`
+
+## Design token mapping
+The bundle uses Claude Design token names. Map to your tokens:
+- `color.brand.primary` → `--color-brand` in your CSS vars
+- `spacing.4` → `1rem` (your existing spacing scale)
+
+## Known gaps (from preflight check)
+- Mobile at 375px: horizontal overflow in the nav — fix before implementing
+- Dark mode: bundle tokens have no dark-mode variants yet
+
+## Interaction behavior not in the spec
+- Form submission: show inline error per field (spec shows static error state only)
+- Modal close: also closes on Escape key (not visible in the design)
+```
+
+Start the Claude Code session with: **"Open HANDOFF.md and implement the design per its instructions."**
+
+## The fundamental limitation
+
+The bundle is a static snapshot. Revise the design in Claude Design and the handoff is stale — there is no live binding. When a spec goes stale, Claude Code implements against the old design. The workflow is: revise → re-export → update `HANDOFF.md` → new Claude Code session.
+
+**Sources:** [DEV.to: Bridging Claude Design and Claude Code](https://dev.to/hrekov/bridging-claude-design-and-claude-code-3jbk) · [issoh.co.jp: Claude Design handoff steps (June 2026)](https://www.issoh.co.jp/tech/details/12682/) · [UX Planet: design handoff with Claude Code](https://uxplanet.org/design-handoff-with-claude-code-fdaf477e4a0c) · [Claude tutorials: using Claude Design](https://claude.com/resources/tutorials/using-claude-design-for-prototypes-and-ux)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[VS Code 1.146 Removes the Local Harness in February 2027 — Audit Your Agent Customizations Before the Cutover]]></title>
+  <link>https://github.blog/changelog/2026-11-16-vs-code-retires-the-local-harness-in-february-2027</link>
+  <guid isPermaLink="false">2026-11-29-03-vscode-1146-local-harness-deprecation-february-2027-migrate-copilot</guid>
+  <pubDate>Sun, 29 Nov 2026 12:03:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[VS Code 1.146 (Nov 11) deprecated the Local harness for agent sessions; it disappears in February 2027. Migrate to the Copilot harness now — customization migration is manual and not automatic.]]></description>
+  <category>AI</category>
+  <category>News</category>
+  <category>Developer Tools</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**VS Code 1.146 (released November 11) deprecated the Local harness for agent sessions, with removal scheduled for February 2027. The Copilot harness replaced it as the default for new sessions in 1.143.**
+
+The Local harness let agent sessions run without routing through Copilot. With 1.146, it enters a three-month deprecation window before being removed in February 2027.
+
+**What you need to do before February:**
+
+1. Open a new agent session in VS Code and switch Session Target to **Copilot**
+2. Check whether agent customizations you rely on — custom skills, task overrides, session-level tool configurations — work under the Copilot harness
+3. If your organization uses `vscode.temporaryDefaultToLocalHarness` to hold onto the Local harness, that setting is also being removed
+
+**The main friction:** Switching harnesses doesn't automatically convert existing configurations. Migration is manual — you need to inventory what you've built on the Local harness and replicate it in the Copilot context before the deadline.
+
+**Enterprise note:** If your organization already restricts non-Copilot harnesses via managed Copilot policies, the Local harness may already be invisible in your sessions. Check via Help → Developer Tools → Console for blocked-harness log entries.
+
+**Why it matters:** February is a hard deadline. Teams with automation or CI-integrated agent sessions built around Local harness behavior need to test on the Copilot harness now, while the Local harness is still available as a fallback. Discovering an incompatibility after the removal has no workaround.
+
+**Sources:** [VS Code retires Local harness — GitHub Changelog](https://github.blog/changelog/2026-11-16-vs-code-retires-the-local-harness-in-february-2027) · [VS Code Copilot harness blog](https://code.visualstudio.com/blogs/2026/11/18/copilot-harness) · [VS Code 1.146 overview — AI TLDR](https://ai-tldr.dev/releases/microsoft-vscode-1-146/)
+]]></content:encoded>
+  </item>
 
       <item>
       <title><![CDATA[Your Script Calls Claude in a Loop and Hits Rate Limits Every Time — The Message Batches API Queues All 500 at Once and Anthropic Reports 50% Lower Cost]]></title>
@@ -6349,155 +6502,9 @@ When compacting, preserve: the current task goal, any architecture decisions mad
 ]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[Your Fine-Tuned Model Is on the Hub but Calling It Means Spinning Up vLLM — Hugging Face Inference Endpoints Deploys a Managed Production API in Four Lines]]></title>
-    <link>https://huggingface.co/docs/inference-endpoints/quick_start</link>
-    <guid isPermaLink="false">2026-11-11-06-huggingface-inference-endpoints-deploy-hub-model-managed-api</guid>
-    <pubDate>Wed, 11 Nov 2026 20:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Self-Hosting</category>
-    <category>HuggingFace</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Hugging Face Inference Endpoints deploys any Hub model to a private production API backed by vLLM without managing Docker, GPU drivers, or autoscaling yourself.]]></description>
-    <content:encoded><![CDATA[**What you'll be able to do after this:** deploy any Hugging Face Hub model — including your own fine-tuned adapters — to a private HTTPS production endpoint backed by vLLM, without managing servers.
-
-You fine-tuned a Llama adapter, pushed it to the Hub, and now you need an API. The usual next step is spinning up vLLM on a VM, writing a Dockerfile, managing GPU memory, and handling autoscaling. Inference Endpoints skips all of that.
-
-**Three takeaways before you start:**
-- **vLLM is the standard engine** for chat/instruction models. The platform also supports SGLang and llama.cpp — select the one that matches your architecture.
-- **Private by default:** every request requires a Hugging Face token as `Authorization: Bearer`, TLS in transit. Set `type: "public"` only if you need unauthenticated access.
-- **Dedicated endpoints bill per hour from creation**, not per request. The Serverless Inference API is for prototyping only.
-
-**Deploy via the Python SDK:**
-```python
-from huggingface_hub import create_inference_endpoint
-
-endpoint = create_inference_endpoint(
-    "my-llama-endpoint",
-    repository="your-username/your-fine-tuned-model",
-    framework="pytorch",
-    task="text-generation",
-    accelerator="gpu",
-    vendor="aws",
-    region="us-east-1",
-    instance_type="nvidia-a10g",
-    instance_size="x1",
-    min_replica=0,   # scale to zero when idle
-    max_replica=1,
-)
-endpoint.wait()   # blocks until RUNNING
-print(endpoint.url)
-```
-
-Then call it like any OpenAI-compatible endpoint:
-```python
-from openai import OpenAI
-client = OpenAI(base_url=endpoint.url + "/v1", api_key="hf_…")
-resp = client.chat.completions.create(model="tgi", messages=[…])
-```
-
-**UI route:** open your model on Hub, click **Deploy → Inference Endpoints**, pick hardware, click **Create**. Faster for one-offs; use the SDK for anything you want to reproduce or tear down in CI.
-
-**Limit:** `min_replica=0` eliminates idle cost but the first request after scale-down takes ~30 seconds to cold-start. If first-hit latency matters, set `min_replica=1` and accept the per-hour cost (~$1/hr on an A10G). A forgotten endpoint at that rate adds up: set billing alerts.
-
-**Sources:** [Inference Endpoints quickstart — huggingface.co](https://huggingface.co/docs/inference-endpoints/quick_start) · [Hub Python Library guide — huggingface.co](https://huggingface.co/docs/huggingface_hub/guides/inference_endpoints) · [LLM deployment guide (independent) — premai.io](https://www.premai.io/blog/llm-docker-deployment-complete-production-guide-2026/)
-]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your MCP Tools Run Fine Against Claude but Break in CI Because Nothing Tested Them Without a Live Session — MCP Inspector and In-Memory Transports Fix That]]></title>
-    <link>https://cloudcodetree.com/ai-news/2026-11-11-05-mcp-inspector-in-memory-transport-unit-test-ci</link>
-    <guid isPermaLink="false">2026-11-11-05-mcp-inspector-in-memory-transport-unit-test-ci</guid>
-    <pubDate>Wed, 11 Nov 2026 12:11:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>MCP</category>
-    <category>Developer Tools</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[npx @modelcontextprotocol/inspector lets you call any MCP tool interactively without a live Claude session; Vitest + in-memory transports run the same calls headlessly in CI.]]></description>
-    <content:encoded><![CDATA[**`npx @modelcontextprotocol/inspector` lets you call any MCP tool interactively without a live Claude session; Vitest + in-memory transports run the same calls headlessly in your CI pipeline.**
-
-Every MCP server you ship has the same gap: you test the tool handler logic in isolation, then test it against a live Claude session, but nothing tests the full protocol layer without Claude. Two tools close that gap.
-
-**MCP Inspector — visual and CLI tester**
-
-```bash
-npx -y @modelcontextprotocol/inspector tsx src/index.ts
-```
-
-Opens a browser UI where you fire tool calls, inspect input/output schemas, and read raw JSON-RPC traffic. For CI, `--cli` mode runs a single call and exits:
-
-```bash
-npx @modelcontextprotocol/inspector --cli tsx src/index.ts \
-  --tool myTool --args '{"key":"value"}'
-```
-
-**In-memory transport for unit tests — no process spawning, no live Claude**
-
-The MCP TypeScript SDK includes `InMemoryTransport`, which connects a test client directly to your server without stdio or HTTP:
-
-```typescript
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { createServer } from "./server.js";
-
-const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-const server = createServer();
-await server.connect(serverTransport);
-const client = new Client({ name: "test", version: "1.0" }, {});
-await client.connect(clientTransport);
-const result = await client.callTool({ name: "myTool", arguments: { key: "value" } });
-expect(result.content[0].text).toBe("expected output");
-```
-
-`createLinkedPair()` wires client and server in memory — the full MCP protocol runs but no stdio or HTTP is involved. Add this to your Vitest suite and your MCP tools now have regression tests that run in milliseconds.
-
-**What this won't catch:** Neither the Inspector nor in-memory tests simulate multi-turn agent context, tool chaining across sessions, or how Claude decides which tool to call. Those need real integration tests against a Claude session — the Inspector is for protocol-layer correctness, not agent behavior.
-
-**Sources:** [MCP Inspector — modelcontextprotocol.io](https://modelcontextprotocol.io/docs/tools/inspector) · [MCP TypeScript SDK](https://github.com/modelcontextprotocol/typescript-sdk) · [MCP Server Testing and Quality Assurance — Daniel Vaughan](https://codex.danielvaughan.com/2026/05/26/mcp-server-testing-quality-assurance-unit-integration-inspector/)
-]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your SFT Fine-Tune Gives Generic Answers Because the Model Never Learned Your Domain — Continual Pre-Training on Raw Text First Changes That]]></title>
-    <link>https://unsloth.ai/blog/contpretraining</link>
-    <guid isPermaLink="false">2026-11-11-04-continual-pretraining-raw-text-domain-adaptation-unsloth-cpt</guid>
-    <pubDate>Wed, 11 Nov 2026 12:10:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Fine-Tuning</category>
-    <category>HuggingFace</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Run Unsloth's CPT Text Completion notebook to adapt a base model to your domain on raw text before instruction fine-tuning — no labels needed, just documents.]]></description>
-    <content:encoded><![CDATA[**Before fine-tuning on Q&A pairs, adapt the base model's weights to your domain with CPT — Unsloth's Text Completion notebook handles it in one Colab run on raw text, no labels needed.**
-
-**What you'll be able to do after this:**
-Run a continual pre-training (CPT) pass that teaches a base model your domain's vocabulary, writing patterns, and facts, so subsequent instruction fine-tuning starts from genuine domain knowledge rather than patching over ignorance.
-
-- **CPT keeps the original next-token prediction objective** — you feed raw documents (legal filings, codebase, medical notes); every token becomes a training target; no instruction format needed
-- **For CPT, full fine-tuning outperforms LoRA** — Unsloth's team reports that LoRA adapters underperform full-weight training on CPT tasks, the opposite of the typical SFT recommendation
-- **The right sequence:** CPT on raw domain text → SFT on instruction pairs → optional DPO/ORPO for alignment
-
-**Walk-through (Unsloth Text Completion Colab):**
-
-1. Install: `pip install unsloth`
-2. Open [Unsloth's CPT blog and notebook links](https://unsloth.ai/blog/contpretraining)
-3. Load a **base model** (not a chat model) with `FastLanguageModel.from_pretrained`
-4. Format your corpus as `{"text": "raw document text"}` — no system prompt, no alpaca template
-5. Use `DataCollatorForLanguageModeling(mlm=False)` for the standard CLM objective (train on all tokens)
-6. Train with the full model weights — `use_gradient_checkpointing=True` to stay within VRAM
-7. Save the CPT checkpoint, then run a normal SFT instruction-tuning pass on top
-
-**Where this costs you:** Full fine-tuning at the CPT step — not LoRA — requires significantly more VRAM. Unsloth's Mistral 7B example needs at least 24 GB for 4-bit, more for 16-bit. Free Colab T4 (16 GB) limits you to smaller models or quantized CPT, which Unsloth flags as lower quality than full CPT. LoRA CPT is still better than skipping CPT entirely when VRAM is constrained.
-
-**Sources:** [Unsloth CPT blog + notebooks](https://unsloth.ai/blog/contpretraining) · [Unsloth CPT docs](https://docs.unsloth.ai/basics/continued-pretraining) · [Continuing Pre-Training on Raw Text — Chris McCormick ML](https://mccormickml.com/2025/01/18/continuing-pre-training-on-raw-text/)
-]]></content:encoded>
-  </item>
-
+  
+  
+  
   
   
   
