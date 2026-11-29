@@ -10,8 +10,131 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sun, 29 Nov 2026 12:05:00 +0000</lastBuildDate>
+    <lastBuildDate>Sun, 29 Nov 2026 20:04:00 +0000</lastBuildDate>
 
+
+  <item>
+  <title><![CDATA[Your Document Q&A Returns Claims With No Source — The Citations API Returns the Exact Sentence It Pulled]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-29-07-anthropic-citations-api-document-grounding-exact-sentences</link>
+  <guid isPermaLink="false">2026-11-29-07-anthropic-citations-api-document-grounding-exact-sentences</guid>
+  <pubDate>Sun, 29 Nov 2026 20:04:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[Add "citations": {"enabled": true} to any document content block and Claude returns the exact sentence-level passages that back each claim — no prompt engineering, no post-processing.]]></description>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Agents</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**Add `"citations": {"enabled": true}` to any document content block and Claude returns the exact sentence-level passages that back each claim — no prompt engineering, no post-processing, no guessing which chunk was used.**
+
+RAG pipelines typically return an answer alongside "retrieved chunks." The reader has to trust that the chunks are related to the answer; there's no structured link between a specific claim and the sentence that supports it. The Citations API solves that at the API level.
+
+**Setup:**
+```python
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    messages=[{
+        "role": "user",
+        "content": [
+            {
+                "type": "document",
+                "source": {"type": "text", "media_type": "text/plain", "data": "Refunds take 5 business days..."},
+                "citations": {"enabled": True}
+            },
+            {"type": "text", "text": "What is the refund policy?"}
+        ]
+    }]
+)
+```
+
+The response contains `content` blocks of type `text` and `citations_delta`. Each citation block carries the referenced start/end character position in the original document, so you can highlight exact passages in a UI.
+
+**Works with:** files uploaded via the Files API (`source.type: "file"`, `source.file_id: "..."`), base64 PDFs, and plain-text documents. Also compatible with prompt caching and batch processing.
+
+**Limits:**
+- Cannot be combined with `structured_output` — returns a 400. If you need both, see [LangChain's `.with_structured_output()` with citations](https://cloudcodetree.com/ai-news/2026-11-07-05-langchain-cited-answer-structured-output-rag-citations).
+- Citation blocks add overhead to response size; for large documents with many retrieved chunks the citation payload can be large.
+- Supported on current Claude 5.x models on the Anthropic API, Bedrock, and Vertex. Check the docs for the full model list — not all versions support it.
+
+**Sources:** [Citations — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/citations) · [Citations cookbook — platform.claude.com](https://platform.claude.com/cookbook/misc-using-citations) · [Citations API and PDF support in Bedrock — aws.amazon.com](https://aws.amazon.com/about-aws/whats-new/2025/06/citations-api-pdf-claude-models-amazon-bedrock/) · [Citations — PromptLayer](https://www.promptlayer.com/glossary/claude-citations)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Claude Sonnet 4.5 Retires Tomorrow — Run Grep for the Model ID Before November 30]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-29-06-claude-sonnet-4-5-november-30-retirement-migrate-sonnet-5-5</link>
+  <guid isPermaLink="false">2026-11-29-06-claude-sonnet-4-5-november-30-retirement-migrate-sonnet-5-5</guid>
+  <pubDate>Sun, 29 Nov 2026 20:03:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[claude-sonnet-4-5 and its versioned ID retire November 30 — same day as Opus 4.8 fast mode. Run the grep now; calls fail with no fallback after the deadline.]]></description>
+  <category>AI</category>
+  <category>News</category>
+  <category>LLM</category>
+  <category>Developer Tools</category>
+  <content:encoded><![CDATA[**Two Anthropic API changes land November 30: `claude-sonnet-4-5` retires alongside Opus 4.8 fast mode (covered [yesterday](https://cloudcodetree.com/ai-news/2026-11-28-02-opus-4-8-fast-mode-removal-november-30-error)). If you haven't audited for Sonnet 4.5, do it now — calls to both the versioned ID and the alias fail after the deadline, with no silent fallback.**
+
+```bash
+grep -r "claude-sonnet-4-5\|sonnet-4-5-20250929" ~/.claude/ .claude/ .env* *.json *.yaml 2>/dev/null
+```
+
+Migrate to `claude-sonnet-5-5` or `claude-sonnet-5-5-20251022`. The switch is a model ID change; the API interface is identical.
+
+Side note: Anthropic's [engineering post from November 25](https://anthropic.com/research/migrating-api-to-rust) covers moving the Messages API backend to Rust — Anthropic reports roughly 40–50% CPU reduction per request and 10–20% faster time to first token (figures from the Latent Space podcast, not independently benchmarked). The external API interface is unchanged.
+
+**Why it matters:** The Sonnet 4.5 retirement arrived with 61 days' notice — close to Anthropic's stated floor. If you're on Sonnet 4.5 for cost reasons, verify that Sonnet 5.5 stays within budget before switching.
+
+**Sources:** [Model deprecations — platform.claude.com](https://platform.claude.com/docs/en/about-claude/model-deprecations) · [Sonnet 4.5 retirement — codersera.com](https://codersera.com/blog/claude-sonnet-4-5-retirement-migration-2026/) · [Migrating the Messages API to Rust — anthropic.com](https://anthropic.com/research/migrating-api-to-rust)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Your Local RAG Dev Stack Needs a Vector Database That Starts in One Line — ChromaDB Runs In-Memory or Persistent Without a Server]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-29-08-chromadb-python-vector-database-local-persistent-rag</link>
+  <guid isPermaLink="false">2026-11-29-08-chromadb-python-vector-database-local-persistent-rag</guid>
+  <pubDate>Sun, 29 Nov 2026 20:02:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[ChromaDB persists to SQLite, filters by metadata, and starts with one import — filling the gap between FAISS (no persistence) and pgvector (requires Postgres) for local RAG dev.]]></description>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>RAG</category>
+  <category>Embeddings</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**What you'll be able to do after this:** Store and query embeddings in a persistent local Chroma collection, then swap to an HTTP server for staging — no extra infrastructure required during development.
+
+pgvector (covered [here](https://cloudcodetree.com/ai-news/2026-11-18-01-pgvector-postgresql-vector-search-rag)) requires a running Postgres instance. FAISS (covered [here](https://cloudcodetree.com/ai-news/2026-11-20-03-faiss-index-type-rag-embeddings)) is a pure-compute index with no built-in persistence or metadata filtering. Chroma fills the middle ground: persists to SQLite on disk, filters by metadata, and starts in a single import.
+
+**Three-line quickstart:**
+```python
+import chromadb
+
+client = chromadb.PersistentClient(path="./chroma_db")
+collection = client.get_or_create_collection("docs")
+
+collection.add(
+    ids=["doc1", "doc2"],
+    documents=["Refunds take 5 business days.", "Contact support@example.com."],
+    metadatas=[{"source": "policy"}, {"source": "contact"}]
+)
+
+results = collection.query(query_texts=["how long does a refund take?"], n_results=2)
+print(results["documents"])
+```
+
+Chroma handles embedding internally (default: `all-MiniLM-L6-v2` via sentence-transformers); pass a custom embedding function to use a different model.
+
+**Three persistence modes:**
+- `chromadb.Client()` — in-memory, lost on restart; fine for unit tests
+- `chromadb.PersistentClient(path=…)` — SQLite-backed on disk; the default for local dev
+- `chromadb.HttpClient(host=…)` — connects to a running `chroma run --path ./chroma_db` server; use this in staging and production
+
+**Limits:** The default embedding model loads at startup and runs synchronously — slow for batches over a few hundred documents. For production, pre-compute embeddings with your own pipeline and pass the vectors directly instead of letting Chroma embed at query time. Chroma Cloud is available for hosted production use but not covered here.
+
+**Resource:** [ChromaDB + Python — Real Python](https://realpython.com/chromadb-vector-database) (written for ChromaDB 1.5, Python 3.12+; pinned package versions; covers concepts, PersistentClient, and RAG integration end-to-end)
+
+**Sources:** [ChromaDB + Python — Real Python](https://realpython.com/chromadb-vector-database) · [ChromaDB step-by-step guide — DataCamp](https://www.datacamp.com/tutorial/chromadb-tutorial-step-by-step-guide) · [Getting started — docs.trychroma.com](https://docs.trychroma.com/docs/overview/getting-started)
+]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Claude Agent Overshoots the Context Limit Mid-Run — The Token Counting API Checks Request Size Before the Call]]></title>
@@ -6372,136 +6495,9 @@ Previously, running a non-trivial project in a cloud session meant writing a set
 ]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[OpenAI Acquires Pierre Computer — Trees, Diffs, and Code Storage Are Folding Into Codex]]></title>
-    <link>https://openai.com/index/openai-to-acquire-pierre/</link>
-    <guid isPermaLink="false">2026-11-12-02-openai-acquires-pierre-trees-diffs-codex</guid>
-    <pubDate>Thu, 12 Nov 2026 04:10:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>News</category>
-    <category>Developer Tools</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[OpenAI announced November 4 it will acquire Pierre Computer, whose open-source Trees, Diffs, and Code Storage libraries underpin how Codex navigates and reviews large codebases.]]></description>
-    <content:encoded><![CDATA[**OpenAI announced on November 4 it will acquire Pierre Computer, the maker of Trees, Diffs, and Code Storage — three open-source libraries used in Codex for navigating, reviewing, and storing code.**
-
-Pierre's tools are foundational primitives for AI coding agents that need to understand a whole repository rather than just open files:
-
-- **Trees** — navigates file structures in large codebases, surfacing the parts relevant to a query
-- **Diffs** — reviews code changes in a format AI models can reason over
-- **Code Storage** — a distributed Git backend; OpenAI plans to fold its capabilities directly into Codex
-
-Pierre's open-source projects are reported to remain open source under the acquisition. The deal is subject to regulatory approval; financial terms were not disclosed.
-
-**Why it matters:** the libraries that allow an AI coding agent to reason about a repository at scale — not just open buffers — are now on track to be first-party OpenAI infrastructure. If you build on Codex or use developer tools that depend on Trees/Diffs, the acquisition puts their future roadmap and licensing under OpenAI's direct control. Watch the repositories for any license changes after the deal closes.
-
-**Limit:** "stays open source" is the acquisition announcement's claim, not a finalized license commitment. Verify after close.
-
-**Sources:** [OpenAI announcement](https://openai.com/index/openai-to-acquire-pierre/) · [InfoWorld: OpenAI buys tiny software developer to improve Codex](https://www.infoworld.com/article/4245719/openai-buys-tiny-software-developer-to-improve-codex.html) · [OODALoop brief](https://oodaloop.com/briefs/technology/openai-acquires-developer-tools-startup-pierre-computer-to-scale-codex-code-storage/)
-]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your Dense Retriever Returns the Wrong Chunks When Users Ask Short Questions — HyDE Generates a Hypothetical Answer First and Embeds That Instead]]></title>
-    <link>https://python.langchain.com/docs/templates/hyde</link>
-    <guid isPermaLink="false">2026-11-12-01-hyde-hypothetical-document-embeddings-rag-retrieval</guid>
-    <pubDate>Thu, 12 Nov 2026 04:09:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>RAG</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[HyDE (Hypothetical Document Embeddings) fixes vocabulary mismatch in dense retrieval: embed a generated hypothetical answer rather than the raw query so the vector lands closer to relevant chunks.]]></description>
-    <content:encoded><![CDATA[**What you'll be able to do after this:** convert a dense-retrieval pipeline that struggles with short or ambiguous queries into one that embeds a generated hypothetical answer, narrowing the vocabulary gap between user intent and document phrasing.**
-
-Dense retrieval works well when the query uses the same language as the documents. When users ask "how do I fix this error?" but your docs say "workaround for issue #4231", cosine similarity finds wrong chunks — not because the embedding model is weak, but because the styles don't match.
-
-HyDE (Hypothetical Document Embeddings, Gao et al., [arXiv:2212.10496](https://arxiv.org/abs/2212.10496)) flips the direction: instead of embedding the question, you prompt an LLM to write a fake answer, then embed that. The fake answer uses document-style language even when the query does not, so it lands closer to the right chunks in vector space. The fake document itself is discarded — only its embedding is used.
-
-**Three-bullet takeaway:**
-- Real documents are embedded normally at index time; at query time the LLM writes a hypothetical answer and that gets embedded instead of the raw query.
-- Gains are largest when queries are short and informal but documents are long and formal (API docs, support tickets, legal text). Elastic Search Labs reported a 50% precision improvement on short-query retrieval in Elasticsearch.
-- **Limit:** adds one LLM call per retrieval — budget for the latency and cost. The generated text can also mislead if the LLM writes a confident but wrong hypothetical. For simple keyword lookups, the overhead is rarely worth it.
-
-**LangChain implementation:**
-
-```python
-from langchain.chains import HypotheticalDocumentEmbedder
-from langchain_openai import OpenAIEmbeddings, ChatOpenAI
-from langchain_chroma import Chroma
-
-llm = ChatOpenAI(model="gpt-4o-mini")
-base_embeddings = OpenAIEmbeddings()
-
-# "web_search" is a built-in prompt that tells the LLM
-# to write a paragraph a search result might look like.
-# Other prompt keys: "python_repl", "science", "fiqa", etc.
-hyde_embedder = HypotheticalDocumentEmbedder.from_llm(
-    llm, base_embeddings, "web_search"
-)
-
-# Use it wherever you'd pass a standard Embeddings object
-vectorstore = Chroma.from_documents(docs, embedding=hyde_embedder)
-retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
-
-# At query time, the embedder generates a hypothetical answer
-# and embeds that instead of the raw query string
-docs = retriever.invoke("how do I fix authentication errors?")
-```
-
-The `HypotheticalDocumentEmbedder` wraps any LangChain `Embeddings` object. At index time it embeds real documents normally; at query time it generates a hypothetical answer, embeds that, and runs the similarity search.
-
-**Check your import path:** in LangChain v0.3+, `HypotheticalDocumentEmbedder` lives in `langchain.chains.hyde.base`. Older tutorials may use a different path — verify against the [API reference](https://python.langchain.com/api_reference/_modules/langchain/chains/hyde/base.html) for your installed version.
-
-**Sources:** [LangChain HyDE template docs](https://python.langchain.com/docs/templates/hyde) · [Elastic Search Labs: HyDE in Elasticsearch — 50% precision improvement on short queries](https://www.elastic.co/search-labs/blog/hyde-semantic-search-elasticsearch) · [Original paper — Gao et al. arXiv:2212.10496](https://arxiv.org/abs/2212.10496)
-]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your Claude Code Session Auto-Compacts Mid-Task at 95% Context — Run /compact Yourself at a Natural Break to Control What Gets Summarized Away]]></title>
-    <link>https://code.claude.com/docs/en/context-window</link>
-    <guid isPermaLink="false">2026-11-11-07-claude-code-compact-context-compaction-what-survives</guid>
-    <pubDate>Wed, 11 Nov 2026 20:05:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[/compact summarizes your session and resets the context window; path-scoped CLAUDE.md rules disappear in the summary unless you anchor them in the project root or add a Compact Instructions section.]]></description>
-    <content:encoded><![CDATA[**`/compact` summarizes your Claude Code session and resets the context window — path-scoped `CLAUDE.md` rules disappear in that summary unless you've anchored them in the project root.**
-
-When a Claude Code session runs long — multiple file edits, repeated test runs, large tool outputs — the context fills toward its 200k-token ceiling. Auto-compaction fires automatically at 95% and summarizes the conversation. The problem: it fires mid-task when you least want the interruption, and the summary may drop early instructions you never saved to a file.
-
-The fix: run `/compact` yourself at a natural break between subtasks.
-
-**What survives compaction:**
-- The project-root `CLAUDE.md` and any unscoped rules — re-injected from disk after compaction
-- Your explicit task description and the most recent code snippets
-- Up to five recently modified files Claude touched in the session
-
-**What gets summarized away:**
-- Path-scoped `CLAUDE.md` rules (anything using `paths:` frontmatter). If a rule must persist across compaction, move it to the root `CLAUDE.md` or drop the `paths:` restriction.
-- Detailed instructions from early in the session that weren't saved to a file.
-
-**Steer the summary with a `Compact Instructions` section:**
-```markdown
-## Compact Instructions
-When compacting, preserve: the current task goal, any architecture decisions made this session, and the list of files already edited.
-```
-
-**Pick the right command:**
-- `/compact` — continuing the same task, need breathing room
-- `/clear` — starting a genuinely new task in the same repo
-- `/rewind <N>` — went down the wrong path, undo N turns
-
-**Limit:** compacting a large session is itself a large request and costs proportionally. After a long idle break the prompt cache expires, so the compaction itself is expensive. Compact before stepping away rather than after coming back.
-
-**Sources:** [Explore the context window — code.claude.com](https://code.claude.com/docs/en/context-window) · [Claude Code commands reference](https://code.claude.com/docs/en/commands) · [Claude Code context management — bestagent.dev](https://bestagent.dev/claude-code-context-management-2026/)
-]]></content:encoded>
-  </item>
-
+  
+  
+  
   
   
   
