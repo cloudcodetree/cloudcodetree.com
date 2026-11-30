@@ -10,7 +10,215 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sun, 29 Nov 2026 20:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 30 Nov 2026 04:12:00 +0000</lastBuildDate>
+
+
+  <item>
+  <title><![CDATA[Your Agent Loop Sends the Full 2,000-Token Database Response Back to Claude — Trim Tool Results Before Returning Them]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-30-02-agent-loop-trim-tool-results-context-window-summarize</link>
+  <guid isPermaLink="false">2026-11-30-02-agent-loop-trim-tool-results-context-window-summarize</guid>
+  <pubDate>Mon, 30 Nov 2026 04:12:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[Raw tool output fills your context window fast. Post-process tool results in your agent loop — truncate, extract the signal, or summarize — before returning them as tool_result blocks.]]></description>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Agents</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**Raw tool output fills your context window fast — post-process results in your agent loop before passing them back as `tool_result` blocks, and the same context budget covers three times as many turns.**
+
+When a tool call returns a full database query result, a `git log`, or a grep over 50 files, the raw output enters your context as a `tool_result` block. Five turns of that and you're out of budget — or paying for thousands of tokens of data the agent never needed to see in full. Your agent loop is the right place to fix this, because you have the raw data and the task context before Claude sees either.
+
+## Three patterns
+
+**1. Truncate verbose lists**
+
+The simplest fix. Set a character budget and append a note if you cut:
+
+```python
+def trim(result: str, max_chars: int = 2000) -> str:
+    if len(result) <= max_chars:
+        return result
+    return result[:max_chars] + f"
+
+[truncated — {len(result) - max_chars} chars omitted]"
+```
+
+Log the full result for debugging. Claude can ask for more if it needs it, and usually doesn't.
+
+**2. Extract the signal**
+
+If a tool returns structured data, pull out what the current task needs:
+
+```python
+async def search_codebase(query: str) -> str:
+    raw_matches = await grep_files(query)
+    lines = [l for l in raw_matches.splitlines() if l.strip()]
+    total = len(lines)
+    top = lines[:20]
+    return f"Found {total} matches. Top 20:
+" + "
+".join(top)
+```
+
+A file search that returns 300 matches is usually answered by the first 20.
+
+**3. Summarize with a fast model**
+
+For tool output that doesn't fit a simple rule — long prose, mixed formats, varied structure — route it through a faster/cheaper model before returning:
+
+```python
+async def compress(raw: str, task: str) -> str:
+    resp = await client.messages.create(
+        model="claude-haiku-5-5",
+        max_tokens=256,
+        messages=[{"role": "user", "content":
+            f"Summarize in ≤150 words, focusing on what matters for: {task}
+
+{raw[:8000]}"}]
+    )
+    return resp.content[0].text
+```
+
+A Haiku call costs a small fraction of the tokens you save over three or four subsequent turns.
+
+## When NOT to trim
+
+Don't trim tool results that Claude will work from directly — file content to edit, structured data it needs to parse character-by-character, or output where you don't yet know what matters. The goal is removing noise, not information. If the agent will search the full content itself, give it the full content.
+
+A rough signal: if a tool result would take you more than 30 seconds to scan, your agent will spend proportional context budget on it. Process it first.
+
+**Limits:**
+- Summarizing with a Haiku call adds ~200–400ms latency per tool turn. For latency-sensitive flows, use truncation instead.
+- For long-running adversarial tasks — security audits, full-codebase refactors — trimming can hide the problem you're looking for. Turn off compression for those workloads.
+- If Claude says it needs more detail from a previous tool call, that's usually a sign a result was trimmed too aggressively. Add context to the compression prompt: "preserve all file paths, error codes, and specific identifiers."
+
+**Sources:** [Long context tips — docs.anthropic.com](https://docs.anthropic.com/en/docs/build-with-claude/long-context-tips) · [Context window management — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/context-window-management) · [Efficient Agentic AI Development Guide — DEV Community](https://dev.to/jverhoeks/efficient-agentic-ai-development-guide-begin-2026-2k4c)]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Your Agent Loop Dispatches Five Independent Tool Calls One at a Time — `asyncio.gather` Cuts Turn Latency to the Slowest Single Call]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-30-01-claude-api-parallel-tool-use-asyncio-gather-latency</link>
+  <guid isPermaLink="false">2026-11-30-01-claude-api-parallel-tool-use-asyncio-gather-latency</guid>
+  <pubDate>Mon, 30 Nov 2026 04:11:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[When Claude returns multiple tool_use blocks in one response, they're independent — dispatch them with asyncio.gather() instead of a sequential loop and multi-tool turns take as long as the slowest single call.]]></description>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>Agents</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**When Claude returns multiple `tool_use` blocks in one response, they're independent — dispatch them with `asyncio.gather()` instead of a sequential loop and multi-tool turns take as long as the slowest single call, not the sum of all of them.**
+
+An agent that queries a user record, their order history, and their support tickets in one turn can run three tool calls sequentially (latency = sum) or concurrently (latency = max). The API doesn't enforce an order. Your loop is the bottleneck.
+
+**What you'll be able to do after this:**
+- Cut multi-tool turn latency from O(n) to O(1) for independent calls
+- Structure your `tool_result` blocks correctly when results arrive out of order
+- Disable parallel dispatch for backends that can't handle concurrent requests
+
+## How the response is shaped
+
+When Claude requests multiple tools, the response has `stop_reason: "tool_use"` and multiple `tool_use` blocks in `content`:
+
+```json
+{
+  "stop_reason": "tool_use",
+  "content": [
+    {"type": "text", "text": "I'll check both at once."},
+    {"type": "tool_use", "id": "toolu_01", "name": "get_user", "input": {"user_id": 42}},
+    {"type": "tool_use", "id": "tool_02", "name": "get_orders", "input": {"user_id": 42}}
+  ]
+}
+```
+
+Both inputs are already determined — there's no dependency. Dispatch them together.
+
+## Concurrent dispatch with asyncio.gather
+
+```python
+import asyncio
+import anthropic
+
+client = anthropic.AsyncAnthropic()
+
+async def run_tool(name: str, input: dict) -> str:
+    if name == "get_user":
+        return await fetch_user(input["user_id"])
+    if name == "get_orders":
+        return await fetch_orders(input["user_id"])
+    raise ValueError(f"Unknown tool: {name}")
+
+async def agent_loop(messages: list, tools: list) -> str:
+    while True:
+        response = await client.messages.create(
+            model="claude-opus-5-5",
+            max_tokens=4096,
+            tools=tools,
+            messages=messages,
+        )
+
+        if response.stop_reason != "tool_use":
+            return next(b.text for b in response.content if b.type == "text")
+
+        tool_uses = [b for b in response.content if b.type == "tool_use"]
+
+        # Dispatch all tool calls concurrently
+        results = await asyncio.gather(
+            *[run_tool(t.name, t.input) for t in tool_uses],
+            return_exceptions=True,
+        )
+
+        # Build tool_result blocks — all in a single user message
+        tool_results = []
+        for tool_use, result in zip(tool_uses, results):
+            if isinstance(result, Exception):
+                tool_results.append({
+                    "type": "tool_result",
+                    "tool_use_id": tool_use.id,
+                    "is_error": True,
+                    "content": str(result),
+                })
+            else:
+                tool_results.append({
+                    "type": "tool_result",
+                    "tool_use_id": tool_use.id,
+                    "content": result,
+                })
+
+        messages = [
+            *messages,
+            {"role": "assistant", "content": response.content},
+            {"role": "user", "content": tool_results},
+        ]
+```
+
+`return_exceptions=True` on `gather` prevents one slow or failing tool from cancelling the others — handle per-tool errors explicitly rather than letting the first exception abort the turn.
+
+## When calls aren't independent
+
+If a tool call's input depends on a previous tool's output, Claude will not batch them in one turn. It will call the first tool, wait for the result, then call the second. The concurrent dispatch above is safe because Claude has already committed to all inputs before you execute any of them.
+
+## Disabling parallel tool use
+
+If your backend can't handle concurrent requests, or you need deterministic order:
+
+```python
+response = await client.messages.create(
+    model="claude-opus-5-5",
+    tool_choice={"type": "auto", "disable_parallel_tool_use": True},
+    tools=tools,
+    messages=messages,
+)
+```
+
+**Limits:**
+- Claude 4+ models issue parallel calls autonomously when requests are independent. Sonnet 3.7 and earlier tend toward fewer parallel calls regardless of prompting.
+- Each `tool_result` block must carry the matching `tool_use_id`. Mismatched or missing IDs return an HTTP 400.
+- If a concurrent tool call fails and you want to retry it without re-running the others, you need to track results individually. `return_exceptions=True` and per-tool error checks are the entry point.
+
+**Sources:** [Parallel tool use — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use) · [Tool use overview — docs.anthropic.com](https://docs.anthropic.com/en/docs/tool-use) · [Claude tool use advanced patterns — DEV Community](https://dev.to/claudeguide/claude-tool-use-advanced-patterns-for-production-7di)]]></content:encoded>
+  </item>
 
 
   <item>
@@ -6385,116 +6593,8 @@ model.push_to_hub("your-username/your-dpo-model")
 **Sources:** [Unsloth DPO, ORPO & KTO guide](https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide/preference-dpo-orpo-and-kto) · [TRL DPOTrainer docs](https://huggingface.co/docs/trl/main/en/dpo_trainer) · [HuggingFaceH4/ultrafeedback_binarized](https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized) · [Rafailov et al., "Direct Preference Optimization: Your Language Model is Secretly a Reward Model" (arXiv 2023)](https://arxiv.org/abs/2305.18290)]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[Your Claude Managed Agent Starts Every Session With No Memory of the Last One — Attach a Memory Store and User Context Persists as Files Under /mnt/memory/]]></title>
-    <link>https://platform.claude.com/docs/en/managed-agents/memory</link>
-    <guid isPermaLink="false">2026-11-12-04-managed-agents-memory-store-persistent-context</guid>
-    <pubDate>Thu, 12 Nov 2026 12:14:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Agents</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Attach a workspace-scoped memory store to any Managed Agents session and the agent reads and writes persistent user context as plain text files under /mnt/memory/ — preferences and prior decisions survive session restarts.]]></description>
-    <content:encoded><![CDATA[**Attach a workspace-scoped memory store to a Managed Agents session and the agent reads and writes persistent context as plain Markdown files under `/mnt/memory/` — no separate database, no extra API calls.**
-
-**What you'll be able to do after this:** give any Claude Managed Agent a persistent workspace so it carries user preferences, prior decisions, and learned context across sessions.
-
-- Create a durable memory store once; attach it to any number of future sessions
-- The agent reads and writes plain text files under `/mnt/memory/` using its existing bash and file tools
-- Control access per session (`read_write` or `read_only`) to prevent one agent from overwriting shared context
-
-**Why agents forget**
-
-Each Claude Managed Agents session starts with a fresh context by default. That is correct for stateless tasks but costly for agents doing repeated user-facing work — writing help, code review, planning — where the same context gets re-asked every session. A memory store is a filesystem volume that survives session endings and mounts automatically into the next session that attaches it.
-
-**Create a store and attach it (Python SDK)**
-
-```python
-import anthropic
-
-client = anthropic.Anthropic()
-
-# One-time setup per user or workspace
-store = client.beta.memory_stores.create(
-    name="user-context",
-    description="User preferences and prior session decisions. Read before responding.",
-)
-
-# Attach when creating a session
-session = client.beta.sessions.create(
-    model="claude-opus-5-5",
-    beta=["managed-agents-2026-04-01"],
-    system=(
-        "You are a helpful assistant. Before your first response, "
-        "check /mnt/memory/ for existing user context. "
-        "Update relevant files at the end of each session."
-    ),
-    resources=[{
-        "type": "memory_store",
-        "id": store.id,
-        "access": "read_write"
-    }]
-)
-```
-
-The store mounts at `/mnt/memory/`. The agent reads and writes files there with its existing bash tools — `cat /mnt/memory/preferences.md`, `echo "..." >> /mnt/memory/decisions.md` — and those changes are there the next time you create a session using the same `store.id`.
-
-**What to store**
-
-Small Markdown files, one concern per file: `preferences.md`, `decisions.md`, `project-context.md`. Each file is capped at 100 KB (~25K tokens). Writes are automatically versioned, but only the latest version mounts — there is no built-in diffing between versions.
-
-**Limits to build around**
-
-- **Beta API**: every request requires the `managed-agents-2026-04-01` beta header; the Python and JS SDKs set it automatically. The API may change before GA.
-- **Prompt injection on shared stores**: a `read_write` store attached across users lets one user's input overwrite context for others. For multi-user agents, give each user a separate store, or attach shared reference stores as `read_only` and update them from application code rather than from agent tool calls.
-- **Workspace scope**: stores belong to the workspace, not to a user by default — a session in the same workspace can read the same store. Plan naming and access before connecting to production agents.
-- **No published throughput benchmarks**: each file read adds a round trip. Test at your expected concurrency before choosing memory-store reads over passing small state directly in the system prompt.
-
-**Sources:** [Using agent memory — platform.claude.com](https://platform.claude.com/docs/en/managed-agents/memory) · [Cookbook: Managed Agents that remember user preferences — platform.claude.com](https://platform.claude.com/cookbook/managed-agents-cma-remember-user-preferences) · ["Agents that remember" (Code with Claude London 2026) — YouTube](https://www.youtube.com/watch?v=geUv4CjPpxI) · [Community walkthrough — dev.to/raxxostudios](https://dev.to/raxxostudios/claude-managed-agents-now-have-filesystem-memory-ak9)]]></content:encoded>
-    <media:content url="https://img.youtube.com/vi/geUv4CjPpxI/maxresdefault.jpg" medium="image"/>
-    <media:thumbnail url="https://img.youtube.com/vi/geUv4CjPpxI/maxresdefault.jpg"/>
-  </item>
-
-  <item>
-    <title><![CDATA[Your First Claude Code Cloud Session Installs Dependencies From Scratch — Auto-Setup Detects What the Repo Needs, Snapshots the Disk, and Reuses That For Every Run After]]></title>
-    <link>https://code.claude.com/docs/en/cloud-environments</link>
-    <guid isPermaLink="false">2026-11-12-03-claude-code-cloud-session-auto-env-setup-snapshot</guid>
-    <pubDate>Thu, 12 Nov 2026 04:11:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Since November 6, Claude Code cloud sessions on Pro/Max/Ultra can auto-detect a repository's dependencies and environment requirements, configure the setup script, and snapshot the result for reuse.]]></description>
-    <content:encoded><![CDATA[**Since November 6, Claude Code cloud sessions on Pro, Max, and Ultra plans auto-detect what a repository needs, configure the environment, and snapshot the disk so every run after the first starts from a ready state.**
-
-Previously, running a non-trivial project in a cloud session meant writing a setup script by hand: install system packages, declare external hosts, inject API keys. Now Claude inspects the repository first, drafts the setup configuration from what it finds, and runs it. When setup completes in roughly five minutes, Anthropic snapshots the filesystem — subsequent sessions start from that snapshot rather than reinstalling.
-
-**What the snapshot preserves:**
-- Files written to disk during setup (installed binaries, compiled deps, downloaded models)
-- Environment variables injected via the environment panel
-
-**What it does not preserve:**
-- Running processes (dev server, database, language runtime) — these restart each session
-- In-memory state
-
-**What still needs manual configuration:**
-- External hosts your repo doesn't declare (private registries, internal APIs)
-- Secrets managed via OIDC or vault outside Claude's reach
-- System packages installed in a Dockerfile not visible in project config files
-
-**Snapshot lifecycle:** the snapshot is rebuilt when you edit the setup script, change the allowed-hosts list, or after roughly seven days. Force a rebuild after any change that affects snapshottable state.
-
-**Practical pattern:** put heavy system installs (apt packages, build tools, large model downloads) in the setup script so they land in the snapshot. Put project-level steps (`npm install`, `pip install -r requirements.txt`) in a `SessionStart` hook — that way they run identically in both local and cloud sessions and don't depend on the snapshot.
-
-**Limits:** auto-setup is on Pro, Max, and Ultra plans only. Team plan users can still write the setup script manually using the same interface. The auto-generated script is an editable draft, not a black box — you can review and adjust it before saving.
-
-**Sources:** [Configure cloud environments — Claude Code Docs (official)](https://code.claude.com/docs/en/cloud-environments) · [Claude Code cloud sessions field guide — claude.dev](https://claude.dev/blog/claude-code-in-the-cloud/) · [Claude Code cloud auto-setup announcement coverage — pasqualepillitteri.it](https://pasqualepillitteri.it/en/news/30706/claude-code-cloud-automatic-setup-dependencies-api-keys)
-]]></content:encoded>
-  </item>
-
+  
+  
   
   
   
