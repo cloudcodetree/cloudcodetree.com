@@ -10,8 +10,167 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 30 Nov 2026 04:12:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 30 Nov 2026 12:14:00 +0000</lastBuildDate>
 
+
+  <item>
+  <title><![CDATA[Your Claude Agent Processes Text Output From the Tools It Called But Never Sees the Result — Encode a Screenshot and Pass It to the Messages API to Close the Visual Feedback Loop]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-30-03-claude-api-vision-base64-screenshot-agent-visual-review</link>
+  <guid isPermaLink="false">2026-11-30-03-claude-api-vision-base64-screenshot-agent-visual-review</guid>
+  <pubDate>Mon, 30 Nov 2026 12:14:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[Base64-encode a Playwright screenshot and pass it in an image content block alongside your review prompt — no separate vision service needed to close the visual feedback loop in an agent.]]></description>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Agents</category>
+  <category>Claude Code</category>
+  <category>Building AI Products</category>
+  <content:encoded><![CDATA[**Base64-encode a Playwright screenshot and pass it in an `image` content block alongside your review prompt — no separate vision service needed to give your agent visual feedback on what it built.**
+
+The Messages API accepts image content blocks in any user turn. Most agent loops never use them: tools return text, the loop processes text, and the visual output the code generated goes unseen. That gap means a code-gen agent can build a component that is visually broken — wrong colors, text overflow at 375px, overlapping labels — and never know.
+
+Three cases where visual feedback closes the loop:
+
+- A code-gen agent produces a React component → render it headless and ask Claude to check layout at mobile width
+- A data pipeline writes a chart → screenshot it and ask Claude if axis labels overlap or the legend is clipped
+- A design-import agent ports a Claude Design bundle → screenshot the result and ask Claude if it matches the original
+
+## Setup (Playwright + Anthropic SDK)
+
+```python
+import base64
+import anthropic
+from playwright.sync_api import sync_playwright
+
+def screenshot_and_review(url: str, review_prompt: str) -> str:
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        page = browser.new_page(viewport={"width": 375, "height": 812})
+        page.goto(url)
+        png_bytes = page.screenshot(full_page=False)
+        browser.close()
+
+    client = anthropic.Anthropic()
+    response = client.messages.create(
+        model="claude-sonnet-5-5",
+        max_tokens=512,
+        messages=[{
+            "role": "user",
+            "content": [
+                {
+                    "type": "image",
+                    "source": {
+                        "type": "base64",
+                        "media_type": "image/png",
+                        "data": base64.standard_b64encode(png_bytes).decode("utf-8"),
+                    }
+                },
+                {"type": "text", "text": review_prompt}
+            ]
+        }]
+    )
+    return response.content[0].text
+```
+
+Pass a `file://` URL to test a local build without a running server:
+
+```python
+result = screenshot_and_review(
+    "file:///path/to/dist/index.html",
+    "List any layout issues visible at 375px. Check: text overflow, overlapping elements, cropped buttons."
+)
+```
+
+**Supported formats:** JPEG, PNG, GIF, WebP only — a 400 error is returned for anything else.
+
+**Token cost:** Anthropic computes image tokens at 25 per 100×100 tile. A 375×812 viewport screenshot is roughly 760 tokens at PNG quality. Compress to JPEG at 85% quality or resize to 1,200px wide before encoding to cut that by 30–50%.
+
+**What it can't do:** This is static review — Claude sees a snapshot, not a running page. It can spot visual regressions, broken layouts, and low-contrast text, but it can't test interactions, animations, or scroll behavior. For those, wire up an accessibility scanner ([axe-core in Playwright](https://github.com/dequelabs/axe-playwright)) alongside the visual review, not instead of it.
+
+**Sources:** [Claude vision API docs — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/vision) · [Playwright Python screenshot API — playwright.dev](https://playwright.dev/python/docs/api/class-page#page-screenshot)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Every Project That Outgrows Prompting Faces the Same Fork — Four Questions That Tell You Whether to Add a Retriever or Start a Training Run]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-11-30-04-rag-vs-fine-tuning-decision-four-questions-data-velocity-behavior</link>
+  <guid isPermaLink="false">2026-11-30-04-rag-vs-fine-tuning-decision-four-questions-data-velocity-behavior</guid>
+  <pubDate>Mon, 30 Nov 2026 12:13:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <description><![CDATA[Four questions — data change rate, attribution need, behavior vs knowledge, cost/time — tell you which approach to start with and when to combine them.]]></description>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>Fine-Tuning</category>
+  <category>RAG</category>
+  <category>Building AI Products</category>
+  <media:content url="https://img.youtube.com/vi/00Q0G84kq3M/maxresdefault.jpg" medium="image" />
+  <media:thumbnail url="https://img.youtube.com/vi/00Q0G84kq3M/maxresdefault.jpg" />
+  <content:encoded><![CDATA[**Four questions — data change rate, attribution need, behavior vs knowledge, and cost/time — tell you which approach to start with and when to combine them.**
+
+**What you'll be able to do after this:** choose between RAG and fine-tuning in one structured conversation rather than months of parallel experimentation that tells you what you could have predicted from the problem shape.
+
+**Three things to understand first:**
+
+1. Fine-tuning teaches the model *how to respond*; RAG teaches it *what to say*. Confusing these is expensive — teams that fine-tune to add factual knowledge consistently find the model hallucinates on that knowledge under distribution shift.
+2. If your data changes faster than you can retrain (weekly or more), RAG wins by default; there is no fine-tuning cadence that can match a retriever serving live documents.
+3. Most serious production deployments end up using both: RAG for grounding facts and citations, fine-tuning for consistent output format and domain behavior.
+
+## The four-question framework
+
+```
+Q1: How fast does the data change?
+  → Weekly or faster: RAG
+  → Stable (< once a month): fine-tuning candidate
+
+Q2: Do you need citations or audit trails?
+  → Yes (legal, medical, compliance): RAG
+  → No: continue
+
+Q3: Is the problem about WHAT the model knows or HOW it responds?
+  → New facts it doesn't know: RAG
+  → It knows the facts but responds wrong (tone, format, language): fine-tuning
+
+Q4: What's your timeline and budget?
+  → Need to ship in weeks: RAG (1–2 weeks to a working retriever)
+  → Can invest 4–8 weeks on dataset + training + eval: fine-tuning candidate
+```
+
+Encoded as a Python function:
+
+```python
+def suggest_strategy(
+    data_changes_weekly: bool,
+    needs_citations: bool,
+    is_behavior_problem: bool,
+    dataset_size: int,
+) -> str:
+    if data_changes_weekly or needs_citations:
+        return "RAG — build a retriever first"
+    if is_behavior_problem and dataset_size >= 500:
+        return "Fine-tuning — build a labeled dataset and run a QLoRA job"
+    return "Start with RAG; add fine-tuning once behavior consistency is the remaining gap"
+```
+
+## What each approach actually costs
+
+| | RAG | Fine-tuning |
+|---|---|---|
+| Time to first working system | 1–2 weeks | 4–8 weeks |
+| Ongoing cost | Embedding + retrieval calls | Retraining + evaluation per data change |
+| Attribution | Built-in (retrieved docs) | None — needs separate grounding |
+| Behavior consistency | Varies with retrieved context | Consistent — baked into weights |
+
+## The honest limits
+
+**RAG's limit:** Retrieval quality caps answer quality — a bad retriever gives Claude good context to reason about and still produces wrong answers. Evaluating retrieval quality (the RAGAS approach) is a separate engineering problem you can't skip.
+
+**Fine-tuning's limit:** It does not reliably add factual knowledge. Studies consistently show that models fine-tuned on a corpus hallucinate on that corpus's facts under slight paraphrasing. Use it for style, format, and reasoning patterns, not to inject facts.
+
+**Resource:** Machine Learning Mastery's ["RAG vs Fine-Tuning for Domain Adaptation"](https://machinelearningmastery.com/rag-vs-fine-tuning-for-domain-adaptation-when-to-use-which/) walks through both a minimal RAG pipeline and a LoRA fine-tuning run with working code — the clearest side-by-side comparison with runnable examples.
+
+**Sources:** [RAG vs Fine-Tuning for Domain Adaptation — Machine Learning Mastery](https://machinelearningmastery.com/rag-vs-fine-tuning-for-domain-adaptation-when-to-use-which/) · [RAG vs. Fine-Tuning — Databricks](https://www.databricks.com/blog/rag-vs-fine-tuning) · [RAG vs Fine-Tuning: What Actually Works in Production (2026) — DEV Community](https://dev.to/umesh_malik/rag-vs-fine-tuning-for-llms-2026-what-actually-works-in-production-10if)
+]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Agent Loop Sends the Full 2,000-Token Database Response Back to Claude — Trim Tool Results Before Returning Them]]></title>
@@ -6433,166 +6592,8 @@ Two sentences about the same thing produce vectors that point in similar directi
 **Sources:** [sentence-transformers quickstart — sbert.net](https://sbert.net/docs/quickstart.html) · [How to Generate and Visualize Text Embeddings in Python — thepythoncode.com](https://thepythoncode.com/article/generate-visualize-text-embeddings-python) · [Sentence Transformers: Meanings in Disguise — Pinecone Learn](https://www.pinecone.io/learn/series/nlp/sentence-embeddings/)]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[Your ESLint Errors Wait Until CI Because Claude Code Writes Files Without Running the Linter — Add a PostToolUse Hook and It Fixes Them in the Same Turn]]></title>
-    <link>https://code.claude.com/docs/en/hooks</link>
-    <guid isPermaLink="false">2026-11-12-06-claude-code-posttooluse-hook-lint-after-edit</guid>
-    <pubDate>Thu, 12 Nov 2026 20:08:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Wire a PostToolUse hook to run eslint --fix after every Edit/Write tool call — the hook's stdout feeds back to Claude in the same turn so it can verify lint status before declaring the task done.]]></description>
-    <content:encoded><![CDATA[**Your CI catches the lint errors Claude Code creates because the agent writes files without running the linter — a PostToolUse hook runs `eslint --fix` after every edit and feeds the result back to Claude in the same turn.**
-
-When Claude Code edits a file, it moves on. Lint errors surface at the next explicit `pnpm lint` call or at CI — not immediately. PostToolUse hooks run after each tool call completes and pipe their stdout back to Claude as a tool feedback message, so the model sees lint status before it declares the task done.
-
-**How PostToolUse hooks work**
-
-Hooks are shell commands registered in `.claude/settings.json` under `hooks.PostToolUse`. Each hook runs synchronously after the matched tool call.
-
-- **`matcher`**: a regex matching the tool name, e.g., `"Edit|Write"` or `"Bash"`
-- **`command`**: the shell command to run. It receives the tool input as JSON on stdin
-- **Exit code 0**: allow the turn to continue
-- **Exit code 2**: block the action; Claude sees the hook's reason
-- **Stdout**: returned to Claude as a feedback message in the same turn
-
-**Hook configuration**
-
-Add to `.claude/settings.json`:
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "command": "node .claude/hooks/lint-after-edit.mjs"
-      }
-    ]
-  }
-}
-```
-
-`.claude/hooks/lint-after-edit.mjs`:
-```js
-import { execSync } from 'child_process';
-import { readFileSync } from 'fs';
-
-const raw = readFileSync('/dev/stdin', 'utf8');
-const toolInput = JSON.parse(raw || '{}');
-const file = toolInput.file_path ?? '';
-
-// Only lint JS/TS files
-if (!/\.(ts|tsx|js|mjs|cjs)$/.test(file)) process.exit(0);
-
-try {
-  execSync(`eslint --fix "${file}" 2>&1`, { stdio: 'pipe' });
-  // No output = clean file; nothing fed back to Claude
-} catch (e) {
-  // Unfixable issues remain — report back so Claude can address them
-  const msg = e.stdout?.toString() ?? e.stderr?.toString() ?? '';
-  if (msg.trim()) console.log(`ESLint issues remain in ${file}:
-${msg.trim()}`);
-}
-process.exit(0); // Always let the turn continue
-```
-
-**What Claude does with the feedback**
-
-When the hook prints to stdout, Claude sees it as a feedback block in the turn. If you pair the hook with a task instruction like "fix lint errors as you go," Claude addresses the unfixable issues it sees and retries. Without that instruction it acknowledges the feedback but may not rewrite immediately.
-
-**Limits**
-
-- PostToolUse runs synchronously — a slow lint or test command adds real latency to every edit. Keep hooks under 2 seconds or scope them narrowly by extension.
-- Stdout is advisory, not authoritative. Whether the model acts on it depends on task context. For hard requirements, use a PreToolUse check or an explicit lint step in your task workflow.
-- Hooks in `.claude/settings.json` are committed and apply to everyone. Put per-developer preferences in `.claude/settings.local.json` (gitignored) to avoid forcing the hook on teammates with different workflows.
-
-**Sources:** [Claude Code hooks reference](https://code.claude.com/docs/en/hooks) · [CC Hooks: The Deterministic Layer Around Your Agent (Blake Crosley)](https://blakecrosley.com/blog/claude-code-hooks-explained) · [Complete Guide to Claude Code Hooks — MLOps Community](https://home.mlops.community/public/blogs/the-complete-guide-to-claude-code-hooks-automating-your-ai-coding-workflow)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your SFT Fine-Tune Knows the Facts But Ranks a Rambling Answer Equal to a Crisp One — DPO Trains Preference From Chosen/Rejected Pairs Without a Reward Model]]></title>
-    <link>https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide/preference-dpo-orpo-and-kto</link>
-    <guid isPermaLink="false">2026-11-12-05-dpo-preference-alignment-unsloth-trl-sft-baseline</guid>
-    <pubDate>Thu, 12 Nov 2026 20:07:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Fine-Tuning</category>
-    <category>HuggingFace</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Run Unsloth's DPO notebook to train a preference-aligned model from chosen/rejected pairs after SFT — no reward model or PPO loop needed, just contrastive fine-tuning against an SFT baseline.]]></description>
-    <content:encoded><![CDATA[**Run Unsloth's DPO notebook to teach your fine-tuned model to prefer clearer answers over rambling ones — no reward model, no PPO loop, just contrastive training against your SFT checkpoint using (prompt, chosen, rejected) pairs.**
-
-**What you'll be able to do after this:** add a Direct Preference Optimization pass on top of an SFT checkpoint to steer response quality, using Unsloth and TRL's DPOTrainer in a single Colab session on a free GPU.
-
-- DPO replaces the reward model and PPO with direct contrastive training: given a (prompt, chosen, rejected) triple, it increases the probability of the chosen response while decreasing the rejected one, treating your SFT checkpoint as the reference policy
-- The `beta` hyperparameter controls how far the model drifts from the reference — 0.1–0.3 is a stable starting range; above 0.5 training can diverge from SFT behavior
-- You need paired preference data: each example is a (prompt, chosen, rejected) triple. `HuggingFaceH4/ultrafeedback_binarized` is the standard starting dataset; for domain-specific use, generate pairs from your SFT outputs using Claude as the judge
-
-**When DPO beats more SFT**
-
-SFT teaches the model _what_ to say. If your SFT outputs are factually correct but awkwardly phrased, inconsistently structured, or prone to unnecessary hedging, more SFT on the same data doesn't fix that — it reinforces the same distribution. DPO teaches the model _which_ of two answers is better, so the preference can be orthogonal to factual correctness: same domain knowledge, better style.
-
-**The training pattern (Unsloth + TRL)**
-
-```python
-from unsloth import FastLanguageModel
-from trl import DPOTrainer, DPOConfig
-from datasets import load_dataset
-
-# Load your SFT checkpoint — Unsloth reuses it as both target and reference
-model, tokenizer = FastLanguageModel.from_pretrained(
-    model_name="your-username/your-sft-checkpoint",
-    max_seq_length=4096,
-    load_in_4bit=True,
-)
-model = FastLanguageModel.get_peft_model(
-    model,
-    r=64, lora_alpha=64,
-    target_modules=["q_proj","v_proj","k_proj","o_proj"],
-    use_gradient_checkpointing="unsloth",
-)
-
-# Standard preference dataset: each row has prompt, chosen, rejected
-dataset = load_dataset(
-    "HuggingFaceH4/ultrafeedback_binarized", split="train_prefs"
-)
-
-training_args = DPOConfig(
-    beta=0.1,                        # < 0.3 stays close to SFT behavior
-    max_length=2048,
-    max_prompt_length=512,
-    per_device_train_batch_size=2,
-    gradient_accumulation_steps=8,
-    warmup_ratio=0.1,
-    num_train_epochs=1,
-    output_dir="dpo-output",
-)
-
-trainer = DPOTrainer(
-    model=model,
-    ref_model=None,       # Unsloth reuses the base as reference automatically
-    args=training_args,
-    train_dataset=dataset,
-    tokenizer=tokenizer,
-)
-trainer.train()
-model.push_to_hub("your-username/your-dpo-model")
-```
-
-**Limits to plan around**
-
-- Generating quality preference pairs is harder than collecting raw demonstrations for SFT. Fewer than ~1,000 pairs often overfit to surface patterns rather than genuine quality differences.
-- `beta` above 0.5 can destabilize training against the reference. Evaluate against your SFT baseline before declaring improvement — DPO can degrade factual recall while improving style.
-- ORPO (Odds Ratio Preference Optimization) merges SFT and preference training into a single pass — Unsloth's docs cover it and it is worth trying if you are starting from a base model rather than an existing SFT checkpoint.
-- Preference datasets created by one judge (human or LLM) encode that judge's biases. A dataset judged by one LLM tends to prefer that LLM's own output style.
-
-**Sources:** [Unsloth DPO, ORPO & KTO guide](https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide/preference-dpo-orpo-and-kto) · [TRL DPOTrainer docs](https://huggingface.co/docs/trl/main/en/dpo_trainer) · [HuggingFaceH4/ultrafeedback_binarized](https://huggingface.co/datasets/HuggingFaceH4/ultrafeedback_binarized) · [Rafailov et al., "Direct Preference Optimization: Your Language Model is Secretly a Reward Model" (arXiv 2023)](https://arxiv.org/abs/2305.18290)]]></content:encoded>
-  </item>
-
+  
+  
   
   
   
