@@ -10,8 +10,119 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Tue, 01 Dec 2026 12:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Tue, 01 Dec 2026 20:03:00 +0000</lastBuildDate>
 
+
+  <item>
+    <title><![CDATA[Your Claude Code Session Gets Worse as It Runs Long — /compact Summarizes the Conversation History and Resets the Working Context Without Starting Over]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-01-07-claude-code-compact-session-context-refresh</link>
+    <guid isPermaLink="false">2026-12-01-07-claude-code-compact-session-context-refresh</guid>
+    <pubDate>Tue, 01 Dec 2026 20:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[/compact summarizes the conversation history and resets the working context — the right tool when a long session starts forgetting constraints or repeating earlier mistakes, without discarding your goal.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <content:encoded><![CDATA[**When Claude Code's context window fills, response quality quietly drops — `/compact` summarizes the entire session into a fresh context so you can continue without starting over.**
+
+Claude Code sessions run against a fixed context limit. As the window fills, the model starts losing track of earlier work: it repeats suggestions it already gave, misses constraints you stated at the start, or begins ignoring file paths it previously knew. The session doesn't error — it just quietly gets worse.
+
+`/compact` runs a summarization pass on the conversation history, collapses it to a dense summary, and resets the active working context. You stay in the same session with the same goal; the token budget is freed.
+
+**When to use it:**
+- After completing a major subtask: a feature is merged, a refactor is done, a bug is closed
+- When you notice Claude repeating earlier mistakes or ignoring constraints you set at the start
+- Before switching to a different area of the codebase in the same session
+- When the UI shows a warning about approaching the context limit
+
+**Usage:**
+```
+/compact
+```
+No flags. The session resumes from the summary on the next turn.
+
+**What it preserves:** Current goals, file paths, key decisions, and current state — enough to continue. What it loses: the verbatim wording of earlier exchanges and intermediate reasoning steps. If you need a specific earlier decision to survive compact, copy it to `CLAUDE.md` or a note file first.
+
+**When /compact isn't the right tool:**
+- If the session has already hit its limit before you compact, use `/clear` and start from a handoff note file you prepared
+- For multi-day or multi-session work, writing task state to a `todo.md` or `CLAUDE.md` is more reliable than compact — compact summarizes history but can't create shared state between separate sessions
+- Very large sessions where the summary itself is large: break into scoped sub-sessions with explicit handoff notes rather than a single mega-session
+
+**Limit:** Compact trades detailed history for a concise summary — it does not give you back tokens in total. If the session covered a lot of ground, the summary can itself be large and the problem recurs. The durable fix is working in scoped sessions with explicit state files, not compacting indefinitely.
+
+**Sources:** [Claude Code memory — code.claude.com](https://code.claude.com/docs/en/memory) · [Claude Code power user guide — support.claude.com](https://support.claude.com/en/articles/14554000-claude-code-power-user-) · [CLAUDE.md best practices 2026 — DEV Community](https://dev.to/nishilbhave/claudemd-best-practices-the-complete-2026-guide-435j)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Minimal RAG Tutorial Used sentence-transformers but Skipped What encode() Returns — Here's What Embeddings Are Geometrically and How util.semantic_search Uses Them]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-01-06-sentence-transformers-encode-semantic-search-cosine-similarity</link>
+    <guid isPermaLink="false">2026-12-01-06-sentence-transformers-encode-semantic-search-cosine-similarity</guid>
+    <pubDate>Tue, 01 Dec 2026 20:02:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Understand what sentence-transformers.encode() produces geometrically, run semantic search with util.semantic_search in 10 lines, and know when to swap in a vector database.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Embeddings</category>
+    <category>RAG</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Before you add a vector database, sentence-transformers' `encode()` + `util.semantic_search` lets you find semantically similar documents in pure Python — the same math every vector DB runs internally.**
+
+**What you'll be able to do after this:**
+- Understand what an embedding vector is geometrically and why similar texts cluster together
+- Generate embeddings with `SentenceTransformer.encode()` and check similarity with `util.cos_sim`
+- Run a full semantic search over a small corpus without a vector database
+
+An embedding is a dense vector — a list of floats — where the direction in high-dimensional space encodes meaning. Models trained with contrastive objectives place semantically similar sentences near each other and dissimilar ones far apart. Cosine similarity measures the angle between two vectors: a score near 1.0 means the sentences point in the same direction (similar meaning); near 0 means unrelated.
+
+Here's the full working pattern — no vector database, no server:
+
+```python
+from sentence_transformers import SentenceTransformer, util
+
+model = SentenceTransformer("all-MiniLM-L6-v2")  # 384-dimensional, fast
+
+corpus = [
+    "How do I cancel my subscription?",
+    "What payment methods do you accept?",
+    "I need to update my billing information.",
+    "How long does shipping take?",
+    "Where is my order?",
+]
+
+# Encode the corpus once; reuse the tensor for every query
+corpus_embeddings = model.encode(corpus, convert_to_tensor=True)
+
+query = "Change my payment details"
+query_embedding = model.encode(query, convert_to_tensor=True)
+
+hits = util.semantic_search(query_embedding, corpus_embeddings, top_k=3)
+for hit in hits[0]:
+    print(f"{hit['score']:.4f}  {corpus[hit['corpus_id']]}")
+```
+
+Output:
+```
+0.7843  I need to update my billing information.
+0.6421  What payment methods do you accept?
+0.4812  How do I cancel my subscription?
+```
+
+`util.semantic_search` batches cosine similarity across the corpus and returns ranked results. `convert_to_tensor=True` moves computation to GPU when available; drop it for small CPU-only tasks.
+
+**When this is enough:** Corpora up to roughly 100K documents run fast in memory this way — encode the corpus once and reuse the tensor. Beyond that scale, or when you need persistence, filtered search, or concurrent access from multiple processes, replace the in-memory tensor with a vector database like ChromaDB or pgvector.
+
+**When it breaks down:** Cosine similarity alone misses keyword matches and fails on domain-specific jargon the base model hasn't seen. For those gaps, hybrid search (BM25 + vectors) or domain-specific fine-tuning solve the problem — both covered in earlier posts.
+
+**Model choices:**
+- `all-MiniLM-L6-v2` (384d) — fast, 22ms/sentence on CPU; good general-purpose baseline
+- `all-mpnet-base-v2` (768d) — stronger, ~5× slower; better if quality matters more than speed
+- For asymmetric search (short query, long document): `msmarco-MiniLM-L6-cos-v5`, trained on query-document pairs
+
+Check the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard) for scores on your specific domain before committing to a model.
+
+**Sources:** [Semantic Search — sbert.net](https://sbert.net/examples/applications/semantic-search) · [Semantic Textual Similarity — sbert.net](https://sbert.net/docs/usage/semantic_textual_similarity.html) · [sentence-transformers FAQ search tutorial — DZone](https://dzone.com/articles/sentence-transformers-semantic-search-tutorial)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Batch Eval Run Waits for Output Tokens One at a Time — Add `speed: "fast"` to Your API Request and Anthropic Reports Up to 2.5x Throughput for the Same Model]]></title>
@@ -6563,86 +6674,7 @@ For Change B in Claude Code: `"Add inline validation for postal-code — show Va
   </item>
 
 
-<item>
-    <title><![CDATA[Claude Code v2.1.321 Patches an MCP OAuth Bug That Could Send Refresh Tokens to a Redirect Host]]></title>
-    <link>https://code.claude.com/docs/en/changelog</link>
-    <guid isPermaLink="false">2026-11-13-07-claude-code-2-1-321-mcp-oauth-token-redirect-security</guid>
-    <pubDate>Fri, 13 Nov 2026 20:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>News</category>
-    <category>Claude Code</category>
-    <category>Security</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[v2.1.321 (Nov 10) patches an MCP OAuth bug where token refreshes could forward credentials to a redirect host—update if you have OAuth-authenticated remote MCP servers.]]></description>
-    <content:encoded><![CDATA[**Claude Code v2.1.321 (November 10) fixes an MCP OAuth vulnerability where token refreshes could follow a redirect and send credentials to the redirect target — update if you use authenticated remote MCP servers.**
 
-The bug: when an OAuth remote MCP server responded with a redirect during token refresh, Claude Code would follow the redirect and send the refresh token (and potentially the access token) to the new host. If your MCP server or any upstream system was misconfigured or compromised, long-lived credentials could reach an unintended recipient.
-
-**What to do:** run `claude --version` — if you're below 2.1.321, update now (`npm install -g @anthropic-ai/claude-code@latest`). Then check your OAuth MCP servers: `claude mcp list`. If you have any, treat the tokens as potentially exposed and re-authenticate after updating.
-
-The same release makes Claude Fable 5.2 the new default Fable model and closes three permission gaps that allowed sandboxed processes to spawn subprocesses outside the sandbox boundary.
-
-**Limit:** The specific fix details come from a third-party release summary (ai-tldr.dev), not official GitHub release notes — verify against the [official changelog](https://code.claude.com/docs/en/changelog) or the v2.1.321 npm tag before acting on this.
-
-**Why it matters:** MCP OAuth is new enough that most users haven't audited their token storage. A redirect token leak is subtle — it doesn't cause immediate breakage, it silently copies credentials. This is the class of bug that only surfaces after a security review or an incident.
-
-**Sources:** [Claude Code 2.1.321 — ai-tldr.dev](https://ai-tldr.dev/releases/anthropic-claude-code-2-1-321/) · [Claude Code has an MCP security problem — Pulse Bot](https://www.pulse.bot/cybersecurity/news/claude-code-has-an-mcp-security-problem-and-your-developers-are-already-using-it-26088aa8-b930-4d5b-9954-f34c9a2b151e/) · [Claude Code changelog — code.claude.com](https://code.claude.com/docs/en/changelog)]]></content:encoded>
-</item>
-
-<item>
-    <title><![CDATA[Every Hand-Written JSON Parser in Your Claude App Is a Validation Liability — `client.messages.parse()` Returns a Typed Pydantic Object Directly]]></title>
-    <link>https://platform.claude.com/docs/en/build-with-claude/structured-outputs</link>
-    <guid isPermaLink="false">2026-11-13-06-anthropic-sdk-messages-parse-pydantic-structured-output</guid>
-    <pubDate>Fri, 13 Nov 2026 20:03:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Agents</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[The Anthropic Python SDK's client.messages.parse() returns a validated Pydantic object from Claude—no JSON parsing, no schema wrangling, no silent type errors downstream.]]></description>
-    <content:encoded><![CDATA[**The Anthropic Python SDK's `client.messages.parse()` returns a validated Pydantic object — skip `json.loads()` entirely and get a typed result with schema validation built in.**
-
-**What you'll be able to do after this:** call Claude with any Pydantic model and get a typed, validated instance back — your type checker, your linter, and your downstream code all see real types, not strings.
-
-- Under the hood, `messages.parse()` translates your Pydantic schema to a tool definition, calls Claude with it, and validates the response — all in one call. No intermediate JSON, no manual `.model_validate()`.
-- If Claude returns a refusal, `response.parsed_output` is `None` rather than raising an exception — guard it explicitly.
-- Doesn't combine with streaming (the parse waits for the full response) or with citations (use LangChain's `.with_structured_output()` for the citations case, covered [here](https://cloudcodetree.com/ai-news/2026-11-07-05-langchain-cited-answer-structured-output-rag-citations)).
-
-```python
-from anthropic import Anthropic
-from pydantic import BaseModel
-
-class PullRequestReview(BaseModel):
-    verdict: str              # "approve" | "request_changes" | "comment"
-    summary: str
-    blocking_issues: list[str]
-
-client = Anthropic()
-
-response = client.messages.parse(
-    model="claude-sonnet-5-5",
-    max_tokens=1024,
-    output_format=PullRequestReview,
-    messages=[{
-        "role": "user",
-        "content": f"Review this diff:\n\n{diff_text}",
-    }],
-)
-
-review = response.parsed_output
-if review is None:
-    raise ValueError("Model refused to review this diff")
-
-if review.blocking_issues:
-    print(f"Blocking: {review.blocking_issues}")
-```
-
-**SDK version note:** `client.messages.parse()` with `output_format` is the current stable path. Code using `client.beta.messages.parse()` with a `structured-outputs-2025-11-13` beta header still works during the transition but is deprecated — migrate to the stable path.
-
-**Sources:** [Structured outputs — Anthropic docs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Hands-on with Anthropic's new structured output capabilities — Towards Data Science](https://towardsdatascience.com/hands-on-with-anthropics-new-structured-output-capabilities/) · [Claude API structured outputs walkthrough — Classmethod](https://dev.classmethod.jp/en/articles/claude-api-structured-outputs/)]]></content:encoded>
-</item>
 
 
 
