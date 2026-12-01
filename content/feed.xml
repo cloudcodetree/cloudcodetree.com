@@ -10,8 +10,174 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Tue, 01 Dec 2026 04:08:00 +0000</lastBuildDate>
+    <lastBuildDate>Tue, 01 Dec 2026 12:04:00 +0000</lastBuildDate>
 
+
+  <item>
+    <title><![CDATA[Your Batch Eval Run Waits for Output Tokens One at a Time — Add `speed: "fast"` to Your API Request and Anthropic Reports Up to 2.5x Throughput for the Same Model]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-01-04-anthropic-speed-fast-api-throughput-batch-generation</link>
+    <guid isPermaLink="false">2026-12-01-04-anthropic-speed-fast-api-throughput-batch-generation</guid>
+    <pubDate>Tue, 01 Dec 2026 12:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[speed: "fast" routes your request to higher-throughput infrastructure; Anthropic reports up to 2.5x output tokens per second at premium cost — right for batch generation, wrong for interactive latency.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**`speed: "fast"` routes your request to higher-throughput infrastructure; Anthropic reports up to 2.5x output tokens per second at a higher per-token price — the right switch for batch evals, bulk generation, and document processing chains where TTFT isn't the bottleneck.**
+
+Throughput-heavy workloads have a different constraint than interactive ones. For long document summarization chains, bulk eval runs, and batch classification pipelines, the constraint is total output tokens per second, not time-to-first-token. This morning's Message Threads post reduces the latency of sending new turns in a long conversation. `speed: "fast"` is the complement: it increases raw generation throughput for workloads that spend most of their time waiting for output tokens to arrive.
+
+**How it works:** One field, one beta header:
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=2048,
+    messages=[{"role": "user", "content": "Summarize this document: ..."}],
+    speed="fast",                        # request fast-mode routing
+    extra_headers={"anthropic-beta": "fast-mode-2026-02-01"},
+)
+
+# Confirm the mode was honored
+print(response.usage.speed)              # "fast" if honored, "standard" if not
+```
+
+The `usage.speed` field tells you whether the request was actually served from faster infrastructure or fell back — useful for monitoring.
+
+**What it costs:** Fast mode carries higher per-token pricing than standard. Anthropic's pricing page carries the current differential; the numbers change. Measure throughput improvement on your workload before committing, because the speedup depends on request shape — output-heavy workloads benefit most; short responses see less gain.
+
+**When to reach for it:**
+- Bulk document summarization pipelines (high max_tokens, long contexts)
+- Dataset annotation and synthetic data generation runs
+- LLM-as-judge evaluation loops that process hundreds of items in sequence
+- Any offline workload where you want results faster and cost per item is acceptable
+
+**When NOT to use it:** Interactive user-facing chat, streaming UIs where TTFT drives perceived responsiveness, and anything where the premium per-token cost would outweigh the throughput gain. For reducing TTFT on long conversation histories, use Message Threads instead — they solve a different bottleneck.
+
+**Limits:**
+- Beta API: the beta header string may change before GA; pin it and test after SDK updates.
+- Not all models support fast mode — `usage.speed` in the response tells you whether it was honored. If it comes back "standard", your model doesn't support it in that configuration.
+- Anthropic's 2.5x throughput figure is their own benchmark on representative workloads, not independently verified. Measure on your own traffic before treating it as a guarantee.
+- Not available on all API plans; check your plan's access before building a dependency on it.
+- Fast mode was deprecated for Claude Opus 4.8 on Nov 30, 2026 — if you depend on it for a specific model, verify model support before using.
+
+**Sources:** [Fast mode — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/fast-mode) · [Claude Code fast mode — code.claude.com](https://code.claude.com/docs/en/fast-mode) · [Vercel AI Gateway fast mode — vercel.com](https://vercel.com/docs/ai-gateway/models-and-providers/fast-mode)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Every MTEB-Leaderboard Model Scores Lower on Your Domain Data Than the Benchmark Says — Train Your Own Embedding Model With (Anchor, Positive) Pairs Using SentenceTransformerTrainer]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-01-05-embedding-fine-tune-domain-sentence-transformers-mnrl</link>
+    <guid isPermaLink="false">2026-12-01-05-embedding-fine-tune-domain-sentence-transformers-mnrl</guid>
+    <pubDate>Tue, 01 Dec 2026 12:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[When the best MTEB model fails on your domain data, adapt it with MultipleNegativesRankingLoss and your own anchor+positive pairs — a Colab-sized fine-tuning job that runs in under an hour.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Embeddings</category>
+    <category>HuggingFace</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**When the best-scoring MTEB model fails on domain-specific retrieval, adapt it with `MultipleNegativesRankingLoss` and your own anchor+positive pairs — a Colab-sized fine-tuning job that runs in under an hour.**
+
+**What you'll be able to do after this:**
+- Identify when a general MTEB model is underperforming on your domain data
+- Prepare a training dataset of (anchor, positive) pairs from your own corpus
+- Fine-tune a sentence-transformers model on a free Colab GPU and evaluate the improvement on your retrieval task
+
+## Why MTEB scores mislead for domain-specific RAG
+
+MTEB measures retrieval on Wikipedia, news, and academic abstracts. If your knowledge base is legal contracts, medical literature, internal engineering docs, or domain-specific product data, the top MTEB model may retrieve poorly — not because it is a bad model, but because those retrieval tasks look nothing like MTEB's test sets. The standard fix is embedding fine-tuning: take a good general model and push it to understand your domain's vocabulary and query structure.
+
+## The technique: MultipleNegativesRankingLoss
+
+The simplest supervised setup requires only **positive pairs**: for each example, you have a query (anchor) and a relevant passage (positive). The loss function treats every other positive in the batch as an in-batch negative:
+
+```
+L = -log(exp(sim(a, p)) / sum(exp(sim(a, p_i) for all i in batch)))
+```
+
+You do not need explicit negative examples — the batch supplies them. Collect (query, relevant_passage) pairs from your domain: BM25 hits your team manually verified, question-answer pairs extracted with an LLM, or human annotations all work.
+
+## Walk-through (EmbeddingGemma 2 on Colab)
+
+Google's [EmbeddingGemma 2 fine-tuning guide](https://ai.google.dev/gemma/docs/embeddinggemma/fine-tuning-embeddinggemma-with-sentence-transformers) covers this end-to-end with a runnable Colab notebook. The same pattern applies to any sentence-transformers model.
+
+**1. Prepare your dataset:**
+
+```python
+from datasets import Dataset
+
+pairs = [
+    {"anchor": "What is our refund policy?",
+     "positive": "Items may be returned within 30 days with receipt..."},
+    {"anchor": "How do I cancel a subscription?",
+     "positive": "Navigate to Account > Subscription > Cancel Plan..."},
+    # 500-2000 pairs minimum for meaningful improvement
+]
+dataset = Dataset.from_list(pairs)
+```
+
+**2. Load a base model and define the loss:**
+
+```python
+from sentence_transformers import SentenceTransformer, SentenceTransformerTrainer
+from sentence_transformers.losses import MultipleNegativesRankingLoss
+from sentence_transformers.training_args import SentenceTransformerTrainingArguments
+
+model = SentenceTransformer("all-MiniLM-L6-v2")  # or any MTEB model
+loss = MultipleNegativesRankingLoss(model)
+```
+
+**3. Train:**
+
+```python
+args = SentenceTransformerTrainingArguments(
+    output_dir="domain-embedding",
+    num_train_epochs=3,
+    per_device_train_batch_size=32,   # larger batches = more in-batch negatives
+    warmup_ratio=0.1,
+    evaluation_strategy="epoch",
+)
+
+trainer = SentenceTransformerTrainer(
+    model=model,
+    args=args,
+    train_dataset=dataset,
+    loss=loss,
+)
+trainer.train()
+model.save_pretrained("domain-embedding")
+```
+
+**4. Evaluate before committing:**
+
+Before reindexing your production vector store, measure improvement on a held-out query set:
+
+```python
+from sentence_transformers.evaluation import InformationRetrievalEvaluator
+
+evaluator = InformationRetrievalEvaluator(
+    queries={"q1": "What is the refund policy?", ...},
+    corpus={"p1": "Items may be returned...", ...},
+    relevant_docs={"q1": {"p1"}, ...},
+)
+result = evaluator(model)
+print(result["cosine_ndcg@10"])
+```
+
+## Limits
+
+- **Re-indexing required.** Switching embedding models invalidates your existing vector store. The new model's vectors are incompatible with the old index — you must re-embed and re-index everything. Plan for downtime or a parallel-index migration.
+- **Dataset quality beats quantity.** Noisy anchor-positive pairs produce a model that fits the noise. 500 high-quality verified pairs typically outperform 5,000 auto-generated ones.
+- **In-batch negatives have a quirk.** With MNRL, false negatives (a positive that appears in another batch example's context) add noise. Use a larger batch size (32-64) to dilute the effect, or switch to a contrastive loss with explicit hard negatives for better precision.
+- NVIDIA's NeMo Helix embedding customization docs report a 6-10% recall improvement on domain-specific benchmarks (their own measurements, not independently audited). Your mileage depends on how different your domain is from the base model's training distribution.
+
+**Sources:** [Fine-tune EmbeddingGemma 2 — Google AI for Developers](https://ai.google.dev/gemma/docs/embeddinggemma/fine-tuning-embeddinggemma-with-sentence-transformers) · [NeMo Helix embedding customization — NVIDIA](https://docs.nvidia.com/nemo-helix/v0.5.1/documentation/customizer-reference/tutorials/embedding-customization-job) · [MultipleNegativesRankingLoss — sbert.net](https://sbert.net/docs/package_reference/sentence_transformer/losses.html#sentence_transformers.losses.MultipleNegativesRankingLoss)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Long Agent Loop Resends the Full 500K-Token Conversation History on Every Turn — The Message Threads API Beta Caches It Server-Side So You Only Send New Messages]]></title>
@@ -6478,123 +6644,7 @@ if review.blocking_issues:
 **Sources:** [Structured outputs — Anthropic docs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Hands-on with Anthropic's new structured output capabilities — Towards Data Science](https://towardsdatascience.com/hands-on-with-anthropics-new-structured-output-capabilities/) · [Claude API structured outputs walkthrough — Classmethod](https://dev.classmethod.jp/en/articles/claude-api-structured-outputs/)]]></content:encoded>
 </item>
 
-<item>
-    <title><![CDATA[Your Copilot Session and Your Claude Session Are in Separate Windows — VS Code 1.145 Preview Lets You Nest Them in One Agent Run]]></title>
-    <link>https://code.visualstudio.com/updates/v1_145</link>
-    <guid isPermaLink="false">2026-11-13-05-vscode-1-145-mixed-agent-harness-claude-copilot-nested</guid>
-    <pubDate>Fri, 13 Nov 2026 12:15:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Developer Tools</category>
-    <category>Claude Code</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[VS Code 1.145 adds a preview setting that lets you nest Claude or Codex inside a running Copilot agent session, so you can delegate review and planning tasks across harnesses without switching windows.]]></description>
-    <content:encoded><![CDATA[**VS Code 1.145 (November 4) adds a preview setting that lets you route subtasks to Claude, Codex, or other agent harnesses from inside a running Copilot session — no separate window, no context switch.**
 
-**What you'll be able to do after this:** have Copilot plan and scaffold, then drop Claude in for a code-review pass or a spec critique, all within the same VS Code workspace and without manually copying output between sessions.
-
-VS Code's Agent Host runs agent sessions in a dedicated process separate from the editor. As of 1.144 (October 28), Copilot became the default harness for new sessions. 1.145 adds a preview on top of that: a single setting enables the ability to pick a different harness for a *nested* session — so a Copilot-driven agent loop can delegate a subtask to Claude mid-run and have its result returned inline.
-
-**Enable the preview:**
-
-```json
-// settings.json
-{
-  "chat.agentHost.multipleChatProviders.enabled": true
-}
-```
-
-Once on, the Agents window shows a harness picker when you start a nested session. Copilot remains the outer default; Claude and Codex appear as options for inner sessions.
-
-**Practical patterns:**
-
-- Run a Copilot agent to draft implementation steps for a feature; then nest a Claude session to critique the plan against your existing architecture before writing any code.
-- Delegate code review of a generated diff to Claude while Copilot continues the scaffolding loop on another task.
-- Use Codex for a task that runs better on its training data, then fold the output back into the Copilot session that owns the working tree.
-
-**Three limits worth knowing:**
-
-1. **Enterprise-managed settings disable non-Copilot harnesses.** If your organization uses enterprise-managed Copilot policies, the Claude and Codex pickers do not appear — the setting is overridden silently. Check via `Help → Developer Tools → Console` for a blocked-harness log.
-2. **Preview only — the API can change.** The `multipleChatProviders` flag is undocumented and subject to removal. If it disappears in a future update, sessions fall back to single-harness.
-3. **Background cloud sessions don't carry harness choices.** Remote agent sessions started from VS Code and continued on GitHub.com or GitHub Mobile run in the Copilot harness only; the nested-harness setting applies to the local VS Code editor session exclusively.
-
-**Sources:** [VS Code 1.145 release notes — code.visualstudio.com](https://code.visualstudio.com/updates/v1_145) · [VS Code 1.145 expands remote agent workflows — Visual Studio Magazine](https://visualstudiomagazine.com/articles/2026/11/04/vs-code-1-145-expands-remote-agent-workflows-adds-cron-automations.aspx) · [VS Code 1.145 Lets You Run Claude, Codex, and Copilot in the Same Agent Session — Windows Report](https://windowsreport.com/?p=1514664)]]></content:encoded>
-</item>
-
-<item>
-    <title><![CDATA[Your Local Dev Loop Still Calls the OpenAI API on Every Test Run — Ollama Runs Any Pulled Model at `localhost:11434/v1` With a Two-Line Setup]]></title>
-    <link>https://github.com/ollama/ollama/blob/main/docs/openai.md</link>
-    <guid isPermaLink="false">2026-11-13-04-ollama-openai-compatible-local-model-pull-run-code</guid>
-    <pubDate>Fri, 13 Nov 2026 12:14:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Self-Hosting</category>
-    <category>Local AI</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Ollama serves any pulled model at http://localhost:11434/v1. Point your existing openai Python client there and your app talks to a local model — no rewrite needed.]]></description>
-    <content:encoded><![CDATA[**Ollama serves any pulled model at `http://localhost:11434/v1` — point your existing `openai` Python client there and your app talks to a local model, with no network calls and no API bill.**
-
-**What you'll be able to do after this:** run your RAG chain, agent loop, or embedding pipeline entirely on-device during development — no API key rotation, no rate limits, no bill for test runs. When you're ready to ship, swap the `base_url` back to your production provider.
-
-### Three takeaways
-
-- Ollama exposes an OpenAI-compatible HTTP API — same routes (`/v1/chat/completions`, `/v1/embeddings`), same JSON shape, same streaming behavior — so code written for `openai.ChatCompletion` works without modification.
-- The model library at [ollama.com/models](https://ollama.com/models) includes Llama 3.2, Qwen 3, Gemma 3, Mistral, and embedding models like `nomic-embed-text` — pull any of them with one command.
-- The API key is ignored by Ollama; pass any placeholder string to satisfy the SDK's required field.
-
-### Walk-through
-
-**1. Install Ollama**
-
-```bash
-# macOS
-brew install ollama
-
-# Linux (requires curl)
-curl -fsSL https://ollama.com/install.sh | sh
-```
-
-After install, Ollama starts automatically at `http://localhost:11434`. Confirm with `ollama list`.
-
-**2. Pull a model**
-
-```bash
-ollama pull llama3.2          # 2GB, 3B, fast on most laptops
-ollama pull nomic-embed-text  # 274MB embedding model
-```
-
-The first pull downloads the GGUF weights; subsequent runs use the cache.
-
-**3. Point your existing openai client at it**
-
-```python
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="http://localhost:11434/v1",
-    api_key="ollama",          # ignored, any string works
-)
-
-response = client.chat.completions.create(
-    model="llama3.2",
-    messages=[{"role": "user", "content": "Summarize this diff in one sentence."}],
-)
-print(response.choices[0].message.content)
-```
-
-For embeddings, the same client and the same `base_url` work — just call `client.embeddings.create(model="nomic-embed-text", input=texts)`.
-
-**What doesn't work:**
-
-- **Structured outputs (`response_format: json_schema`)** — partial support; some models handle `json_object` mode but `json_schema` with strict field validation may fail depending on the model. Test before relying on it.
-- **Vision** — multimodal calls work only for models that include a vision encoder (e.g., `llama3.2-vision`). Sending an image to a text-only model returns an error rather than silently dropping the image.
-- **Tool call reliability** — function calling works on models trained for it (Qwen 3, Llama 3.2) but smaller models often hallucinate tool arguments. Use a 7B+ model for tool-use tests.
-- **No auth** — Ollama binds to localhost by default. Setting `OLLAMA_HOST=0.0.0.0` to expose it on your LAN means anyone on the network can call it; add a reverse proxy with auth if that matters.
-
-**Sources:** [Ollama OpenAI compatibility — github.com/ollama](https://github.com/ollama/ollama/blob/main/docs/openai.md) · [Ollama model library — ollama.com/models](https://ollama.com/models) · [Running Local LLMs With Ollama — KodeKloud](https://notes.kodekloud.com/docs/Running-Local-LLMs-With-Ollama/Building-AI-Applications/OpenAI-Compatibility-for-Ollama)]]></content:encoded>
-</item>
 
 
   
