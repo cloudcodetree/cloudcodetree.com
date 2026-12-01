@@ -10,8 +10,152 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 30 Nov 2026 12:14:00 +0000</lastBuildDate>
+    <lastBuildDate>Tue, 01 Dec 2026 04:08:00 +0000</lastBuildDate>
 
+
+  <item>
+    <title><![CDATA[Your Long Agent Loop Resends the Full 500K-Token Conversation History on Every Turn — The Message Threads API Beta Caches It Server-Side So You Only Send New Messages]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-01-03-anthropic-message-threads-api-beta-agent-loop-send-new-turn</link>
+    <guid isPermaLink="false">2026-12-01-03-anthropic-message-threads-api-beta-agent-loop-send-new-turn</guid>
+    <pubDate>Tue, 01 Dec 2026 04:08:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Add one beta header; Anthropic caches the conversation server-side. Subsequent turns send only new messages, cutting median TTFT by roughly 35% on 500K-1M token contexts per Anthropic.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Agents</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <media:content url="https://platform.claude.com/web-api/og/docs/en/build-with-claude/message-threads?design-rev=5" medium="image" />
+    <media:thumbnail url="https://platform.claude.com/web-api/og/docs/en/build-with-claude/message-threads?design-rev=5" />
+    <content:encoded><![CDATA[**Add one beta header; Anthropic caches the conversation server-side so subsequent turns send only new messages — cutting median TTFT by roughly 35% on 500K–1M token contexts, per Anthropic.**
+
+An agentic loop that accumulates tool results, reasoning traces, and long documents across dozens of turns can grow to hundreds of thousands of tokens. Without threads, every turn serializes the entire history and ships it to the API. Latency grows with history length, and there is no cross-turn caching unless you wire `cache_control` on individual blocks.
+
+**What Message Threads does.** The first request in a thread sends the full history normally. For every subsequent turn you send only the new message(s); the API reconstructs the full context server-side before calling the model. Same token billing (Claude still reads the full context each turn), but Anthropic reports a ~35% drop in median TTFT for conversations between 500K and 1M tokens.
+
+**Setup:**
+
+```python
+from anthropic import Anthropic
+
+client = Anthropic()
+
+# First turn — full history as usual
+response = client.beta.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    messages=[{"role": "user", "content": "step 1: analyze this codebase..."}],
+    extra_headers={"anthropic-beta": "message-threads-2026-08-12"},
+)
+thread_id = response.thread_id  # save this
+
+# Subsequent turns — only the new message
+response = client.beta.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    thread_id=thread_id,
+    messages=[{"role": "user", "content": "now fix the type errors"}],
+    extra_headers={"anthropic-beta": "message-threads-2026-08-12"},
+)
+```
+
+The SDK thread helper (`client.beta.threads`) adds the beta header automatically and manages the thread ID across turns.
+
+**Limits to know before you depend on it:**
+
+- **Threads expire 5 minutes after the last request** and are deleted no more than an hour after last use. If a subsequent call returns a 404 on the `thread_id`, resend the full conversation from scratch.
+- **Not ZDR-eligible.** If your organization has zero data retention requirements, you cannot use threads.
+- The latency improvement is Anthropic's own benchmark, not independently replicated. Measure TTFT on your own traffic before treating the number as a guarantee.
+- **Keep your own copy.** The API does not confirm that a turn was stored, and there is no "read thread history" endpoint. Threads are a latency optimization, not a state store.
+- Beta features can change or be removed; pin the beta header string in your code and test after SDK updates.
+
+**When this matters most:** agent loops where the context window grows well past 100K tokens across a session — multi-step code review, long document analysis, iterative debugging with tool call traces accumulating in context.
+
+**Sources:** [Message threads — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/message-threads) · [Anthropic adds Message Threads to reduce repeated uploads — The New Stack](https://thenewstack.io/anthropic-claude-message-threads/) · [Claude API Message Threads: agent state caching — TechJack Solutions](https://techjacksolutions.com/ai-brief/anthropic-message-threads-claude-api-agent-state-caching/)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Sonnet 4.6 Leaves the Individual Plan Model Selector on December 8 — Teams Plans Switch to Unified Cowork Starting Today]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-01-02-anthropic-sonnet-4-6-individual-plans-dec-8-teams-cowork</link>
+    <guid isPermaLink="false">2026-12-01-02-anthropic-sonnet-4-6-individual-plans-dec-8-teams-cowork</guid>
+    <pubDate>Tue, 01 Dec 2026 04:07:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Sonnet 4.6 is removed from Free/Pro/Max/Ultra plan selectors on December 8; switch to Sonnet 5.5 manually before then. Teams plans also move to unified chat+tasks today.]]></description>
+    <category>AI</category>
+    <category>News</category>
+    <category>LLM</category>
+    <category>Frontier</category>
+    <content:encoded><![CDATA[**Sonnet 4.6 leaves the Free/Pro/Max/Ultra model selector on December 8; Teams plans are receiving the unified chat + Cowork experience starting today, December 1.**
+
+**Sonnet 4.6 / individual plans.** Anthropic removes `claude-sonnet-4-6` from the model selector for Free, Pro, Max, and Ultra subscribers on December 8, 2026. After that date the model no longer appears in the Claude.ai UI. If you use Claude.ai for interactive prompt testing or coding sessions, manually switch to Sonnet 5.5 before then. The API is unaffected — this is a UI-only change.
+
+Note: this is distinct from the November 30 Sonnet 4.5 *API* retirement (covered [here](https://cloudcodetree.com/ai-news/2026-11-29-06-claude-sonnet-4-5-november-30-retirement-migrate-sonnet-5-5)). No API calls fail on December 8.
+
+**Teams Cowork.** Eligible Team-plan organizations are receiving the unified chat + Cowork experience today. The separate legacy experience retires February 1, 2027. Organization owners can opt out before the switch.
+
+**Why it matters:** If you use the Claude.ai interface to calibrate prompts or review output before writing code, choose your replacement model in the selector before December 8 — sessions that relied on Sonnet 4.6 behavior will need to be validated against Sonnet 5.5.
+
+**Sources:** [Sonnet 4.6 removal from individual plans — SuperPower Daily](https://superpowerdaily.com/posts/anthropic-will-remove-sonnet-4-6-from-claude-s-individual-plans-on-december-8) · [Teams Cowork December 1 rollout — SuperPower Daily](https://superpowerdaily.com/posts/anthropic-sets-december-1-default-switch-to-combined-claude-chat-and-tasks-for-team-plans) · [Claude release notes — support.claude.com](https://support.claude.com/en/articles/12138966-release-notes)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Interactive Agent Waits Seconds for the First Token From an Open-Weight Model — Fireworks AI Reports Sub-150ms TTFT for Llama 3.3 70B on Its Serverless Endpoint]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-01-01-fireworks-ai-openai-compatible-endpoint-latency-llama-inference</link>
+    <guid isPermaLink="false">2026-12-01-01-fireworks-ai-openai-compatible-endpoint-latency-llama-inference</guid>
+    <pubDate>Tue, 01 Dec 2026 04:06:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Fireworks AI runs 100+ open-weight models on an OpenAI-compatible endpoint; it reports sub-150ms TTFT for Llama 3.3 70B — the right pick when interactive latency matters more than batch cost.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Self-Hosting</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <media:content url="https://cdn.sanity.io/images/pv37i0yn/horizon/899fcf63d80829771ad528d647686f3d7265fe23-1200x720.png?v=2026-10-14T02%3A51%3A14Z" medium="image" />
+    <media:thumbnail url="https://cdn.sanity.io/images/pv37i0yn/horizon/899fcf63d80829771ad528d647686f3d7265fe23-1200x720.png?v=2026-10-14T02%3A51%3A14Z" />
+    <content:encoded><![CDATA[**Fireworks AI runs 100+ open-weight models on an OpenAI-compatible serverless endpoint; it reports sub-150ms TTFT for Llama 3.3 70B — the right pick when interactive latency matters more than batch cost.**
+
+**What you'll be able to do after this:** swap one inference provider for another without rewriting your agent code, and pick Fireworks when your use case prioritizes time-to-first-token over raw throughput cost.
+
+**Three things Fireworks does differently from OpenRouter and Together AI:**
+
+1. **Latency focus.** Fireworks reports sub-150ms median TTFT for Llama 3.3 70B on its serverless endpoint under typical load — their claim, based on their own benchmarks, not independently verified. If TTFT is your constraint (interactive agents, streaming chat), that is the number to test against your own traffic before you commit.
+
+2. **OpenAI-compatible API.** The endpoint is `https://api.fireworks.ai/inference/v1`. Swap that in for your current `base_url` and change the model ID; your existing SDK calls work unchanged.
+
+3. **Batch pricing tier.** Fireworks reports a batch inference path at roughly half serverless cost — useful for offline eval runs or bulk processing. Verify current rates on their pricing page; these move.
+
+**Setup (four lines):**
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="https://api.fireworks.ai/inference/v1",
+    api_key=os.environ["FIREWORKS_API_KEY"],
+)
+
+response = client.chat.completions.create(
+    model="accounts/fireworks/models/llama-v3p3-70b-instruct",
+    messages=[{"role": "user", "content": "explain residual connections"}],
+    max_tokens=256,
+)
+print(response.choices[0].message.content)
+```
+
+Model IDs follow the pattern `accounts/fireworks/models/<name>` — check the [model catalog](https://fireworks.ai/models) for the current string; they change.
+
+**Limits to know before you commit:**
+
+- **Open-weight models only.** Fireworks does not host Claude, GPT-4, or Gemini.
+- **Self-reported latency.** Benchmark numbers are from Fireworks' own tests, not an independent audit. Measure TTFT on your own prompts under your own concurrency before treating the number as a guarantee.
+- **Per-account rate limits.** Check the docs for the tier you are on before scaling; serverless has burst limits that differ by plan.
+- Both the HuggingFace `InferenceClient` with `provider="fireworks-ai"` and LiteLLM support Fireworks as an alternative to the raw OpenAI SDK.
+
+**Where Fireworks fits:** Together AI is the cost-first choice for batch work where latency tolerance exists; OpenRouter adds multi-provider fallback and routing; Fireworks is the latency-first choice for interactive streams. All three use the same `base_url` swap.
+
+**Sources:** [Fireworks AI quickstart — docs.fireworks.ai](https://docs.fireworks.ai/getting-started/quickstart) · [Fireworks vs Together AI — GMI Cloud](https://www.gmicloud.ai/en/blog/fireworks-ai-vs-together-ai) · [Leading serverless inference providers 2026 — andrew.ooo](https://andrew.ooo/answers/leading-serverless-inference-providers-2026/) · [Inference provider comparison report — Saturn Cloud](https://saturncloud.io/reports/inference-provider-comparison-report/)]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Claude Agent Processes Text Output From the Tools It Called But Never Sees the Result — Encode a Screenshot and Pass It to the Messages API to Close the Visual Feedback Loop]]></title>
@@ -6452,146 +6596,9 @@ For embeddings, the same client and the same `base_url` work — just call `clie
 **Sources:** [Ollama OpenAI compatibility — github.com/ollama](https://github.com/ollama/ollama/blob/main/docs/openai.md) · [Ollama model library — ollama.com/models](https://ollama.com/models) · [Running Local LLMs With Ollama — KodeKloud](https://notes.kodekloud.com/docs/Running-Local-LLMs-With-Ollama/Building-AI-Applications/OpenAI-Compatibility-for-Ollama)]]></content:encoded>
 </item>
 
-<item>
-    <title><![CDATA[Your Claude Code Settings Reference `ANTHROPIC_SMALL_FAST_MODEL`, Which Is Deprecated — Pin Background-Task Model Aliases With `ANTHROPIC_DEFAULT_HAIKU_MODEL` Instead]]></title>
-    <link>https://code.claude.com/docs/en/env-vars</link>
-    <guid isPermaLink="false">2026-11-13-03-anthropic-default-haiku-model-env-var-deprecated-small-fast</guid>
-    <pubDate>Fri, 13 Nov 2026 04:15:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[ANTHROPIC_SMALL_FAST_MODEL (the env var for Claude Code's background side-queries) is deprecated; use ANTHROPIC_DEFAULT_HAIKU_MODEL and set all three alias vars to pin your model tier choices explicitly.]]></description>
-    <content:encoded><![CDATA[**`ANTHROPIC_SMALL_FAST_MODEL` — the env var that controlled which model Claude Code used for background side-queries — is deprecated. Set `ANTHROPIC_DEFAULT_HAIKU_MODEL`, `ANTHROPIC_DEFAULT_SONNET_MODEL`, and `ANTHROPIC_DEFAULT_OPUS_MODEL` instead to pin alias resolution explicitly.**
 
-Claude Code uses a Haiku-class model for background side-queries and certain built-in subagent tasks (file scanning, quick lookups) rather than your main session model. The original variable for that slot was `ANTHROPIC_SMALL_FAST_MODEL`. It still works but is listed as deprecated in the official env-vars reference; the replacement is `ANTHROPIC_DEFAULT_HAIKU_MODEL`.
-
-The full trio of alias variables:
-
-```bash
-export ANTHROPIC_DEFAULT_HAIKU_MODEL="claude-haiku-5-5"
-export ANTHROPIC_DEFAULT_SONNET_MODEL="claude-sonnet-5-5"
-export ANTHROPIC_DEFAULT_OPUS_MODEL="claude-opus-5-5"
-```
-
-Or in `~/.claude/settings.json`:
-
-```json
-{
-  "env": {
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "claude-haiku-5-5",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "claude-sonnet-5-5"
-  }
-}
-```
-
-When you don't set these, Claude Code resolves the `haiku`, `sonnet`, and `opus` aliases to Anthropic's current defaults, which change when new models release. Setting them explicitly pins the resolution — a Haiku 5.5 model you have tested and verified keeps running even after a new Haiku releases and becomes the new default.
-
-**Where this matters most:**
-
-- **Bedrock and gateway deployments.** On Amazon Bedrock, the Haiku-class background model defaults to your primary Sonnet model when Haiku is not enabled in the account. Setting `ANTHROPIC_DEFAULT_HAIKU_MODEL` to a Bedrock model ID you have actually enabled prevents the silent fallback and the cost increase that comes with it.
-- **Cost predictability.** Background tasks that run on the Haiku slot are roughly one-tenth the per-token cost of Sonnet (per Anthropic's published pricing). Pinning the alias means those tasks won't silently shift to Sonnet rates after a default rotation.
-- **Auditability.** Some built-in Claude Code subagents use the Haiku slot. Pinning the variable makes their model choice explicit and verifiable via `claude --verbose`.
-
-**Limits:** Setting `ANTHROPIC_DEFAULT_HAIKU_MODEL` pins the alias at the env layer, but subagents with an explicit `model:` field in their `.claude/agents/` frontmatter still override it — the per-agent setting takes precedence over the alias. The variables affect alias resolution only; they won't make a model available on a provider that hasn't enabled it in the account. The deprecated `ANTHROPIC_SMALL_FAST_MODEL` is still read but expect it to be removed in a future release.
-
-**Sources:** [Claude Code environment variables — code.claude.com](https://code.claude.com/docs/en/env-vars) · [Claude Code model config — docs.anthropic.com](https://docs.anthropic.com/en/docs/claude-code/model-config) · [3 ways to switch Claude Code models instantly — dev.to](https://dev.to/gentic_news/3-ways-to-switch-claude-code-models-instantly-model-flag-and-env-variables-3b1c)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[OpenAI Cuts Off Cursor as of Yesterday — GPT Models Are Gone From the Tool After SpaceX Acquisition]]></title>
-    <link>https://cybernews.com/ai-news/openai-cursor-spacex-contract-termination/</link>
-    <guid isPermaLink="false">2026-11-13-02-cursor-openai-models-removed-spacex-acquisition</guid>
-    <pubDate>Fri, 13 Nov 2026 04:14:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>News</category>
-    <category>Developer Tools</category>
-    <category>LLM</category>
-    <category>Frontier</category>
-    <description><![CDATA[OpenAI terminated its model supply agreement with Cursor (now SpaceX-owned) on November 12; engineers who used GPT models in Cursor's Composer must now switch to Claude-based options.]]></description>
-    <content:encoded><![CDATA[**OpenAI terminated its model supply agreement with Cursor effective November 12; GPT-4o and other OpenAI models are no longer selectable in Cursor's Composer or inline chat as of yesterday.**
-
-OpenAI notified Anysphere — Cursor's parent company, acquired by SpaceX in August 2026 for a reported $60 billion — that it would end the arrangement supplying GPT models to the coding tool. OpenAI's stated reason, per reporting, was concerns about whether SpaceX would honor its usage terms after Elon Musk's other company, xAI, was found to have breached them. Future OpenAI models, including unreleased ones, are also excluded from the arrangement.
-
-For engineers using Cursor alongside Claude Code: if your team had prompts, context windows, or model selection logic optimized for GPT behavior in Cursor, those need to be revised for Claude. Teams already using Cursor solely for Claude-backed completions are unaffected. Cursor still runs on Anthropic's Claude models and its own in-house Composer engine.
-
-**Why it matters:** Cursor is now a single-vendor shop for external model access, with Anthropic as that vendor. For engineers deciding between Cursor and Claude Code, the underlying model is now identical — the distinction is entirely in tooling, IDE integration, and workflow. If your team had been using GPT models in Cursor specifically to compare outputs against Claude Code sessions, that comparison path is gone.
-
-No independent confirmation of OpenAI's exact termination terms was publicly available at time of writing; the November 12 effective date was widely reported starting in August 2026 based on company communications.
-
-**Sources:** [OpenAI pulls the plug on Cursor following SpaceX acquisition — cybernews.com](https://cybernews.com/ai-news/openai-cursor-spacex-contract-termination/) · [SpaceX acquires Cursor: $60B deal — techspot.com](https://www.techspot.com/news/112784-spacex-acquires-ai-coding-startup-cursor-60-billion.html) · [OpenAI Terminates Cursor Collab Following SpaceX Acquisition — crowdfundinsider.com](https://www.crowdfundinsider.com/2026/08/303081-openai-terminates-cursor-collab-following-spacex-acquisition/)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Every RAG Tutorial Calls `model.encode()` Without Explaining What Shape It Returns — Three Lines Show You the Float Array That Makes Semantic Search Work]]></title>
-    <link>https://sbert.net/docs/quickstart.html</link>
-    <guid isPermaLink="false">2026-11-13-01-sentence-transformers-encode-dense-vector-foundations</guid>
-    <pubDate>Fri, 13 Nov 2026 04:13:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Embeddings</category>
-    <category>HuggingFace</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[SentenceTransformer("all-MiniLM-L6-v2").encode(sentences) returns a NumPy array of shape (n, 384): one fixed-length float vector per sentence where close vectors mean related meaning.]]></description>
-    <media:content url="https://huggingface.co/front/thumbnails/v2-2.png" medium="image"/>
-    <media:thumbnail url="https://huggingface.co/front/thumbnails/v2-2.png"/>
-    <content:encoded><![CDATA[**`SentenceTransformer("all-MiniLM-L6-v2").encode(sentences)` returns a NumPy array of shape `(n, 384)` — one fixed-length float vector per input, where semantically similar sentences cluster close together in that space.**
-
-**What you'll be able to do after this:**
-- Load any SBERT model, encode a batch of text, and inspect the resulting embedding matrix
-- Compute cosine similarity between two texts without a vector database
-- Understand why document chunking happens before encoding — not as an optimization, but because of a hard model limit
-
-## The three-line foundation
-
-```bash
-pip install sentence-transformers
-```
-
-```python
-from sentence_transformers import SentenceTransformer
-
-model = SentenceTransformer("all-MiniLM-L6-v2")
-
-sentences = [
-    "Claude Code agents can run tasks in parallel using git worktrees.",
-    "Parallel agents on the same repo need file isolation to avoid conflicts.",
-    "Fine-tuning a model teaches new behaviour; RAG teaches it new facts.",
-]
-
-embeddings = model.encode(sentences)
-print(embeddings.shape)  # (3, 384)
-```
-
-The `384` is not a property of the text — it is a property of the model. `all-MiniLM-L6-v2` always produces a 384-dimensional vector regardless of input length or content. Larger models like `all-mpnet-base-v2` produce 768 dimensions; API embedding models typically produce 1024 or 3072. When you pick a model, you are also fixing the width of every column in your vector store permanently — switching models later requires re-encoding and re-indexing all stored documents.
-
-## Similarity falls out of geometry
-
-```python
-from sklearn.metrics.pairwise import cosine_similarity
-
-# sentence 0 (parallel worktrees) vs sentence 1 (file isolation): same topic
-print(cosine_similarity(embeddings[:1], embeddings[1:2]))  # ~0.76
-
-# sentence 0 vs sentence 2 (fine-tuning): different topic
-print(cosine_similarity(embeddings[:1], embeddings[2:3]))  # ~0.21
-```
-
-Two sentences about the same thing produce vectors that point in similar directions. Cosine similarity measures that alignment: 1.0 is identical direction, 0.0 is perpendicular (unrelated). A vector database stores these embeddings and returns the rows with the highest cosine similarity to a query embedding — which is all retrieval-augmented search is doing at its core.
-
-## The constraint that drives chunking
-
-`all-MiniLM-L6-v2` truncates input silently at 256 tokens (~190 words). Text beyond that is dropped, not summarized or carried over. This is not a performance optimization you can tune around — it is the model's architectural limit. Document chunking therefore happens before encoding because the model cannot encode more in a single call, not as a separate speed-up. Your chunk size is partly determined by which model you choose; check `model.max_seq_length` before setting your splitter's `chunk_size`.
-
-**Limits:** Switching models after indexing requires re-encoding and re-indexing all stored documents — the vector dimensions are fixed at index-creation time and dimensions from different models are not interchangeable. `encode()` runs on CPU by default; pass `device="cuda"` when a GPU is available, or tune `batch_size` for throughput on large corpora. Embedding quality varies significantly by domain: `all-MiniLM-L6-v2` was trained on general English and underperforms on code, medical text, and other specialized domains. Use the [MTEB Retrieval leaderboard](https://huggingface.co/spaces/mteb/leaderboard) to benchmark alternatives for your specific use case before committing to an index schema.
-
-**Sources:** [sentence-transformers quickstart — sbert.net](https://sbert.net/docs/quickstart.html) · [How to Generate and Visualize Text Embeddings in Python — thepythoncode.com](https://thepythoncode.com/article/generate-visualize-text-embeddings-python) · [Sentence Transformers: Meanings in Disguise — Pinecone Learn](https://www.pinecone.io/learn/series/nlp/sentence-embeddings/)]]></content:encoded>
-  </item>
-
+  
+  
   
   
   

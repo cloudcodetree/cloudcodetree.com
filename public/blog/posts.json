@@ -1,5 +1,61 @@
 [
   {
+    "id": "2026-12-01-03-anthropic-message-threads-api-beta-agent-loop-send-new-turn",
+    "title": "Your Long Agent Loop Resends the Full 500K-Token Conversation History on Every Turn — The Message Threads API Beta Caches It Server-Side So You Only Send New Messages",
+    "excerpt": "Add one beta header; Anthropic caches the conversation server-side. Subsequent turns send only new messages, cutting median TTFT by roughly 35% on 500K-1M token contexts per Anthropic.",
+    "author": "Chris Harper",
+    "date": "12-01-2026",
+    "publishedAt": "2026-12-01T04:08:00.000Z",
+    "tags": [
+      "AI",
+      "Workflow",
+      "Agents",
+      "Best Practices",
+      "Building AI Products"
+    ],
+    "readTime": 3,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://cloudcodetree.com/ai-news/2026-12-01-03-anthropic-message-threads-api-beta-agent-loop-send-new-turn",
+    "content": "**Add one beta header; Anthropic caches the conversation server-side so subsequent turns send only new messages — cutting median TTFT by roughly 35% on 500K–1M token contexts, per Anthropic.**\n\nAn agentic loop that accumulates tool results, reasoning traces, and long documents across dozens of turns can grow to hundreds of thousands of tokens. Without threads, every turn serializes the entire history and ships it to the API. Latency grows with history length, and there is no cross-turn caching unless you wire `cache_control` on individual blocks.\n\n**What Message Threads does.** The first request in a thread sends the full history normally. For every subsequent turn you send only the new message(s); the API reconstructs the full context server-side before calling the model. Same token billing (Claude still reads the full context each turn), but Anthropic reports a ~35% drop in median TTFT for conversations between 500K and 1M tokens.\n\n**Setup:**\n\n```python\nfrom anthropic import Anthropic\n\nclient = Anthropic()\n\n# First turn — full history as usual\nresponse = client.beta.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=1024,\n    messages=[{\"role\": \"user\", \"content\": \"step 1: analyze this codebase...\"}],\n    extra_headers={\"anthropic-beta\": \"message-threads-2026-08-12\"},\n)\nthread_id = response.thread_id  # save this\n\n# Subsequent turns — only the new message\nresponse = client.beta.messages.create(\n    model=\"claude-sonnet-5-5\",\n    max_tokens=1024,\n    thread_id=thread_id,\n    messages=[{\"role\": \"user\", \"content\": \"now fix the type errors\"}],\n    extra_headers={\"anthropic-beta\": \"message-threads-2026-08-12\"},\n)\n```\n\nThe SDK thread helper (`client.beta.threads`) adds the beta header automatically and manages the thread ID across turns.\n\n**Limits to know before you depend on it:**\n\n- **Threads expire 5 minutes after the last request** and are deleted no more than an hour after last use. If a subsequent call returns a 404 on the `thread_id`, resend the full conversation from scratch.\n- **Not ZDR-eligible.** If your organization has zero data retention requirements, you cannot use threads.\n- The latency improvement is Anthropic's own benchmark, not independently replicated. Measure TTFT on your own traffic before treating the number as a guarantee.\n- **Keep your own copy.** The API does not confirm that a turn was stored, and there is no \"read thread history\" endpoint. Threads are a latency optimization, not a state store.\n- Beta features can change or be removed; pin the beta header string in your code and test after SDK updates.\n\n**When this matters most:** agent loops where the context window grows well past 100K tokens across a session — multi-step code review, long document analysis, iterative debugging with tool call traces accumulating in context.\n\n**Sources:** [Message threads — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/message-threads) · [Anthropic adds Message Threads to reduce repeated uploads — The New Stack](https://thenewstack.io/anthropic-claude-message-threads/) · [Claude API Message Threads: agent state caching — TechJack Solutions](https://techjacksolutions.com/ai-brief/anthropic-message-threads-claude-api-agent-state-caching/)"
+  },
+  {
+    "id": "2026-12-01-02-anthropic-sonnet-4-6-individual-plans-dec-8-teams-cowork",
+    "title": "Sonnet 4.6 Leaves the Individual Plan Model Selector on December 8 — Teams Plans Switch to Unified Cowork Starting Today",
+    "excerpt": "Sonnet 4.6 is removed from Free/Pro/Max/Ultra plan selectors on December 8; switch to Sonnet 5.5 manually before then. Teams plans also move to unified chat+tasks today.",
+    "author": "Chris Harper",
+    "date": "12-01-2026",
+    "publishedAt": "2026-12-01T04:07:00.000Z",
+    "tags": [
+      "AI",
+      "News",
+      "LLM",
+      "Frontier"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://cloudcodetree.com/ai-news/2026-12-01-02-anthropic-sonnet-4-6-individual-plans-dec-8-teams-cowork",
+    "content": "**Sonnet 4.6 leaves the Free/Pro/Max/Ultra model selector on December 8; Teams plans are receiving the unified chat + Cowork experience starting today, December 1.**\n\n**Sonnet 4.6 / individual plans.** Anthropic removes `claude-sonnet-4-6` from the model selector for Free, Pro, Max, and Ultra subscribers on December 8, 2026. After that date the model no longer appears in the Claude.ai UI. If you use Claude.ai for interactive prompt testing or coding sessions, manually switch to Sonnet 5.5 before then. The API is unaffected — this is a UI-only change.\n\nNote: this is distinct from the November 30 Sonnet 4.5 *API* retirement (covered [here](https://cloudcodetree.com/ai-news/2026-11-29-06-claude-sonnet-4-5-november-30-retirement-migrate-sonnet-5-5)). No API calls fail on December 8.\n\n**Teams Cowork.** Eligible Team-plan organizations are receiving the unified chat + Cowork experience today. The separate legacy experience retires February 1, 2027. Organization owners can opt out before the switch.\n\n**Why it matters:** If you use the Claude.ai interface to calibrate prompts or review output before writing code, choose your replacement model in the selector before December 8 — sessions that relied on Sonnet 4.6 behavior will need to be validated against Sonnet 5.5.\n\n**Sources:** [Sonnet 4.6 removal from individual plans — SuperPower Daily](https://superpowerdaily.com/posts/anthropic-will-remove-sonnet-4-6-from-claude-s-individual-plans-on-december-8) · [Teams Cowork December 1 rollout — SuperPower Daily](https://superpowerdaily.com/posts/anthropic-sets-december-1-default-switch-to-combined-claude-chat-and-tasks-for-team-plans) · [Claude release notes — support.claude.com](https://support.claude.com/en/articles/12138966-release-notes)"
+  },
+  {
+    "id": "2026-12-01-01-fireworks-ai-openai-compatible-endpoint-latency-llama-inference",
+    "title": "Your Interactive Agent Waits Seconds for the First Token From an Open-Weight Model — Fireworks AI Reports Sub-150ms TTFT for Llama 3.3 70B on Its Serverless Endpoint",
+    "excerpt": "Fireworks AI runs 100+ open-weight models on an OpenAI-compatible endpoint; it reports sub-150ms TTFT for Llama 3.3 70B — the right pick when interactive latency matters more than batch cost.",
+    "author": "Chris Harper",
+    "date": "12-01-2026",
+    "publishedAt": "2026-12-01T04:06:00.000Z",
+    "tags": [
+      "AI",
+      "Tutorial",
+      "Self-Hosting",
+      "Developer Tools",
+      "Building AI Products"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://cloudcodetree.com/ai-news/2026-12-01-01-fireworks-ai-openai-compatible-endpoint-latency-llama-inference",
+    "content": "**Fireworks AI runs 100+ open-weight models on an OpenAI-compatible serverless endpoint; it reports sub-150ms TTFT for Llama 3.3 70B — the right pick when interactive latency matters more than batch cost.**\n\n**What you'll be able to do after this:** swap one inference provider for another without rewriting your agent code, and pick Fireworks when your use case prioritizes time-to-first-token over raw throughput cost.\n\n**Three things Fireworks does differently from OpenRouter and Together AI:**\n\n1. **Latency focus.** Fireworks reports sub-150ms median TTFT for Llama 3.3 70B on its serverless endpoint under typical load — their claim, based on their own benchmarks, not independently verified. If TTFT is your constraint (interactive agents, streaming chat), that is the number to test against your own traffic before you commit.\n\n2. **OpenAI-compatible API.** The endpoint is `https://api.fireworks.ai/inference/v1`. Swap that in for your current `base_url` and change the model ID; your existing SDK calls work unchanged.\n\n3. **Batch pricing tier.** Fireworks reports a batch inference path at roughly half serverless cost — useful for offline eval runs or bulk processing. Verify current rates on their pricing page; these move.\n\n**Setup (four lines):**\n\n```python\nimport os\nfrom openai import OpenAI\n\nclient = OpenAI(\n    base_url=\"https://api.fireworks.ai/inference/v1\",\n    api_key=os.environ[\"FIREWORKS_API_KEY\"],\n)\n\nresponse = client.chat.completions.create(\n    model=\"accounts/fireworks/models/llama-v3p3-70b-instruct\",\n    messages=[{\"role\": \"user\", \"content\": \"explain residual connections\"}],\n    max_tokens=256,\n)\nprint(response.choices[0].message.content)\n```\n\nModel IDs follow the pattern `accounts/fireworks/models/<name>` — check the [model catalog](https://fireworks.ai/models) for the current string; they change.\n\n**Limits to know before you commit:**\n\n- **Open-weight models only.** Fireworks does not host Claude, GPT-4, or Gemini.\n- **Self-reported latency.** Benchmark numbers are from Fireworks' own tests, not an independent audit. Measure TTFT on your own prompts under your own concurrency before treating the number as a guarantee.\n- **Per-account rate limits.** Check the docs for the tier you are on before scaling; serverless has burst limits that differ by plan.\n- Both the HuggingFace `InferenceClient` with `provider=\"fireworks-ai\"` and LiteLLM support Fireworks as an alternative to the raw OpenAI SDK.\n\n**Where Fireworks fits:** Together AI is the cost-first choice for batch work where latency tolerance exists; OpenRouter adds multi-provider fallback and routing; Fireworks is the latency-first choice for interactive streams. All three use the same `base_url` swap.\n\n**Sources:** [Fireworks AI quickstart — docs.fireworks.ai](https://docs.fireworks.ai/getting-started/quickstart) · [Fireworks vs Together AI — GMI Cloud](https://www.gmicloud.ai/en/blog/fireworks-ai-vs-together-ai) · [Leading serverless inference providers 2026 — andrew.ooo](https://andrew.ooo/answers/leading-serverless-inference-providers-2026/) · [Inference provider comparison report — Saturn Cloud](https://saturncloud.io/reports/inference-provider-comparison-report/)"
+  },
+  {
     "id": "2026-11-30-03-claude-api-vision-base64-screenshot-agent-visual-review",
     "title": "Your Claude Agent Processes Text Output From the Tools It Called But Never Sees the Result — Encode a Screenshot and Pass It to the Messages API to Close the Visual Feedback Loop",
     "excerpt": "Base64-encode a Playwright screenshot and pass it in an image content block alongside your review prompt — no separate vision service needed to close the visual feedback loop in an agent.",
