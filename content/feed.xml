@@ -10,7 +10,180 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Tue, 01 Dec 2026 20:03:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 02 Dec 2026 04:05:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Structure Claude Agent Sessions for Cache Hits: Put System Prompt and Tools First]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-02-03-claude-agent-static-prefix-cache-layout-tools-system-prompt-first</link>
+    <guid isPermaLink="false">2026-12-02-03-claude-agent-static-prefix-cache-layout-tools-system-prompt-first</guid>
+    <pubDate>Wed, 02 Dec 2026 04:05:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[The pattern behind Claude Code's high cache hit rate — static content (system prompt, tool definitions) goes before the cache breakpoint; dynamic content (project files, conversation) goes after.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <content:encoded><![CDATA[**The pattern behind Claude Code's high cache hit rate — static content (system prompt, tool definitions) goes before the cache breakpoint; dynamic content (project files, conversation) goes after.**
+
+Anthropic's engineering team published the cache-layout pattern in "Lessons from building Claude Code: Prompt caching is everything" (April 2026). The core rule: anything that doesn't change between turns goes before the cache breakpoint. The model re-processes everything after the breakpoint on each call; everything before it is read from cache at a roughly 90% token-cost discount.
+
+## The layout
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+# 1. Build the system prompt once — it doesn't change between turns.
+# 2. Mark the cache breakpoint at the end of the last static block.
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=4096,
+    system=[
+        {
+            "type": "text",
+            "text": YOUR_SYSTEM_PROMPT,
+            # Cache breakpoint: everything before this is a stable prefix.
+            "cache_control": {"type": "ephemeral"},
+        }
+    ],
+    tools=[...],             # tool definitions are also stable; mark the last one too
+    messages=conversation_history,   # only new turns are non-cached
+)
+```
+
+**Tool definitions count.** Tool schemas are part of the token prefix. If you change a tool definition mid-session — even a whitespace edit or a parameter rename — the prefix hash changes and the cache invalidates. Keep tool schemas constant for the life of a session.
+
+**Check the headers.** The API response includes `cache_read_input_tokens` and `cache_creation_input_tokens` in the usage object. If `cache_read_input_tokens` is zero on the second turn, the prefix didn't cache — usually because the stable section changed or because the first request used a different TTL setting.
+
+## Limits
+
+- The default cache TTL is 5 minutes. Long-running background agents that idle between turns will miss the cache on wake-up. Set `"ttl": "1h"` on the `cache_control` block to extend the window (at 2× write cost) — see the November 24 post on background agent TTL settings for details.
+- Auto-caching (a 2026 API feature) manages breakpoints automatically, but it places them based on content heuristics, not on your intent. Explicit `cache_control` gives you control over exactly where the boundary falls.
+- Switching model versions mid-session also invalidates the cache — the cache prefix is per model.
+- Changing anything in the stable prefix, including reordering tools or bumping a version string, flushes the cache. If you need to vary tool schemas across turns, those definitions belong after the breakpoint.
+
+**Sources:** [Lessons from building Claude Code: Prompt caching is everything — claude.com](https://claude.com/blog/lessons-from-building-claude-code-prompt-caching-is-everything) · [Don't Break the Cache: An Evaluation of Prompt Caching — arXiv](https://arxiv.org/html/2601.06007) · [Prompt caching — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Anthropic's Unreleased Claude Found a Theoretical Crack in Post-Quantum Standards — Verify Your Crypto Agility Now]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-02-02-anthropic-claude-post-quantum-lattice-ml-kem-ml-dsa</link>
+    <guid isPermaLink="false">2026-12-02-02-anthropic-claude-post-quantum-lattice-ml-kem-ml-dsa</guid>
+    <pubDate>Wed, 02 Dec 2026 04:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Anthropic published four theoretical lattice cryptography papers crediting an unreleased Claude model; the work lowers long-term confidence in ML-KEM and ML-DSA but poses no immediate threat to systems deployed today.]]></description>
+    <category>AI</category>
+    <category>News</category>
+    <category>Security</category>
+    <category>LLM</category>
+    <content:encoded><![CDATA[**Anthropic published four theoretical lattice cryptography papers on November 30, crediting an unreleased internal Claude model — the results lower long-term confidence in ML-KEM and ML-DSA, the two NIST post-quantum standards, but Anthropic says no current-deployment keys are at risk.**
+
+The papers describe a quantum algorithm that, in theory, solves the structured lattice problems underlying both NIST PQC standards faster than any previously known method. Independent cryptographer Scott Aaronson called it "a major development in cryptanalysis, but not an imminent danger to current encryption." The speedup requires quantum hardware that doesn't yet exist at the required scale, and Anthropic found no classical (non-quantum) attack improvements.
+
+**What Anthropic recommends:**
+- Continue migrating to post-quantum cryptography on current timelines, not slower
+- Use hybrid setups — combine classical and post-quantum algorithms so a future break in either alone doesn't compromise the whole system
+- Adopt crypto-agile architectures: designs that allow swapping cryptographic primitives without a full service rewrite
+
+**Practical scope:** These findings apply to systems where the cryptographic lifetime of a secret extends over years or decades — stored encrypted data, long-lived authentication tokens, infrastructure certificates. Short-lived session keys (TLS 1.3, most HTTPS) are not at meaningful risk from any near-term quantum hardware.
+
+**Why it matters:** If you're designing a system today that handles data with a 10+ year sensitivity window, now is the time to audit whether your cryptographic layer is algorithm-agile. That's a concrete engineering task, not a theoretical concern for later.
+
+**Sources:** [Anthropic: Claude found theoretical crack in post-quantum encryption — Quartz](https://qz.com/anthropic-claude-post-quantum-encryption-theoretical-crack-120126) · [Can AI break post-quantum encryption? — Malwarebytes](https://www.malwarebytes.com/blog/ai/2026/12/can-ai-break-post-quantum-encryption-heres-what-anthropic-found) · [After Musk's RSA rumor, Anthropic says unreleased Claude found a theoretical post-quantum attack — Fortune](https://fortune.com/2026/12/01/elon-musk-rsa-encryption-rumor-anthropic-claude-post-quantum-lattice-cryptography/)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Test Your Agent's Tool Dispatch Without the API: Deterministic pytest Mocks for Claude Tool Calls]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-02-01-pytest-mock-claude-tool-dispatch-unit-test</link>
+    <guid isPermaLink="false">2026-12-02-01-pytest-mock-claude-tool-dispatch-unit-test</guid>
+    <pubDate>Wed, 02 Dec 2026 04:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Mock the Anthropic SDK's Messages response to verify tool routing, argument extraction, and error handling deterministically — no API calls, no cost, no flakiness.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Agents</category>
+    <category>Best Practices</category>
+    <content:encoded><![CDATA[**Mock the Anthropic SDK's Messages response to verify tool routing, argument extraction, and error handling deterministically — no API calls, no cost, no flakiness.**
+
+**What you'll be able to do after this:**
+- Write pytest tests for your agent's dispatch loop that run in milliseconds with zero API cost
+- Verify how your code handles unexpected tool call arguments and error responses
+- Build a regression fixture set for your dispatch logic, free of LLM non-determinism
+
+## The separation that makes testing possible
+
+Claude's tool use arrives as `tool_use` blocks in `response.content`. Your dispatch loop — the code that maps `block.name` to real function calls — is regular Python. The LLM decides *which* tool to request; your code decides *how* to call it. That second half is completely testable without the API.
+
+## Setup
+
+```python
+import pytest
+from unittest.mock import MagicMock
+
+
+def dispatch_tools(response, tools: dict) -> list:
+    # Route each tool_use block to the matching function.
+    results = []
+    for block in response.content:
+        if block.type != "tool_use":
+            continue
+        if block.name not in tools:
+            raise ValueError(f"Unknown tool: {block.name}")
+        results.append(tools[block.name](**block.input))
+    return results
+
+
+def _mock_response(tool_name: str, tool_input: dict, tool_id: str = "toolu_01"):
+    # Build a fake Anthropic Messages response with one tool_use block.
+    block = MagicMock()
+    block.type = "tool_use"
+    block.name = tool_name
+    block.input = tool_input
+    block.id = tool_id
+
+    response = MagicMock()
+    response.stop_reason = "tool_use"
+    response.content = [block]
+    return response
+
+
+def test_dispatches_known_tool():
+    get_weather = MagicMock(return_value="72°F in Portland")
+    response = _mock_response("get_weather", {"city": "Portland"})
+
+    results = dispatch_tools(response, {"get_weather": get_weather})
+
+    assert results == ["72°F in Portland"]
+    get_weather.assert_called_once_with(city="Portland")
+
+
+def test_raises_on_unknown_tool():
+    response = _mock_response("nonexistent_tool", {})
+    with pytest.raises(ValueError, match="Unknown tool"):
+        dispatch_tools(response, {})
+
+
+def test_passes_arguments_verbatim():
+    # Confirm input dict is unpacked, not modified.
+    echo = MagicMock(side_effect=lambda **kw: str(kw))
+    response = _mock_response("echo", {"a": 1, "b": "two"})
+    dispatch_tools(response, {"echo": echo})
+    echo.assert_called_once_with(a=1, b="two")
+```
+
+## What this doesn't cover
+
+- **Which tool Claude selects.** Tool selection depends on the model and your prompt; test it with real API calls and an evaluator, not a mock.
+- **Schema validation.** The mock returns whatever input dict you give it. If your production tool schemas are mismatched, these tests won't catch it — verify with integration tests that make real API calls.
+- **`isinstance` checks.** If your dispatch code uses `isinstance(block, anthropic.types.ToolUseBlock)` instead of `block.type == "tool_use"`, the MagicMock will fail type checks. Use `spec=anthropic.types.ToolUseBlock` on the mock or switch to attribute-based routing.
+
+The right CI split: run these deterministic tests on every commit; run real-API eval tests (tool selection accuracy, response quality) on merge to main or nightly.
+
+**Sources:** [Tool use overview — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use) · [LangChain unit testing guide — docs.langchain.com](https://docs.langchain.com/oss/langchain/test/unit-testing) · [How to test AI agent tool calls with pytest — dev.to](https://dev.to/nebulagg/how-to-test-ai-agent-tool-calls-with-pytest-ol8)]]></content:encoded>
+  </item>
+
+
 
 
   <item>
@@ -6525,154 +6698,9 @@ Agents can pass their own tests if the tests weren't written independently of th
 **Sources:** [Beyond code generation: A developer's guide to agentic engineering — GitHub Blog](https://github.blog/ai-and-ml/github-copilot/beyond-code-generation-a-developers-guide-to-agentic-engineering/) · [From vibe coding to agentic engineering — Human Coder](https://humancoder.substack.com/p/from-vibe-coding-to-agentic-engineering) · [Agentic Engineering: What Agents Need Besides the Model — Unblocked](https://getunblocked.com/blog/agentic-engineering-what-agents-need/)]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[Your RAG Retriever Misses Context That Spans Two Chunks Because chunk_overlap Is Zero — RecursiveCharacterTextSplitter's Two Parameters Determine Whether an Answer Survives a Split]]></title>
-    <link>https://python.langchain.com/docs/how_to/recursive_text_splitter</link>
-    <guid isPermaLink="false">2026-11-14-03-recursive-character-text-splitter-chunk-size-overlap-rag-langchain</guid>
-    <pubDate>Sat, 14 Nov 2026 12:11:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>RAG</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[RecursiveCharacterTextSplitter cuts a document at paragraph breaks, then newlines, then words — always at a natural boundary. chunk_overlap keeps context from disappearing at every split.]]></description>
-    <content:encoded><![CDATA[**RecursiveCharacterTextSplitter uses a priority hierarchy — paragraphs, newlines, words — so splits land at natural boundaries. `chunk_overlap` controls how many characters of context carry across each boundary; zero overlap is the most common RAG configuration mistake.**
-
-**What you'll be able to do after this:**
-- Configure `chunk_size` and `chunk_overlap` based on your embedding model's actual token limit, not arbitrary defaults
-- Understand why the recursive splitter performs comparably to or better than semantic chunking on most real documents
-- Avoid two common mistakes: zero overlap (context lost at boundaries) and character-counted chunk sizes on models with different token ratios
-
-**The core setup:**
-
-```python
-from langchain_text_splitters import RecursiveCharacterTextSplitter
-
-splitter = RecursiveCharacterTextSplitter(
-    chunk_size=1000,       # characters, not tokens
-    chunk_overlap=200,     # overlap between consecutive chunks
-    add_start_index=True,  # preserves position in original document
-)
-
-docs = splitter.create_documents([long_text])
-# Returns list of Document(page_content=..., metadata={'start_index': N})
-```
-
-**Why "recursive" matters:**
-The splitter works through a separator priority list: `["\n\n", "\n", " ", ""]`. It tries paragraph breaks first; if a paragraph is still too large, it splits at newlines; then words; finally individual characters as a last resort. A sentence is never split mid-word unless that word alone exceeds `chunk_size`.
-
-**Setting chunk_size correctly:**
-`chunk_size` is in **characters**, not tokens. `all-MiniLM-L6-v2` has a 256-token limit (~1000–1300 characters); `text-embedding-3-small` handles 8191 tokens. Set your chunk size to stay comfortably under your embedding model's limit — check `model.max_seq_length` before choosing. For sentence-transformers models on English prose, 400–600 tokens (~2000–3000 characters) works well.
-
-**Why chunk_overlap matters:**
-An answer that spans the boundary between two chunks will be in neither chunk at retrieval time. `chunk_overlap=200` means each chunk starts 200 characters before where the previous ended, so boundary context appears in both. Zero overlap is the default in many tutorials and the most common source of "my RAG retrieves something close but not quite right" failures.
-
-**When RecursiveCharacterTextSplitter is good enough (which is most of the time):**
-A February 2026 FloTorch benchmark on 50 academic papers found fixed-size chunking within 15 percentage points of the best strategy tested — and semantic chunking underperformed it at 54% accuracy versus 69% for recursive splitting ([PremAI benchmark report](https://blog.premai.io/rag-chunking-strategies-the-2026-benchmark-guide)). An [IBM LangChain tutorial](https://www.ibm.com/think/tutorials/chunking-strategies-for-rag-with-langchain-watsonx-ai) reaches the same conclusion for structured documents. Semantic chunking adds 2–5× latency per chunk at index time by embedding each sentence before deciding where to split — that cost is rarely justified until you've measured a retrieval quality problem the recursive splitter doesn't solve.
-
-**Where this breaks down:**
-RecursiveCharacterTextSplitter doesn't understand your document format. PDFs with tables, code blocks, or multi-column layouts can produce nonsense splits — use a structure-aware loader (e.g., `PyPDFLoader` with `mode="layout"`) before splitting. And `chunk_size` in characters varies by language: Chinese text at 1000 characters is 300–400 tokens; English prose at 1000 characters is typically 200–300 tokens.
-
-**Sources:** [Recursive text splitter — LangChain Python docs](https://python.langchain.com/docs/how_to/recursive_text_splitter) · [RAG chunking strategies benchmark — PremAI Blog](https://blog.premai.io/rag-chunking-strategies-the-2026-benchmark-guide) · [Implement RAG chunking with LangChain and watsonx.ai — IBM Think](https://www.ibm.com/think/tutorials/chunking-strategies-for-rag-with-langchain-watsonx-ai)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Every Agent Turn Runs the Same Thinking Budget Including Simple Retrieval Calls — output_config.effort in an Empty System Message Scales It Per Turn]]></title>
-    <link>https://platform.claude.com/docs/en/build-with-claude/effort-per-message</link>
-    <guid isPermaLink="false">2026-11-14-02-claude-api-per-message-effort-mid-conversation-output-config</guid>
-    <pubDate>Sat, 14 Nov 2026 04:03:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Agents</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Anthropic's per-message effort beta (Nov 12) lets agent loops dial reasoning up or down per turn. Send the mid-conversation-output-config-2026-07-01 beta header and an empty output_config system message.]]></description>
-    <content:encoded><![CDATA[**Add `output_config.effort` to an empty-content system message and send the `mid-conversation-output-config-2026-07-01` beta header to dial reasoning up or down per turn — your agent no longer has to run full thinking on tool-call confirmations.**
-
-If your agent runs the same thinking budget on every message — including retrieval confirmations, brief summaries, and boilerplate acknowledgments — you're burning extended thinking tokens on turns that don't need them.
-
-Anthropic's per-message effort beta (shipped November 12) lets you change the effort level mid-conversation. The mechanism: insert an empty-content system message directly before the message where the new level takes effect, and include the beta header `mid-conversation-output-config-2026-07-01`.
-
-```python
-messages = [
-    # ... prior turns
-    {
-        "role": "user",
-        "content": [{"type": "output_config", "effort": "low"}]
-    },
-    {"role": "user", "content": "Summarize the retrieved context in two sentences."}
-]
-
-response = client.messages.create(
-    model="claude-opus-5-5",
-    messages=messages,
-    betas=["mid-conversation-output-config-2026-07-01"]
-)
-```
-
-The practical pattern: start the session with `thinking: {budget_tokens: 20000}` at the top level, then insert low-effort markers around retrieval/formatting turns and high-effort markers around decision or synthesis turns. The override stays in effect until another empty marker changes it.
-
-**Limits and gotchas:**
-
-- `claude-fable-5-2` returns a 400 error — only the Claude 5.5 family (Opus 5.5, Sonnet 5.5, Haiku 5.5) supports per-turn effort.
-- LangChain and several other proxies silently strip empty-content system messages before the request reaches the API ([issue #40892](https://github.com/langchain-ai/langchain/issues/40892)). The feature will appear to do nothing — log the raw request body before it goes out.
-- The `clear_at` field, which pins when the override expires, is also dropped by some client libraries ([Bifrost #9729](https://github.com/maximhq/bifrost/issues/9729)).
-
-This is most useful in long agent chains where you can clearly separate cheap turns from expensive ones. For single-turn requests, top-level `thinking` is simpler and doesn't require the beta header.
-
-**Sources:** [Anthropic per-message effort docs](https://platform.claude.com/docs/en/build-with-claude/effort-per-message) · [LangChain issue #40892](https://github.com/langchain-ai/langchain/issues/40892) · [Bifrost issue #9729](https://github.com/maximhq/bifrost/issues/9729)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your Regenerated Artboard Overwrites the Code-Side Fixes You Already Merged — Three Questions Route Every Change to the Right Tool]]></title>
-    <link>https://support.claude.com/en/articles/14604416-get-started-with-claude-design</link>
-    <guid isPermaLink="false">2026-11-14-01-claude-design-regenerate-vs-edit-decision-rule</guid>
-    <pubDate>Sat, 14 Nov 2026 04:02:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Design</category>
-    <category>Claude Design</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Structure changes go back to Claude Design; behavior and data wiring go to Claude Code — a three-question rule routes every iteration so the two tools stop overwriting each other.]]></description>
-    <content:encoded><![CDATA[**Structure changes go back to Claude Design; behavior, data wiring, and component property swaps go to Claude Code — a three-question rule routes every change so the two tools stop undoing each other's work.**
-
-**What you'll be able to do after this:**
-- Route any design iteration to the right tool in 30 seconds
-- Stop regenerating full artboards for changes Claude Code handles in a single prompt
-- Keep changes from each tool from overwriting the other during active iteration
-
-After handing off from Claude Design to Claude Code, most teams settle into one of two broken patterns: regenerating everything when they want any visual change, or making structural edits in Claude Code and wondering why the layout looks wrong. The fix is a decision rule, not a workflow hack.
-
-**Resource:** Anthropic's [Get started with Claude Design](https://support.claude.com/en/articles/14604416-get-started-with-claude-design) on support.claude.com covers both the handoff and the `/design` reverse flow. The [Claude Design → Claude Code Handoff guide](https://claude-code-playbook.pages.dev/en/docs/level-4/claude-design-handoff) is a practitioner walkthrough of the same path.
-
-**Three questions:**
-
-1. **Does this change affect layout, component arrangement, or visual hierarchy?** → Claude Design. These changes live in the design intent; Claude Code can't reconstruct them from a text prompt without structural drift.
-
-2. **Does this change affect behavior, state, or data wiring?** → Claude Code. Claude Design doesn't know your backend exists; ask it to generate validation logic and it generates mock logic.
-
-3. **Is this a property swap on a component that's already in your codebase?** → Claude Code. A button variant, a color token, an icon change — Claude Code modifies the component in place; a regeneration rebuilds the visual layer and overwrites what you already fixed.
-
-**Walk-through — a form page, one change of each type:**
-
-```
-Change A: "Add a two-column layout for address fields"       → Claude Design (structural)
-Change B: "Show inline validation error on bad postal code"  → Claude Code (behavior)
-Change C: "Switch submit from filled to outline variant"     → Claude Code (component prop)
-```
-
-For Change B in Claude Code: `"Add inline validation for postal-code — show ValidationMessage in error state when the value isn't a valid postal code."` Claude Code knows the component; Claude Design would generate mock logic that doesn't connect to your form state.
-
-**The reverse path:** Run `/design` in Claude Code to push an existing component into Claude Design when you want to explore a structural change without editing the artboard manually.
-
-**Limits:** Every regeneration in Claude Design starts from the visual spec, not from your component tree. It has no awareness of code-side changes since the last handoff — if you've fixed a responsive layout or swapped a dependency, regenerating overwrites those changes. The bundle doesn't track code-side drift; merging is your responsibility.
-
-**Sources:** [Get started with Claude Design (support.claude.com)](https://support.claude.com/en/articles/14604416-get-started-with-claude-design) · [Claude Design handoff guide (claude-code-playbook)](https://claude-code-playbook.pages.dev/en/docs/level-4/claude-design-handoff) · [/design command docs](https://code.claude.com/docs/en/slash-commands/design)]]></content:encoded>
-  </item>
-
+  
+  
+  
 
 
 
