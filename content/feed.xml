@@ -10,8 +10,157 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 02 Dec 2026 12:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 02 Dec 2026 20:07:00 +0000</lastBuildDate>
 
+
+  <item>
+    <title><![CDATA[Your Claude Agent Parses JSON Strings by Hand and Breaks on Unexpected Fields — `instructor` Wraps a Pydantic Model Around the Response and Retries on Validation Failure]]></title>
+    <link>https://python.useinstructor.com</link>
+    <guid isPermaLink="false">2026-12-02-07-instructor-anthropic-pydantic-structured-output-validated-python-objects</guid>
+    <pubDate>Wed, 02 Dec 2026 20:07:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[The `instructor` library wraps the Anthropic client to return validated Pydantic objects — define the schema once, get back typed Python, and get automatic correction retries when output fails validation.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Agents</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**`instructor` wraps your Anthropic client to return a validated Pydantic object instead of a string — no `json.loads`, no KeyError, automatic retry when Claude's output doesn't match your schema.**
+
+The standard pattern for extracting structured data from Claude is brittle: `response.content[0].text` → `json.loads()` → manual field access, with no validation and no retry when Claude adds an unexpected field or forgets a required one.
+
+`instructor` fixes this by converting your Pydantic model into a tool schema, making Claude return JSON that matches it, and running Pydantic validation on the result. When validation fails, it feeds the error back to Claude and retries — typically once.
+
+**Setup**
+
+```bash
+pip install instructor anthropic
+```
+
+**Basic extraction**
+
+```python
+import instructor
+from anthropic import Anthropic
+from pydantic import BaseModel, Field
+
+client = instructor.from_anthropic(Anthropic())
+
+class ActionItem(BaseModel):
+    task: str
+    owner: str
+    due_date: str | None = None
+    priority: int = Field(ge=1, le=5)
+
+item = client.messages.create(
+    model="claude-sonnet-4-6",
+    max_tokens=512,
+    response_model=ActionItem,
+    messages=[{
+        "role": "user",
+        "content": "Extract: 'Alice needs to review the Q4 report by Friday, high priority.'"
+    }],
+)
+print(item.task, item.owner, item.priority)  # typed, validated Python object
+```
+
+The `response_model=` argument is the only change from a normal Anthropic API call. The return value is an `ActionItem` instance — not a string.
+
+**When to reach for this**
+
+- Extracting structured data from free-form text (emails, docs, user input)
+- Classification with a fixed label set
+- Building pipelines where downstream code expects exact field names and types
+
+**Three limits**
+
+- **Each retry is an extra API call.** If validation fails twice, instructor raises the last exception. Set `max_retries=` to control the ceiling; the default is 1 retry.
+- **Nested models increase failure rate.** A flat schema with 3–5 fields is reliable; deeply nested models with cross-field validators are harder for Claude to satisfy on the first attempt.
+- **For simple one-field cases, explicit prompting may be simpler.** If your prompt consistently produces clean JSON for a single value, `json.loads(response.content[0].text)` has less overhead than the full instructor wrapping.
+
+**Sources:** [instructor Python — python.useinstructor.com](https://python.useinstructor.com) · [Stop Parsing JSON by Hand — DEV Community](https://dev.to/klement_gunndu/stop-parsing-json-by-hand-structured-llm-outputs-with-pydantic-1pg0) · [Anthropic tool use docs — docs.anthropic.com](https://docs.anthropic.com/en/docs/build-with-claude/tool-use)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Agent Dev Loop Calls the Cloud API for Every Test — Point the OpenAI SDK at `localhost:11434/v1` to Run Any Ollama Model in Its Place]]></title>
+    <link>https://docs.ollama.com/api/openai-compatibility</link>
+    <guid isPermaLink="false">2026-12-02-06-ollama-openai-compatible-local-inference-server-python-agent-dev</guid>
+    <pubDate>Wed, 02 Dec 2026 20:06:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Ollama exposes an OpenAI-compatible endpoint at port 11434 — swap `base_url` in your existing SDK client and your agent code runs locally with no API costs and no internet required.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Self-Hosting</category>
+    <category>Local AI</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Ollama runs a local OpenAI-compatible inference server you can point your existing agent code at by changing one env var — no prompt rewriting, no new SDK.**
+
+**What you'll be able to do after this:**
+- Run your full agent dev loop against a local open-weight model — zero API cost, works offline, no rate limits
+- Test tool definitions and conversation flows before spending cloud tokens
+- Switch between local and cloud with a single env var, no code changes
+
+**Setup**
+
+```bash
+# Pull a model (Llama 3.2 3B runs on a laptop CPU)
+ollama pull llama3.2
+
+# Ollama starts serving automatically on first use; or start explicitly:
+ollama serve
+# → Listening on 127.0.0.1:11434
+```
+
+**Connect the OpenAI SDK**
+
+Ollama speaks the OpenAI REST protocol at `/v1`. Point the Python SDK at it:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://localhost:11434/v1",
+    api_key="ollama",          # any non-empty string — Ollama ignores it
+)
+
+response = client.chat.completions.create(
+    model="llama3.2",          # the name you pulled with ollama pull
+    messages=[
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": "What is 2 + 2?"},
+    ],
+)
+print(response.choices[0].message.content)
+```
+
+This is the same call you'd make to any OpenAI-compatible API. The only change is `base_url`.
+
+**Switch between local and cloud with an env var**
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    base_url=os.getenv("LLM_BASE_URL", "https://api.anthropic.com/v1"),
+    api_key=os.getenv("LLM_API_KEY", "your-key-here"),
+)
+```
+
+Set `LLM_BASE_URL=http://localhost:11434/v1` and `LLM_API_KEY=ollama` for local dev; leave unset for production.
+
+**Tool calling**
+
+Tool calling works for models that advertise it (e.g., `llama3.2`, `qwen2.5`). Pass the same `tools=` list you would to any OpenAI-compatible API. Reliability varies significantly by model — test your specific schema before depending on it.
+
+**Three limits before you rely on this**
+
+- **Context window is model-dependent.** Llama 3.2 3B defaults to a 2048-token context; cloud frontier models default to 128K–200K+. Long conversation histories from your existing agent may be silently truncated.
+- **Not all OpenAI API features are implemented.** Logprobs, embeddings (different model names required), and some vision features have partial or no support. The current support table is at [docs.ollama.com/api/openai-compatibility](https://docs.ollama.com/api/openai-compatibility).
+- **CPU inference is slow.** Without a GPU, a 7B model on a laptop generates roughly 5–15 tokens/second — fast enough to test logic, too slow for real workloads. Use a 1B–3B model (faster but less capable) or point at a machine with a GPU.
+
+**Sources:** [Ollama OpenAI compatibility — docs.ollama.com](https://docs.ollama.com/api/openai-compatibility) · [How to Integrate Local LLMs With Ollama and Python — realpython.com](https://realpython.com/ollama-python/) · [Protect sensitive data with local LLMs — freeCodeCamp](https://www.freecodecamp.org/news/protect-sensitive-data-with-local-llms/)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your RAG Retrieves Precisely But Returns Sentence Fragments to the LLM — LlamaIndex Sentence Window Returns the Match Plus 3 Sentences Before and After]]></title>
@@ -6607,100 +6756,8 @@ When `validate_no_destructive_ops` raises, the loop stops and surfaces the excep
     <media:thumbnail url="https://img.cloudcodetree.com/2026-11-15-03.jpg" />
   </item>
 
-  <item>
-    <title><![CDATA[Anthropic Launches Claude for Manufacturing With 17 Skills for Quoting, Quality, and Production Reporting]]></title>
-    <link>https://the-decoder.com/anthropic-launches-claude-for-manufacturing/</link>
-    <guid isPermaLink="false">2026-11-15-02-anthropic-claude-for-manufacturing-17-skills-launch</guid>
-    <pubDate>Sun, 15 Nov 2026 04:05:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>News</category>
-    <category>Agents</category>
-    <category>LLM</category>
-    <description><![CDATA[Anthropic released Claude for Manufacturing Nov 12 — a Team/Enterprise plugin with 17 skills for quoting, quality investigation, production reporting, and maintenance diagnosis.]]></description>
-    <content:encoded><![CDATA[Anthropic announced **Claude for Manufacturing** on November 12, 2026 — an enterprise plugin available on the Team and Enterprise tiers. It ships with 17 pre-built workflow skills covering the core pain points manufacturers bring to AI: RFQ quoting, quality investigation, production reporting, maintenance diagnosis, and shift handoff summaries.
-
-The plugin connects to common manufacturing platforms — Autodesk Fusion, Infor, Microsoft 365, Oracle NetSuite — via read-only connectors. It surfaces information from those systems inside a conversation rather than acting on it; it reads and synthesises, it does not write back to your ERP or CAD environment.
-
-**Why it matters for engineers building domain-specific tools:**
-
-The 17-skill structure is a usable reference architecture for how Anthropic packages a vertical. Each skill is a named, bounded task with a fixed input schema and curated tool connections — closer to a structured workflow than a freeform agent. If you're designing your own domain plugin or agentic workflow suite, the grouping (quote → quality → production → maintenance → handoff) mirrors how a practitioner actually sequences a shift, and that sequencing is where the real design work is.
-
-Coverage from The Decoder, Unite.AI, and Advanced Manufacturing confirms the November 12 launch date and connector list.]]></content:encoded>
-    <media:content url="https://img.cloudcodetree.com/2026-11-15-02.jpg" medium="image" />
-    <media:thumbnail url="https://img.cloudcodetree.com/2026-11-15-02.jpg" />
-  </item>
-
-  <item>
-    <title><![CDATA[One Query Is What Your User Typed — MultiQueryRetriever Rephrases It Three Ways and Takes the Union, Raising Recall Without Touching Your Index]]></title>
-    <link>https://python.langchain.com/docs/how_to/MultiQueryRetriever/</link>
-    <guid isPermaLink="false">2026-11-15-01-multiquery-retriever-rephrase-union-recall-rag</guid>
-    <pubDate>Sun, 15 Nov 2026 04:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>RAG</category>
-    <category>Embeddings</category>
-    <description><![CDATA[Generate 3 query variants for each question using an LLM, run all against your vector store, and return the unique-union of results to cover different phrasings and angles.]]></description>
-    <content:encoded><![CDATA[**TL;DR:** `MultiQueryRetriever` sends your question through an LLM to produce N rephrasings, runs all of them, and returns the unique-union — more recall, same index.
-
-## What you'll be able to do after this
-
-By the end you'll know how to drop `MultiQueryRetriever` into an existing LangChain retrieval chain, understand when it helps and when it's overkill, and tune it without changing your vector store.
-
-**Key takeaways:**
-- Embedding similarity is phrasing-sensitive — a synonym your user didn't use can miss relevant chunks
-- `MultiQueryRetriever` generates N query variants, retrieves for each, and deduplicates the union
-- Each question costs N LLM calls + N retrieval calls; use Haiku for the rewriter to keep it cheap
-
----
-
-## Why one query isn't enough
-
-When a user asks *"How do I set up authentication?"*, your embedding space may store the answer under *"configuring OAuth"*, *"user sign-in flow"*, or *"auth middleware setup"* — none of which are lexically close to the question. Semantic similarity helps, but it's directional: the query's embedding is a single point.
-
-`MultiQueryRetriever` sidesteps this by generating three rephrasings of the original question with an LLM, running each through the retriever independently, and returning the set-union of unique documents. The index is untouched — you're widening the probe, not reindexing.
-
-## Code
-
-```python
-from langchain.retrievers.multi_query import MultiQueryRetriever
-from langchain_anthropic import ChatAnthropic
-from langchain_chroma import Chroma
-from langchain_huggingface import HuggingFaceEmbeddings
-
-embedding = HuggingFaceEmbeddings(model_name="BAAI/bge-base-en-v1.5")
-vectorstore = Chroma(embedding_function=embedding, persist_directory="./db")
-base_retriever = vectorstore.as_retriever(search_kwargs={"k": 5})
-
-llm = ChatAnthropic(model="claude-haiku-5-5", temperature=0)
-retriever = MultiQueryRetriever.from_llm(
-    retriever=base_retriever, llm=llm
-)
-
-docs = retriever.invoke("How do I set up authentication?")
-```
-
-`from_llm` wires up the default prompt that asks Claude to produce three alternative phrasings. It returns `List[Document]` — same interface as any other LangChain retriever, so it slots into existing `RetrievalQA` or LCEL chains with no other changes.
-
-## Tradeoffs
-
-| | Baseline retriever | MultiQueryRetriever |
-|---|---|---|
-| Calls per query | 1 retrieval | 1 LLM + 3 retrieval |
-| Latency | Low | ~2–3× higher |
-| Recall | Phrasing-dependent | More robust to synonyms |
-| Index changes needed | — | No |
-
-Doesn't help if the index itself is sparse — if the content isn't there, more queries won't surface it. For high-volume pipelines, cache the LLM-generated variants if the same questions recur.
-
----
-
-*Sources: [LangChain MultiQueryRetriever how-to](https://python.langchain.com/docs/how_to/MultiQueryRetriever/); [LangChain query transformations](https://blog.langchain.dev/query-transformations/); James Briggs walkthrough via Class Central.*]]></content:encoded>
-    <media:content url="https://img.cloudcodetree.com/2026-11-15-01.jpg" medium="image" />
-    <media:thumbnail url="https://img.cloudcodetree.com/2026-11-15-01.jpg" />
-  </item>
-
+  
+  
   
   
   
