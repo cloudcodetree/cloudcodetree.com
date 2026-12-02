@@ -10,7 +10,99 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 02 Dec 2026 04:05:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 02 Dec 2026 12:04:00 +0000</lastBuildDate>
+
+
+  <item>
+    <title><![CDATA[Your RAG Retrieves Precisely But Returns Sentence Fragments to the LLM — LlamaIndex Sentence Window Returns the Match Plus 3 Sentences Before and After]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-02-05-llamaindex-sentence-window-retrieval-metadata-replacement</link>
+    <guid isPermaLink="false">2026-12-02-05-llamaindex-sentence-window-retrieval-metadata-replacement</guid>
+    <pubDate>Wed, 02 Dec 2026 12:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[LlamaIndex's SentenceWindowNodeParser embeds single sentences for precise retrieval, then expands each match to a 7-sentence context window before passing to the LLM — without an explicit parent-child hierarchy.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>RAG</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Embed at sentence granularity for retrieval precision; expand to a surrounding window for generation context — LlamaIndex handles both with two classes and no separate docstore.**
+
+**What you'll be able to do after this:** Use `SentenceWindowNodeParser` and `MetadataReplacementPostProcessor` to retrieve at sentence precision while giving the LLM 3 sentences before and after each match for real answer quality.
+
+**Three takeaways:**
+- `SentenceWindowNodeParser` splits documents into individual sentences but stores each sentence's N surrounding sentences as metadata — the embedding is sentence-sized, the context is window-sized
+- At query time, `MetadataReplacementPostProcessor` swaps the retrieved sentence for its full window before it reaches the LLM — the LLM never sees isolated fragments
+- Simpler than `ParentDocumentRetriever`: everything lives in node metadata, no external docstore needed
+
+**How to build it:**
+
+```python
+from llama_index.core.node_parser import SentenceWindowNodeParser
+from llama_index.core.postprocessor import MetadataReplacementPostProcessor
+from llama_index.core import VectorStoreIndex
+
+# 1. Parse: each node is one sentence + its window stored in metadata
+node_parser = SentenceWindowNodeParser.from_defaults(
+    window_size=3,              # 3 sentences before and after each sentence
+    window_metadata_key="window",
+    original_text_metadata_key="original_text",
+)
+nodes = node_parser.get_nodes_from_documents(documents)
+
+# 2. Index only the sentence-level nodes
+index = VectorStoreIndex(nodes)
+
+# 3. At query time, expand each match to its window
+query_engine = index.as_query_engine(
+    similarity_top_k=6,
+    node_postprocessors=[
+        MetadataReplacementPostProcessor(target_metadata_key="window")
+    ],
+)
+response = query_engine.query("What are the main risks in the Q3 report?")
+# LLM receives: 3 sentences before + matched sentence + 3 sentences after
+# Embedding used: matched sentence only
+```
+
+The postprocessor runs after retrieval, before the LLM call. It reads `metadata["window"]` for each retrieved node and replaces the node text — the vector index and embedding are unchanged; only what gets forwarded to the LLM changes.
+
+**How it differs from `ParentDocumentRetriever`:** `ParentDocumentRetriever` builds an explicit child/parent split and stores parents in a separate docstore (Redis, MongoDB, or in-memory). Sentence window is simpler: the window is a metadata field on each node — no extra infrastructure. The tradeoff: window size is fixed (sentence count), while parent-child can return a full section or document.
+
+**Where it breaks down:**
+- `window_size=3` is sentence count, not tokens. Long sentences in technical or legal prose can make a 7-sentence window exceed 1,500 tokens — watch your context budget.
+- Short declarative documents (FAQs, single-sentence rules) don't benefit: the window adds neighboring unrelated items.
+- LlamaIndex's default sentence splitter uses regex detection. Code blocks, tables, and bullet lists can produce incorrect splits, corrupting the window.
+
+**Resource:** Lessons 2 and 3 of DeepLearning.AI's free short course [*Building and Evaluating Advanced RAG*](https://www.deeplearning.ai/short-courses/building-evaluating-advanced-rag/) walk through sentence window retrieval with runnable notebooks and TruLens evaluation — the best way to see how window size changes affect actual retrieval scores on a real document.
+
+**Sources:** [LlamaIndex MetadataReplacementPostProcessor notebook — developers.llamaindex.ai](https://developers.llamaindex.ai/python/examples/node_postprocessor/metadatareplacementdemo/) · [Building and Evaluating Advanced RAG (free course) — deeplearning.ai](https://www.deeplearning.ai/short-courses/building-evaluating-advanced-rag/) · [TruLens evaluation of sentence window RAG — trulens.org](https://www.trulens.org/cookbook/frameworks/llamaindex/llama_index_sentencewindow/)]]></content:encoded>
+    <media:content url="https://home-wordpress.deeplearning.ai/wp-content/uploads/2023/11/20_building-evaluating-advanced-rag.jpg" medium="image" />
+    <media:thumbnail url="https://home-wordpress.deeplearning.ai/wp-content/uploads/2023/11/20_building-evaluating-advanced-rag.jpg" />
+  </item>
+
+  <item>
+    <title><![CDATA[Claude Gets Its First On-Premises Deployment via AWS AI Factories — Nitro Isolation Keeps Your Prompts Private from Both AWS and Anthropic]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-02-04-claude-on-premises-aws-ai-factories-nitro-reinvent</link>
+    <guid isPermaLink="false">2026-12-02-04-claude-on-premises-aws-ai-factories-nitro-reinvent</guid>
+    <pubDate>Wed, 02 Dec 2026 12:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[At AWS re:Invent on December 1, Anthropic allowed Claude inside customer data centers for the first time via AI Factories infrastructure; Claude Managed Agents for Bedrock also entered preview.]]></description>
+    <category>AI</category>
+    <category>News</category>
+    <category>Cloud</category>
+    <category>AWS</category>
+    <content:encoded><![CDATA[**At re:Invent 2026 (December 1), AWS and Anthropic announced the first on-premises deployment path for Claude — a significant shift for engineers working in regulated industries.**
+
+**AI Factories.** AWS AI Factories places Trainium or NVIDIA GPU infrastructure in a customer's own data center, operated by AWS. Nitro v7 provides workload isolation: prompts, outputs, and uploaded files are off-limits to both AWS and Anthropic per the announcement. It's the first time Anthropic has permitted an on-premises deployment, and the reason cited was the isolation guarantee. Targeted at regulated enterprises, sovereign AI initiatives, and government — not a general-availability product: AWS hasn't published minimum scale or pricing.
+
+**Claude Managed Agents for Bedrock (preview).** A separate announcement: a managed agent harness inside your AWS account that handles tool calls, retries, and context management consistent with the Anthropic API. Per AWS's announcement, available in 14 regions, no extra fee for the harness itself, billed per model call.
+
+**Why it matters:** Data residency and model-provider data access have been blockers for Claude adoption in regulated industries. The Nitro isolation claim addresses both. The Bedrock Managed Agents preview is worth evaluating if you're already building agents on AWS — it replaces standard retry and tool-loop boilerplate.
+
+**Limits:** AI Factories is not GA, pricing and minimum scale undisclosed. Managed Agents is preview-only. Verify terms and region availability at aws.amazon.com/bedrock before committing.
+
+**Sources:** [AWS and Anthropic bring Claude into customer data centers — The Brief](https://www.thebrief.news/en/standard/article/49048/aws-and-anthropic-bring-claude-into-customer-data-centers) · [Claude on-premises via AI Factories — madrobot.blog](https://madrobot.blog/2026/12/01/claude-on-premises-aws-ai-factories/) · [Claude Managed Agents arrive on Bedrock in preview — aiparabellum.com](https://aiparabellum.com/claude-managed-agents-amazon-bedrock-preview/)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Structure Claude Agent Sessions for Cache Hits: Put System Prompt and Tools First]]></title>
@@ -6609,95 +6701,8 @@ Doesn't help if the index itself is sparse — if the content isn't there, more 
     <media:thumbnail url="https://img.cloudcodetree.com/2026-11-15-01.jpg" />
   </item>
 
-  <item>
-    <title><![CDATA[Your Agent Unlocks New Tools Mid-Conversation — the inline-tools Beta Adds Them Without Busting the Cache]]></title>
-    <link>https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages</link>
-    <guid isPermaLink="false">2026-11-14-05-inline-tools-add-tool-definition-mid-conversation-cache</guid>
-    <pubDate>Sat, 14 Nov 2026 20:03:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Agents</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Add a fully-defined new tool to a Claude conversation after it starts, with the cache prefix preserved — the tools array stays fixed, only a tool_addition block changes.]]></description>
-    <content:encoded><![CDATA[**Your agent can't add a brand-new tool mid-conversation without changing `tools`, and changing `tools` busts the prompt cache — until now. The `inline-tools-2026-09-15` beta header lets a `tool_addition` block carry a full tool definition so the cached prefix stays intact.**
-
-The problem: Claude's prompt cache is keyed on the `tools` array. Add a tool mid-conversation and you rewrite the cache prefix, paying full uncached token cost on the next turn. For agents with long system prompts and many tools, that penalty compounds across every dynamic expansion.
-
-The fix: keep `tools` fixed with at least one non-deferred tool (to establish the cache prefix), then inject new tool definitions exactly when needed via a mid-conversation system message.
-
-**How to add a tool mid-conversation:**
-
-```python
-# Initial request — tools array stays fixed for the whole session
-response = client.messages.create(
-    model="claude-opus-5-5",
-    system="You are a workflow assistant.",
-    tools=[{"name": "search_docs", ...}],  # anchors the cache
-    messages=conversation,
-    betas=["inline-tools-2026-09-15"],
-)
-
-# Later — user authenticates; unlock billing tools without touching tools[]
-conversation.append({
-    "role": "system",
-    "content": [{
-        "type": "tool_addition",
-        "tool": {
-            "name": "submit_billing_update",
-            "description": "Submit a billing change for the authenticated user.",
-            "input_schema": {
-                "type": "object",
-                "properties": {"amount": {"type": "number"}},
-                "required": ["amount"]
-            }
-        }
-    }]
-})
-```
-
-Remove a tool that's no longer relevant with `{"type": "tool_removal", "name": "search_docs"}` in the same block shape.
-
-**Why this matters:** agents that unlock capabilities based on context — after authentication, after a workflow step, after a user confirms scope — no longer pay cache-bust penalties on every expansion. The `tools` array establishes the cache once; `tool_addition` appends without touching it.
-
-**Limits:** Currently Claude API only — Amazon Bedrock and Google Cloud are not listed in the current docs. Requires at least one non-deferred tool in `tools` to anchor the cache. Compaction requests must include the same beta header to carry tool changes forward through context compression.
-
-**Sources:** [Anthropic: Mid-conversation system messages](https://platform.claude.com/docs/en/build-with-claude/mid-conversation-system-messages), [Start Debugging: Add a tool mid-conversation without breaking the cache](https://startdebugging.net/2026/11/add-a-tool-mid-conversation-without-breaking-the-claude-prompt-cache/), [ByteIota: Claude API inline tools mid-conversation](https://byteiota.com/claude-api-inline-tools-mid-conversation/)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your Agent Loop Reviews Nothing Until the Code Is Written — Approving a Plan Before Build Runs Cuts the Cost of a Wrong Direction by an Order of Magnitude]]></title>
-    <link>https://github.blog/ai-and-ml/github-copilot/beyond-code-generation-a-developers-guide-to-agentic-engineering/</link>
-    <guid isPermaLink="false">2026-11-14-04-plan-build-verify-observe-agentic-engineering-loop-github</guid>
-    <pubDate>Sat, 14 Nov 2026 12:12:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[GitHub's four-stage agentic loop — Plan, Build, Verify, Observe — restructures where human judgment enters so a direction mistake costs minutes rather than a large refactor.]]></description>
-    <content:encoded><![CDATA[**GitHub's four-stage agentic loop — Plan, Build, Verify, Observe — restructures where human judgment enters the pipeline. A direction mistake rejected at Plan costs five minutes; the same mistake caught at Build costs hours plus a revert.**
-
-GitHub's ["Beyond code generation" guide](https://github.blog/ai-and-ml/github-copilot/beyond-code-generation-a-developers-guide-to-agentic-engineering/) names the principal failure mode of agent-first development: code generation accelerated, but every other part of the engineering loop — planning, review, and production investigation — did not. The fix isn't adding more reviews; it's moving judgment to the stage where it's cheapest.
-
-**The four stages:**
-
-**Plan** — the agent researches the codebase and proposes a spec; you approve or reject it before any code runs. Rejecting a plan costs five minutes. Redirecting an agent mid-build costs two hours plus a revert.
-
-**Build** — the agent writes, tests, and iterates within the approved boundary. Human involvement is interrupt-on-failure, not line-by-line review. This is where most agents run today, with no approved plan behind them.
-
-**Verify** — structured gates: type checks, unit tests, integration tests, linting. You review test results, not raw diffs. When CI is red, the agent retries; when it's consistently green, you review the diff against the plan.
-
-**Observe** — production signals (errors, latency, feature flags) feed back into the next Plan cycle. The loop closes; you're operating a system, not maintaining code that an agent wrote.
-
-**What this doesn't solve:**
-Agents can pass their own tests if the tests weren't written independently of the code. Plan approval only works when the spec is specific enough to evaluate — a vague brief still leads to a bad build. The Plan stage also slows down exploratory work where the right path isn't known until you've tried three options; reserve it for well-scoped tasks, not spikes. And the Verify stage still requires meaningful test coverage — this framework does not substitute for it.
-
-**Sources:** [Beyond code generation: A developer's guide to agentic engineering — GitHub Blog](https://github.blog/ai-and-ml/github-copilot/beyond-code-generation-a-developers-guide-to-agentic-engineering/) · [From vibe coding to agentic engineering — Human Coder](https://humancoder.substack.com/p/from-vibe-coding-to-agentic-engineering) · [Agentic Engineering: What Agents Need Besides the Model — Unblocked](https://getunblocked.com/blog/agentic-engineering-what-agents-need/)]]></content:encoded>
-  </item>
-
+  
+  
   
   
   
