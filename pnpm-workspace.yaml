@@ -29,6 +29,12 @@ overrides:
   # GHSA-xjj6-f33q-929c: DoS on excessive content-encodings, fixed in 7.30.1.
   # Reached via wrangler>miniflare (local dev + browser tests only).
   'miniflare>undici': 7.30.1
+  # GHSA-ghv9-86vm-4v8m: command injection on Windows in cross-spawn <7.1.0 (via
+  # eslint). GHSA-37g9-w4hg-h9qr: memory exhaustion in ws <8.23.0 (via
+  # wrangler>miniflare). Dev and build tools only; nothing ships to the site.
+  # 7.1.2 over 7.1.0: three 7.1.x patches shipped within a day.
+  'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
+  'ws@>=8.0.0 <8.23.0': 8.23.1
 
 # Advisories with no patched release, accepted with a reason. Remove each entry
 # once a fixed version ships and an override above can replace it.
