@@ -10,7 +10,130 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 02 Dec 2026 20:07:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 03 Dec 2026 04:16:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Parallel Subagents Redo Each Other's Work Because Nothing Tells Them Who Owns What — Write a Scope Block in CLAUDE.md]]></title>
+    <link>https://claude.com/blog/subagents-in-claude-code</link>
+    <guid isPermaLink="false">2026-12-03-03-claude-md-subagent-scope-block-owns-mustnt-parallel-overlap</guid>
+    <pubDate>Thu, 03 Dec 2026 04:16:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Parallel subagents have zero shared context. Without explicit ownership rules in CLAUDE.md, they overlap and redo each other's work. A scope block defines who owns what in 10 lines.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Parallel subagents have zero shared context. Without explicit ownership rules in CLAUDE.md, they overlap: the test-writer also edits source, the doc-updater also reformats tests. A scope block fixes this in 10 lines.**
+
+Parallel subagents in Claude Code start fresh — no shared memory, no awareness of sibling sessions. This is exactly right for isolation, and exactly wrong for ownership: each agent sees the full repo and decides for itself what it is responsible for.
+
+For small parallel tasks (two agents, each with a narrow file target), overlap is rare. For anything larger — three or more agents, broad file access, overlapping concerns — you get conflicting edits and a parent session that has to reconcile everything before committing.
+
+The fix is a scope block in CLAUDE.md. Write it once; every subagent prompt that says "read CLAUDE.md first" picks it up without you having to repeat ownership rules in every agent call.
+
+**Example scope block:**
+
+```markdown
+## Subagent Role Scopes
+
+When running as a subagent, read the section matching the role name in your prompt.
+
+**test-writer:**
+- Owns: `tests/`, `src/**/*.test.ts`, `jest.config.js`
+- Must not modify: source files outside `tests/`
+- Before creating a test: check if the test file already exists
+
+**doc-updater:**
+- Owns: `docs/`, `README.md`, `CHANGELOG.md`
+- Must not touch: source code, test files
+- Before writing: check the existing structure in `docs/`
+
+**security-reviewer:**
+- Owns: nothing (read-only)
+- Must produce: a findings report as `security-review-<date>.md`
+- Must not: modify any file
+```
+
+The parent calls each subagent with a prompt that includes the role name and "read CLAUDE.md first." Each agent reads the matching section and knows exactly what it is allowed to touch.
+
+**What this doesn't do:** a fresh subagent doesn't automatically read CLAUDE.md unless your prompt tells it to — include "read CLAUDE.md and follow the scope rules for the [role-name] role" explicitly. `fork` subagents (which inherit the full session context) pick up CLAUDE.md automatically, but scope rules still constrain their behavior.
+
+**Limit:** Agents can still drift outside their scope when the task forces them — if the test-writer needs a utility function that doesn't exist, it may still create a source file. Scope rules are constraints for Claude to follow, not hard file locks. For strict filesystem isolation, use the `isolation: "worktree"` subagent option.
+
+**Sources:** [How and when to use subagents — Anthropic](https://claude.com/blog/subagents-in-claude-code) · [Claude Code subagents docs](https://code.claude.com/docs/en/subagents) · [5 multi-agent workflow patterns — DEV Community](https://dev.to/dibi8/claude-code-subagent-patterns-5-multi-agent-workflows-that-save-hours-every-day-2026-48p8)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Claude Design Export Defines the Happy Path — Add Empty, Error, and Loading States Before the Handoff or Claude Code Invents Them]]></title>
+    <link>https://claude.com/resources/tutorials/using-claude-design-for-prototypes-and-ux</link>
+    <guid isPermaLink="false">2026-12-03-02-claude-design-undefined-states-review-before-code-handoff</guid>
+    <pubDate>Thu, 03 Dec 2026 04:15:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Claude Design generates polished happy-path UI but leaves empty, error, and loading states undefined. Review and define these states before the handoff or Claude Code invents them.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Design</category>
+    <category>Claude Design</category>
+    <category>Design-to-Code</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**AI design tools generate the happy path beautifully and skip the edge cases. Before you hand off to Claude Code, explicitly design empty, error, and loading states — or your coding session invents them.**
+
+**What you'll be able to do after this:**
+- Identify which states Claude Design leaves undefined by default
+- Prompt the design tool to generate those states before you export
+- Write a one-page states-spec that Claude Code builds from instead of guessing
+
+---
+
+Claude Design generates a data-loaded UI that looks production-ready. The handoff file lands in your session, Claude Code builds the components, and everything works — until a user hits the empty state. What does "no items yet" look like? Claude Code made something up, and it matches nothing else in your design.
+
+This is not a Claude Code failure. The design didn't define the state; the coding session filled the gap with the most plausible thing it could construct. The result is consistent with nothing you chose.
+
+**Before you start the Claude Code session:**
+
+1. After your happy-path design is complete, ask Claude Design: "Show me the empty state for [component]" and "Show me the error state when the API call fails." Generate each one explicitly.
+2. Check: does the empty state have a useful message and visual treatment? Does the error state match your tone guide?
+3. Export these as additional artboards alongside the happy path.
+4. Write a `states-spec.md` with one section per interactive component, listing: happy path / empty / error / loading — the exact copy and behavior for each state.
+
+Pass this file to Claude Code at session start. A session that knows "empty cart shows an SVG illustration and a 'Start browsing' CTA" builds exactly that; a session that doesn't invents it.
+
+**What Claude Design can't generate well:** states that require real API failures to look meaningful — network timeouts, rate-limit messages, partial data scenarios. For those, write the spec in prose rather than trying to design them visually. A one-sentence description per state is enough for Claude Code to implement them correctly.
+
+**Limit:** Each artboard you add grows the handoff bundle and reduces the context budget available for Claude Code's implementation. For large components with many states, prioritize states with brand or copy implications over states that have sensible defaults (a generic loading spinner is fine uninstructed; an empty-state illustration is not).
+
+**Sources:** [Using Claude Design for Prototypes and UX — Anthropic](https://claude.com/resources/tutorials/using-claude-design-for-prototypes-and-ux) · [Your Claude-generated code is already out of date — DEV Community](https://dev.to/panav_mhatre_732271d2d44b/your-claude-generated-code-is-already-out-of-date-heres-why-fo1)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[re:Invent Day 1–2: Amazon's Ergo (Open-Weight Coding Model), Greenlight (Agent Policy Enforcement), and Bedrock Gateway (Team Spending Limits)]]></title>
+    <link>https://qz.com/aws-reinvent-2026-roundup-ergo-model-trainium3sr-chip-claude-on-premises-and-more</link>
+    <guid isPermaLink="false">2026-12-03-01-aws-reinvent-ergo-greenlight-bedrock-gateway-agentic-dev</guid>
+    <pubDate>Thu, 03 Dec 2026 04:14:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Amazon re:Invent Day 1-2 shipped three items for agentic dev teams: Ergo (open-weight coding model), Greenlight (plain-language agent policies), and Bedrock Gateway (dollar-based team budgets).]]></description>
+    <category>AI</category>
+    <category>News</category>
+    <category>Cloud</category>
+    <category>AWS</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Amazon re:Invent Day 1–2 shipped an open-weight coding model, an agent policy enforcer, and dollar-based team spending caps — three items that matter for teams deploying agentic workloads on AWS.**
+
+**Ergo** is Amazon's open-weight mixture-of-experts model for software development and agentic tasks. Amazon's own evals claim roughly 50% faster and 10% cheaper than Kimi K3.1 Pro on comparable tasks (vendor claims; no independent benchmark yet). Available on Bedrock; weights published. If the numbers hold, it's a deployable alternative for teams that need an open-weight coding model they can self-host or tune.
+
+**Greenlight** translates plain-language business rules into enforced agent policies that run outside the agent itself — "agents cannot book travel over $500" becomes a verified policy Bedrock enforces regardless of what the agent prompt says. This is the right architecture for teams deploying agents in regulated contexts: policy enforcement inside the prompt drifts; enforcement outside the model doesn't.
+
+**Bedrock Gateway** adds dollar-based monthly spending limits per team, project, or app. Straightforward guardrail for finance and platform teams managing AI adoption at scale.
+
+**Why it matters:** Ergo is immediately interesting if you need an open-weight option for coding tasks you can self-host or tune. Greenlight addresses the most common governance objection to agentic workflows — "how do we ensure the agent stays within policy?" — with an answer that doesn't require every prompt to carry the rules. Bedrock Gateway is table stakes for cost control at team scale.
+
+**Sources:** [re:Invent roundup — qz.com](https://qz.com/aws-reinvent-2026-roundup-ergo-model-trainium3sr-chip-claude-on-premises-and-more) · [Ergo announcement — authenticpress.news](https://authenticpress.news/amazon-unveils-ergo-an-open-weight-ai-model-for-software-development-and-agentic-tasks-at-aws-reinvent-2026/)
+]]></content:encoded>
+  </item>
+
 
 
   <item>
@@ -6561,201 +6684,9 @@ Phoenix stores traces locally by default; for persistent storage in production y
 **Sources:** [Arize Phoenix — Anthropic tracing](https://docs.arize.com/phoenix/integrations/llm-providers/anthropic/anthropic-tracing) (official integration docs); [I tried observability and evaluation of LLM apps with Arize Phoenix](https://dev.classmethod.jp/en/articles/arize-phoenix-otel-llm-observability-handson/) (independent practitioner walkthrough)
 ]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Parallel Subagents All Write to the Same Checkout and Step on Each Other — `isolation: "worktree"` Routes Each Agent to Its Own Git Branch]]></title>
-    <link>https://code.claude.com/docs/en/worktrees</link>
-    <guid isPermaLink="false">2026-11-15-04-subagent-isolation-worktree-git-branch-parallel-edits</guid>
-    <pubDate>Sun, 15 Nov 2026 12:05:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Agents</category>
-    <description><![CDATA[Set isolation: "worktree" on a Claude Code subagent to route each parallel agent to its own git branch; Edit and Write on the main checkout are blocked for that session.]]></description>
-    <content:encoded><![CDATA[**Set `isolation: "worktree"` on a Claude Code subagent to give each parallel agent its own git branch — Edit and Write on the main checkout are blocked for that session.**
-
-When you fan out subagents with the Agent tool (or in a Workflow script), they all share the same working tree by default. Two agents editing different files usually stay out of each other's way, but two agents touching the same file or the same generated output silently overwrite each other's work. The collision arrives at merge time, often as a lost diff.
-
-## The fix: one parameter
-
-```javascript
-// Agent tool call in a Workflow script
-Agent({
-  isolation: "worktree",
-  prompt: "Migrate the payment module to the v3 token format"
-})
-```
-
-```yaml
-# Or set it permanently in .claude/agents/my-agent.md frontmatter:
----
-isolation: worktree
----
-```
-
-Claude Code runs `git worktree add` under `.claude/worktrees/`, creates a new temporary branch, and runs the agent's entire session there. It also enforces the boundary: Edit, Write, and NotebookEdit calls that target the main checkout from within an isolated session are blocked — not advisory.
-
-**What you get back:** when the agent completes with changes, the result includes the worktree path and branch name. When it completes with no changes, the worktree is cleaned up automatically.
-
-## After the agents finish
-
-Isolation guarantees no collisions *during* the run. After, you have N branches to review and merge:
-
-```bash
-git worktree list                          # see active worktrees
-git diff main...<branch-name>              # review one agent's work
-git merge <branch-name>                    # merge when satisfied
-git worktree remove .claude/worktrees/<dir>  # clean up
-```
-
-Use this pattern when agents' scopes genuinely don't overlap — different modules, different features, different files. When agents need to coordinate on the same files, isolation won't help; model the dependency instead.
-
-## Limits
-
-- Requires Claude Code v2.1.198+. Shell commands run inside the agent's own worktree directory since v2.1.203 — check the changelog for your version, since this changed without a headline.
-- Each isolated session multiplies API usage proportionally to the number of parallel agents.
-- The N branches are yours to merge after the run. Isolation makes parallel execution safe; it does not make the merge trivial.
-
-**Sources:** [Claude Code Worktrees — code.claude.com](https://code.claude.com/docs/en/worktrees) · [Git worktrees with Claude Code walkthrough — BetterStack](https://betterstack.com/community/guides/ai/git-worktrees-claude/)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your Fine-Tune Scores Higher on Your Own Test Set But Dropped Two MMLU Points — `lm_eval` Takes 10 Minutes to Measure Whether Training Helped or Regressed General Capability]]></title>
-    <link>https://github.com/EleutherAI/lm-evaluation-harness</link>
-    <guid isPermaLink="false">2026-11-15-05-lm-eval-harness-finetune-vs-base-mmlu-regression</guid>
-    <pubDate>Sun, 15 Nov 2026 12:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Fine-Tuning</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Use lm-evaluation-harness to benchmark a fine-tuned model against its base; the delta — not the absolute score — tells you whether training helped or traded general reasoning for task performance.]]></description>
-    <content:encoded><![CDATA[**Use `lm-evaluation-harness` to run the same benchmark on the base model and your fine-tune — the delta (not the absolute score) tells you whether training improved or regressed general capability.**
-
-**What you'll be able to do after this:** benchmark a fine-tuned model against its base, catch capability regression before shipping, and read the delta rather than the absolute score.
-
-Fine-tuning sharpens a model on your task. It also degrades general skills — what the literature calls catastrophic forgetting. A 2024 arXiv study ("Fine-Tuning or Fine-Failing?", 2406.11201) found that across most benchmark tasks, the untuned base model outperformed its fine-tuned counterpart. That's not unusual; it is the default risk of a fine-tune that isn't evaluated properly. The fix is two runs of the same benchmark, one before and one after.
-
-## Install and run
-
-```bash
-pip install lm_eval[hf]
-```
-
-**Run 1 — the base model:**
-```bash
-lm_eval \
-  --model hf \
-  --model_args pretrained=meta-llama/Llama-3.1-8B \
-  --tasks mmlu,hellaswag,arc_challenge \
-  --num_fewshot 5 \
-  --output_path results/base.json
-```
-
-**Run 2 — your fine-tuned model:**
-```bash
-lm_eval \
-  --model hf \
-  --model_args pretrained=./my-finetuned-model \
-  --tasks mmlu,hellaswag,arc_challenge \
-  --num_fewshot 5 \
-  --output_path results/finetuned.json
-```
-
-Compare: `jq '.results' results/base.json results/finetuned.json`.
-
-## Three things to look for
-
-1. **Task score** (the reason you fine-tuned): confirm it went up. If not, the training data or hyperparams need work.
-2. **General capability delta**: a drop of 2–4+ MMLU points after a small fine-tune is a warning sign that you've narrowed the model — check learning rate, epoch count, and dataset size.
-3. **Formatting regression**: fine-tuned models sometimes produce structurally correct output but fail instruction-following for tasks outside training. HellaSwag and ARC-Challenge catch this better than MMLU alone.
-
-## LoRA adapters: merge first
-
-If you trained with LoRA/QLoRA, merge the adapter before evaluation:
-
-```python
-from peft import PeftModel
-from transformers import AutoModelForCausalLM
-
-base = AutoModelForCausalLM.from_pretrained("meta-llama/Llama-3.1-8B")
-model = PeftModel.from_pretrained(base, "./my-lora-adapter")
-model = model.merge_and_unload()
-model.save_pretrained("./merged-model")
-```
-
-Point `lm_eval` at `./merged-model`. Some harness versions accept `--model_args pretrained=base,peft=adapter` directly, but merge-first is more reliable across versions.
-
-## Limit: benchmarks measure the gap, not production quality
-
-Standard benchmarks like MMLU are in the training data of most large models — high scores can reflect memorisation rather than capability. Use benchmark deltas to catch regressions, not to prove production quality. Pair them with a task-specific held-out eval set and an LLM-as-judge; if you use a judge model, pick one from a different model family to avoid same-family score inflation.
-
-**Sources:** [lm-evaluation-harness quickstart — lm-evaluation-harness.readthedocs.io](https://lm-evaluation-harness.readthedocs.io/getting_started/quickstart/) · [EleutherAI/lm-evaluation-harness — GitHub](https://github.com/EleutherAI/lm-evaluation-harness) · [Fine-Tuning or Fine-Failing? — arXiv 2406.11201](https://arxiv.org/abs/2406.11201)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your Agent SDK Validation Hook Crashes Silently and the Loop Keeps Going — Set onFailure: 'block' to Stop on a Failed Check]]></title>
-    <link>https://code.claude.com/docs/en/agent-sdk/hooks</link>
-    <guid isPermaLink="false">2026-11-15-03-agent-sdk-onfailure-block-hook-validation-fail-closed</guid>
-    <pubDate>Sun, 15 Nov 2026 04:06:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Agents</category>
-    <description><![CDATA[Add onFailure: 'block' to any Agent SDK hook callback to convert a crashing or rejecting check into a hard stop — your validation gate actually closes instead of silently skipping.]]></description>
-    <content:encoded><![CDATA[**TL;DR:** Add `onFailure: "block"` to any hook callback in the Claude Agent SDK to make a crashing or rejecting validator stop the agent rather than silently continue.
-
-## What you'll be able to do after this
-
-By the end you'll know how to wire a fail-closed validation gate so your agent actually stops when a check fails — not just logs it and keeps running.
-
-**Key takeaways:**
-- By default a hook that throws or rejects is treated as a non-fatal error — the agent loop continues
-- `onFailure: "block"` converts that into a hard stop at the hook boundary
-- Use `"block"` for safety-critical checks; leave the default (`"continue"`) for logging and telemetry
-
----
-
-## The problem: silent skip
-
-The Claude Agent SDK lets you attach hook callbacks to events like `post_tool_use`. The intent is usually to validate what the agent just did before it proceeds. But if the callback throws, the default behaviour is to log the error internally and move on. Your validation gate is open.
-
-## The fix: `onFailure: "block"`
-
-```python
-from anthropic.agents import ClaudeCode
-
-def validate_no_destructive_ops(event):
-    if event.tool_name in ("bash", "computer") and "rm -rf" in event.tool_input.get("command", ""):
-        raise ValueError("Destructive operation blocked by policy")
-
-agent = ClaudeCode(
-    system_prompt="You are a code reviewer.",
-    hooks=[{
-        "event": "post_tool_use",
-        "handler": validate_no_destructive_ops,
-        "onFailure": "block",
-    }]
-)
-
-result = agent.run("Review this codebase for security issues.")
-```
-
-When `validate_no_destructive_ops` raises, the loop stops and surfaces the exception rather than continuing. Swap `"block"` for `"continue"` (or omit `onFailure` entirely) on a logging hook that you don't want to interrupt the run.
-
-## Known limit
-
-`dangerouslyDisableSandbox` can bypass `PreToolUse` hooks in some execution environments — don't rely on hooks alone as your only security boundary for untrusted inputs.
-
----
-
-*Sources: [Agent SDK hooks docs](https://code.claude.com/docs/en/agent-sdk/hooks); practitioner notes at nerdleveltech.com and developersdigest.tech.*]]></content:encoded>
-    <media:content url="https://img.cloudcodetree.com/2026-11-15-03.jpg" medium="image" />
-    <media:thumbnail url="https://img.cloudcodetree.com/2026-11-15-03.jpg" />
-  </item>
-
+  
+  
+  
   
   
   
