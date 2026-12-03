@@ -10,7 +10,164 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 03 Dec 2026 12:10:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 03 Dec 2026 20:14:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Claude Code Session Auto-Compacts at 95% Context — Set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 So It Refreshes Before Response Quality Drops]]></title>
+    <link>https://code.claude.com/docs/en/settings</link>
+    <guid isPermaLink="false">2026-12-03-08-claude-code-autocompact-pct-override-idle-compaction-settings</guid>
+    <pubDate>Thu, 03 Dec 2026 20:14:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Claude Code auto-compacts at 95% context by default — set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 in settings.json so context refreshes at the halfway point, before response quality degrades.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50` in your `.claude/settings.json` env block; Claude Code fires context compaction at 50% of the window, while recent decisions are still fully in view — not at 95%, when quality has already quietly dropped.**
+
+By default, Claude Code waits until the context window is 95% full before auto-compacting. By that point, the model has already been dropping older content to stay in the window, and the resulting summary captures a compressed version of an already-compressed context. Setting the threshold to 50% fires compaction when recent work is still sharp.
+
+**Configure it in `.claude/settings.json`**
+```json
+{
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50"
+  }
+}
+```
+
+The value is a percentage (1–100). If you also want to cap the absolute window size, pair it with `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (in tokens):
+```json
+{
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50",
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "150000"
+  }
+}
+```
+
+**Idle compaction (v2.1.290+)**
+For background agents or long-running sessions that sit idle between tasks, `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` fires compaction when the session is inactive and the token count exceeds the threshold:
+```json
+{
+  "env": {
+    "CLAUDE_AUTOCOMPACT_PCT_OVERRIDE": "50",
+    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "50000"
+  }
+}
+```
+Idle compaction prevents context bloat during the gaps, so the next instruction lands in a fresh context even if you stepped away for an hour.
+
+**What 50% buys you vs. 95%**
+At 95%, auto-compaction is a rescue operation: the model has been silently losing context for a while and the summary captures a lossy pass over already-lossy recent memory. At 50%, the full detail of recent file edits, decisions, and constraints is still present, so the summary is faithful to what actually happened.
+
+**Limits and caveats**: The `autoCompactEnabled: false` setting to disable auto-compaction entirely is reported as silently ignored in some Claude Code versions (GitHub issue #42149 tracks this). `DISABLE_AUTO_COMPACT=1` as an environment variable is reportedly more reliable for disabling. These env key names are confirmed by community testing but are not in the official settings reference — check `code.claude.com/docs/en/settings` before treating them as stable across updates.
+
+**Sources:** [agentsroom.dev: Claude Code auto-compact threshold](https://agentsroom.dev/blog/claude-code-auto-compact-threshold) · [DEV Community: Stop Claude Code from lobotomizing itself mid-task](https://dev.to/ianlpaterson/stop-claude-code-from-lobotomizing-itself-mid-task-15fl) · [levelup: Why I compact at 20 not 90](https://levelup.gitconnected.com/why-i-compact-my-ai-coding-agent-at-20-not-90-1a665c0c4e5d) · [GitHub issue #42149](https://github.com/anthropics/claude-code/issues/42149)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[AWS re:Invent Developer Keynote: Shared Kiro Crew Gives Teams One Persistent AI Coding Agent; Project C2 Pairs an LLM With a Theorem Prover to Catch Concurrency Bugs]]></title>
+    <link>https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise</link>
+    <guid isPermaLink="false">2026-12-03-07-aws-reinvent-shared-kiro-crew-project-c2-team-agent-theorem-prover</guid>
+    <pubDate>Thu, 03 Dec 2026 20:13:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[AWS re:Invent developer keynote: Shared Kiro Crew brings shared memory and skills to team AI coding agents; Project C2 uses theorem provers to find concurrency bugs LLMs miss.]]></description>
+    <category>AI</category>
+    <category>News</category>
+    <category>Agents</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Two items from AWS's re:Invent developer keynote (Nov 30) not in the earlier round-up: Shared Kiro Crew brings shared persistent memory to team AI coding agent sessions; Project C2 combines an LLM with the Lean theorem prover to verify that code matches its intended behavior and find concurrency bugs that code review misses.**
+
+**Shared Kiro Crew**
+Kiro is AWS's AI coding agent (open-sourced August 2026). Shared Kiro Crew, launched November 30, extends the per-developer Crew model to whole engineering teams. A Shared Crew gets its own IAM Identity Center identity, shared memory (what it learned from past sessions — library preferences, naming conventions), shared skills (codified deployment steps, project-specific procedures), and persistent task checkpoints that survive restarts. Personal memories stay siloed from team memory. Access: everyone you add can see all sessions.
+
+**Why it matters:** This is the first AWS-native AI coding agent option with shared persistent context and permissions across a team — corrections stick for everyone, not just the developer who made them. The constraint is IAM Identity Center: this is a managed-org product, not a personal-account setup.
+
+**Project C2 (Code Confidence)**
+Project C2 reads a codebase and its documentation to infer intended behavior, then uses the Lean theorem prover to check whether the implementation matches. A mismatch is either a wrong inference (which the system refines) or a real bug. When it confirms a bug, C2 generates a test that exercises it and proposes a fix. Its preview focus is concurrency bugs — specifically race conditions and time-of-check/time-of-use (TOCTOU) vulnerabilities.
+
+AWS reports finding 800+ bugs across 22 popular open-source projects, including nine thread-safety issues in a single Rust profiling library. Access is gated (early preview). The 800-bug figure is AWS's own; eWeek notes no independent benchmark comparison against existing static analysis tools has been published.
+
+**Why it matters:** Concurrency bugs are the class LLM code review consistently misses because verifying them requires reasoning about interleaved execution, not just individual code paths. C2's approach (formal proof + generated reproduction test) is different from both LLM review and standard static analysis.
+
+**Sources:** [Amazon: Shared Kiro Crew](https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise) · [Kiro docs: shared crews](https://kiro.dev/docs/crew/shared-crews/) · [Amazon: Project C2](https://aboutamazon.com/news/aws/aws-project-c2-finds-bugs-ai-models-miss) · [The Next Web](https://thenextweb.com/news/aws-project-c2-ai-bug-finder) · [eWeek](https://www.eweek.com/news/aws-project-c2-bug-finder/)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Fine-Tuned Model Gets Better Scores on Your Training Data — Run lm-evaluation-harness on Base and Adapter to See What You Gained and What You Lost]]></title>
+    <link>https://github.com/EleutherAI/lm-evaluation-harness</link>
+    <guid isPermaLink="false">2026-12-03-06-lm-eval-harness-fine-tune-benchmark-delta-mmlu-hellaswag-lora-adapter</guid>
+    <pubDate>Thu, 03 Dec 2026 20:12:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[After fine-tuning, run lm_eval on both the base model and your LoRA adapter with the same benchmark tasks. The delta in acc_norm shows whether you specialized your model or degraded it.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Fine-Tuning</category>
+    <category>HuggingFace</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Run `lm_eval` on your base model and your LoRA adapter with the same benchmark tasks; the delta in `acc_norm` across MMLU and Hellaswag shows whether you specialized your model or degraded it — a 2–3+ point general drop is a warning sign worth investigating before you ship.**
+
+**What you'll be able to do after this:**
+- Run automated benchmarks against any HuggingFace model or LoRA adapter checkpoint in one command
+- Compare base vs. fine-tuned scores to separate healthy specialization from catastrophic forgetting
+- Build a check into your fine-tuning loop so you don't deploy a model that regressed on general tasks
+
+After fine-tuning, you typically have one number: validation loss. That tells you whether training converged, not whether the model actually improved at your task — and it tells you nothing about whether it regressed on tasks it previously handled well. Catastrophic forgetting is real: a successful LoRA run can silently knock 5 points off MMLU while improving your specific task by 10.
+
+**Install**
+```bash
+pip install "lm_eval[hf]"
+```
+
+**Run on the base model**
+```bash
+lm_eval --model hf \
+  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct \
+  --tasks mmlu,hellaswag \
+  --device cuda:0 --batch_size 4 \
+  --output_path ./eval/base
+```
+
+**Run on your fine-tuned LoRA adapter**
+```bash
+lm_eval --model hf \
+  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct,peft=./my_adapter_checkpoint \
+  --tasks mmlu,hellaswag \
+  --device cuda:0 --batch_size 4 \
+  --output_path ./eval/finetuned
+```
+The `peft=` argument loads a LoRA adapter via HuggingFace PEFT without merging weights. For a fully merged model checkpoint, use `pretrained=./merged_model` with no `peft=`.
+
+**Compare the delta**
+```python
+import json
+
+base = json.load(open('./eval/base/results.json'))['results']
+ft   = json.load(open('./eval/finetuned/results.json'))['results']
+
+for task in base:
+    b = base[task].get('acc_norm,none', base[task].get('acc,none', 0))
+    f = ft[task].get('acc_norm,none', ft[task].get('acc,none', 0))
+    print(f'{task}: {b:.3f} → {f:.3f}  Δ={f-b:+.3f}')
+```
+
+**What the delta means**
+- **Near-zero general delta + improved task-specific score**: healthy specialization — the fine-tune added capability without erasing general knowledge.
+- **2–3+ point drop on MMLU or Hellaswag**: catastrophic forgetting; consider reducing learning rate, adding more LoRA dropout, or using a smaller rank.
+- **Improved general benchmarks**: common with broad instruction-tuning; means the base was under-tuned for this task family.
+
+Always pair these general benchmarks with a **task-specific hold-out set** — examples the model never saw during training. A model that holds MMLU but fails your real use-case samples has the wrong training signal; this combination reveals that failure before deployment.
+
+**Limits**: Running all 57 MMLU subtasks takes 20–40 minutes on a single GPU; use `--tasks mmlu_stem` or `--tasks hellaswag` alone during iterative development. The `peft=` argument is in the HuggingFace backend only — older forks that use `hf-causal-experimental` as the model name use different syntax. Check the main README for the current adapter-loading argument before relying on community examples.
+
+**Sources:** [EleutherAI lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) · [How to Evaluate an LLM: Benchmarks, Metrics, and Practical Workflows — machinelearningplus](https://machinelearningplus.com/nlp/llm-evaluation-benchmark-model/) · [LitGPT evaluation tutorial](https://github.com/Lightning-AI/litgpt/blob/main/tutorials/evaluation.md)
+]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Claude Code Workflow Lives in Terminal — `/install-github-app` Connects It to GitHub So `@claude` Turns Issues and PR Comments Into Committed Code]]></title>
@@ -6559,117 +6716,9 @@ Load the adapter at inference time with `PeftModel.from_pretrained(base_model, "
 **Sources:** [Unsloth fine-tuning guide — docs.unsloth.ai](https://docs.unsloth.ai/get-started/fine-tuning-guide) · [Free Colab Llama 3.1 (8B) QLoRA notebook — Unsloth/GitHub](https://colab.research.google.com/github/unslothai/notebooks/blob/main/nb/Llama3.1_(8B)-Alpaca.ipynb) · [Fine-tune Llama 3.1 with Unsloth — Hugging Face blog](https://huggingface.co/blog/mlabonne/sft-llama3)]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[Your Imported AI-Generated Component Looks Fine Visually But Has WCAG Violations — `@axe-core/playwright` Finds Them Before They Reach Users]]></title>
-    <link>https://playwright.dev/docs/accessibility-testing</link>
-    <guid isPermaLink="false">2026-11-16-01-axe-core-playwright-ai-generated-ui-wcag-ci-accessibility</guid>
-    <pubDate>Mon, 16 Nov 2026 04:02:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Design</category>
-    <category>Developer Tools</category>
-    <description><![CDATA[AI design tools generate visually correct HTML but inconsistently correct HTML semantics. One Playwright test file with @axe-core/playwright gates CI on WCAG 2.2 AA violations before they ship.]]></description>
-    <content:encoded><![CDATA[**AI design tools generate visually correct output reliably — semantically correct output inconsistently. One Playwright test file running axe-core WCAG 2.2 AA scans catches the gap before it ships.**
-
-**What you'll be able to do after this:** Add a Playwright test that runs axe-core WCAG 2.2 AA scans against newly imported AI-generated components, block CI on critical violations, and understand what automated testing catches versus what still needs a human pass.
-
-**Three-bullet takeaway:**
-- `npm install @axe-core/playwright` wires automated accessibility scans into any existing Playwright setup in one file
-- `.withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa'])` targets WCAG 2.2 A/AA criteria only — avoiding vendor-default extra rules that your team has not agreed to enforce
-- Automation reliably catches missing alt text, broken form labels, contrast failures, and misused ARIA — it does not catch logical focus order, motion sensitivity, or screen-reader narrative flow; those need a manual pass
-
-**Setup:**
-
-```bash
-npm install @axe-core/playwright
-```
-
-**Test file:**
-
-```ts
-// tests/a11y.spec.ts
-import { test, expect } from '@playwright/test';
-import AxeBuilder from '@axe-core/playwright';
-
-test('imported AI component passes WCAG 2.2 AA scan', async ({ page }) => {
-  await page.goto('/components/preview');
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
-  const critical = results.violations.filter(
-    v => v.impact === 'critical' || v.impact === 'serious'
-  );
-  expect(critical).toHaveLength(0);
-});
-```
-
-**Workflow:** Run this against each newly imported AI-generated component before merging. The most common failures from Claude Design and v0 output: images without `alt`, form inputs without `<label>`, interactive `<div>` elements missing `role` and `tabindex`, and color contrast violations in generated dark-mode variants.
-
-**Gate incrementally:** Filter by `impact === 'critical'` first to unblock today; add `'serious'` once the backlog is cleared. Do not comment out the test to pass CI — that is a signal the generated component needs a regeneration pass, not a test-silencing pass. Claude Code can fix most axe violations in a single prompt once you paste in the violation report.
-
-**The limit:** axe-core catches roughly 40–57% of WCAG criteria automatically — Deque's own measurement. It cannot see keyboard focus order, screen-reader reading order, or whether button labels communicate purpose in context. Pair the scan with a ten-minute keyboard navigation check on any component before it goes into a design system.
-
-**Sources:** [Official Playwright accessibility testing docs — playwright.dev](https://playwright.dev/docs/accessibility-testing) · [axe-core WCAG coverage research — deque.com](https://www.deque.com/axe/core-documentation/) · [AI accessibility testing CI workflow — developertoolkit.ai](https://developertoolkit.ai/en/workflows/test/accessibility-testing/)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Claude Code v2.1.325 Closes Sandbox Escape Gaps; Anthropic ANT Prices November 18 and Trades November 19]]></title>
-    <link>https://code.claude.com/docs/en/changelog</link>
-    <guid isPermaLink="false">2026-11-16-02-claude-code-2-1-325-sandbox-permission-ant-ipo-nov19</guid>
-    <pubDate>Mon, 16 Nov 2026 04:03:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>News</category>
-    <category>Claude Code</category>
-    <category>Developer Tools</category>
-    <description><![CDATA[Claude Code 2.1.325 closes three sandbox escape permission gaps and fixes a zstd vulnerability. Anthropic ANT prices November 18 and trades November 19 — not November 16 as earlier estimates said.]]></description>
-    <content:encoded><![CDATA[**Claude Code 2.1.325 closes three sandbox escape permission gaps and fixes a zstd vulnerability; Anthropic ANT prices November 18 and starts Nasdaq trading November 19.**
-
-**Claude Code 2.1.325 — permission fixes**
-Claude Code 2.1.325 (November 13) closes three permission gaps that allowed sandboxed processes to spawn subprocesses outside the sandbox boundary, fixes a zstd decoding vulnerability, and makes Claude Fable 5.2 the default Fable model in Claude Code's model routing. If you use `--permission-mode auto` in scripts or CI, run `claude update` before the next unattended deploy — the stricter prompting is the noticeable change. Some workflows that previously auto-approved sandboxed commands will now prompt for confirmation.
-
-**ANT — November 19 is the actual first trade date**
-An earlier post here estimated "around November 16" for a first trade. The confirmed schedule: Anthropic prices on November 18, trading starts on Nasdaq under "ANT" on November 19. The offering of 825 million shares at $70–78 implies a valuation of $1.3–1.45 trillion (Anthropic's own filing figures, not independently verified). For teams building on the Claude API, the S-1 risk factors section — which confirms Anthropic reserves the right to change pricing and rate limits, and that two unnamed customers account for ~20% of revenue — remains the more useful read than the valuation headline.
-
-**Why it matters:** The 2.1.325 permission tightening may surface prompts in automated workflows you assumed were silent; test before the next unattended run. The IPO's public debut Thursday is a known milestone — quarterly SEC filings will become a new signal layer for API platform risk.
-
-**Sources:** [Claude Code 2.1.323–325 release analysis — dev.classmethod.jp](https://dev.classmethod.jp/en/articles/20261113-cc-updates-v2-1-323/) · [Anthropic ANT IPO pricing — CNBC](https://www.cnbc.com/2026/11/10/anthropic-sets-price-range-of-70-to-78-in-upcoming-ipo.html) · [Anthropic S-1 — anthropic.com](https://www.anthropic.com/news/s1-sec)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Claude Code's Experimental Code Mode Rewrites How Tools Are Called — One JavaScript Pass Instead of Sequential Round-Trips]]></title>
-    <link>https://clauding.de/en/posts/claude-code-code-mode-2-1-323/</link>
-    <guid isPermaLink="false">2026-11-16-03-claude-code-mode-javascript-tool-calls-one-pass-experimental</guid>
-    <pubDate>Mon, 16 Nov 2026 04:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <description><![CDATA[Code Mode (opt-in, v2.1.323+) lets Claude write JavaScript that calls multiple tools in one execution pass. Enable with CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1 and confirm at the prompt.]]></description>
-    <content:encoded><![CDATA[**Code Mode (opt-in, v2.1.323+) lets Claude write JavaScript that calls multiple tools in one execution pass instead of sequential round-trips — enable with `CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`.**
-
-Claude Code v2.1.323 (November 12) ships an experimental opt-in feature: Code Mode. Under normal operation, Claude calls tools one by one — read file, wait for result; edit file, wait for confirmation; run test, wait. Under Code Mode, Claude instead writes a small JavaScript program that calls its tools in a single execution pass, batching reads and writes before you review the result.
-
-**Enable it:**
-
-```bash
-export CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1
-claude
-```
-
-Confirm when Claude Code offers to switch modes. Unset the variable to revert. For organization-wide disable, there is reportedly a Claude Code enterprise config setting — see the official release notes (note: the dedicated docs page at `code.claude.com/docs/en/code-mode` returned 404 as of this writing; details may appear there once the feature exits experimental).
-
-**What changes:** Instead of approving each tool call separately, you review a JS script that describes the full operation before it runs. For multi-file refactors or directory-wide reads, this can surface the complete plan before any change is made. You approve the script; Claude runs it.
-
-**What to watch out for:** You are approving more at once. A script that reads 20 files and edits 15 of them is harder to verify than 15 individual approval prompts you can skip or reject selectively. Build a habit of reading the script's target paths before approving, the same way you'd review a `git diff` before merging.
-
-**What's not confirmed:** Anthropic has not published measurements of token savings or latency improvements. The feature is experimental and may change in subsequent releases. `claude -p` (non-interactive) calls and subagent invocations are reported to skip Code Mode even when the env var is set.
-
-**Sources:** [Code Mode release analysis — clauding.de](https://clauding.de/en/posts/claude-code-code-mode-2-1-323/) · [v2.1.322–323 changes breakdown — dev.classmethod.jp](https://dev.classmethod.jp/en/articles/20261113-cc-updates-v2-1-323/) · [Simon Willison on the new JS execution model — simonw.substack.com](https://simonw.substack.com/p/the-new-claude-analysis-javascript)]]></content:encoded>
-  </item>
-
+  
+  
+  
 
       
   

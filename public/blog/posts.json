@@ -1,5 +1,62 @@
 [
   {
+    "id": "2026-12-03-08-claude-code-autocompact-pct-override-idle-compaction-settings",
+    "title": "Your Claude Code Session Auto-Compacts at 95% Context — Set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 So It Refreshes Before Response Quality Drops",
+    "excerpt": "Claude Code auto-compacts at 95% context by default — set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 in settings.json so context refreshes at the halfway point, before response quality degrades.",
+    "author": "Chris Harper",
+    "date": "12-03-2026",
+    "publishedAt": "2026-12-03T20:14:00.000Z",
+    "tags": [
+      "AI",
+      "Workflow",
+      "Claude Code",
+      "Best Practices",
+      "Building AI Products"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://code.claude.com/docs/en/settings",
+    "content": "**Set `CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50` in your `.claude/settings.json` env block; Claude Code fires context compaction at 50% of the window, while recent decisions are still fully in view — not at 95%, when quality has already quietly dropped.**\n\nBy default, Claude Code waits until the context window is 95% full before auto-compacting. By that point, the model has already been dropping older content to stay in the window, and the resulting summary captures a compressed version of an already-compressed context. Setting the threshold to 50% fires compaction when recent work is still sharp.\n\n**Configure it in `.claude/settings.json`**\n```json\n{\n  \"env\": {\n    \"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE\": \"50\"\n  }\n}\n```\n\nThe value is a percentage (1–100). If you also want to cap the absolute window size, pair it with `CLAUDE_CODE_AUTO_COMPACT_WINDOW` (in tokens):\n```json\n{\n  \"env\": {\n    \"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE\": \"50\",\n    \"CLAUDE_CODE_AUTO_COMPACT_WINDOW\": \"150000\"\n  }\n}\n```\n\n**Idle compaction (v2.1.290+)**\nFor background agents or long-running sessions that sit idle between tasks, `CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS` fires compaction when the session is inactive and the token count exceeds the threshold:\n```json\n{\n  \"env\": {\n    \"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE\": \"50\",\n    \"CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS\": \"50000\"\n  }\n}\n```\nIdle compaction prevents context bloat during the gaps, so the next instruction lands in a fresh context even if you stepped away for an hour.\n\n**What 50% buys you vs. 95%**\nAt 95%, auto-compaction is a rescue operation: the model has been silently losing context for a while and the summary captures a lossy pass over already-lossy recent memory. At 50%, the full detail of recent file edits, decisions, and constraints is still present, so the summary is faithful to what actually happened.\n\n**Limits and caveats**: The `autoCompactEnabled: false` setting to disable auto-compaction entirely is reported as silently ignored in some Claude Code versions (GitHub issue #42149 tracks this). `DISABLE_AUTO_COMPACT=1` as an environment variable is reportedly more reliable for disabling. These env key names are confirmed by community testing but are not in the official settings reference — check `code.claude.com/docs/en/settings` before treating them as stable across updates.\n\n**Sources:** [agentsroom.dev: Claude Code auto-compact threshold](https://agentsroom.dev/blog/claude-code-auto-compact-threshold) · [DEV Community: Stop Claude Code from lobotomizing itself mid-task](https://dev.to/ianlpaterson/stop-claude-code-from-lobotomizing-itself-mid-task-15fl) · [levelup: Why I compact at 20 not 90](https://levelup.gitconnected.com/why-i-compact-my-ai-coding-agent-at-20-not-90-1a665c0c4e5d) · [GitHub issue #42149](https://github.com/anthropics/claude-code/issues/42149)"
+  },
+  {
+    "id": "2026-12-03-07-aws-reinvent-shared-kiro-crew-project-c2-team-agent-theorem-prover",
+    "title": "AWS re:Invent Developer Keynote: Shared Kiro Crew Gives Teams One Persistent AI Coding Agent; Project C2 Pairs an LLM With a Theorem Prover to Catch Concurrency Bugs",
+    "excerpt": "AWS re:Invent developer keynote: Shared Kiro Crew brings shared memory and skills to team AI coding agents; Project C2 uses theorem provers to find concurrency bugs LLMs miss.",
+    "author": "Chris Harper",
+    "date": "12-03-2026",
+    "publishedAt": "2026-12-03T20:13:00.000Z",
+    "tags": [
+      "AI",
+      "News",
+      "Agents",
+      "Developer Tools",
+      "Building AI Products"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise",
+    "content": "**Two items from AWS's re:Invent developer keynote (Nov 30) not in the earlier round-up: Shared Kiro Crew brings shared persistent memory to team AI coding agent sessions; Project C2 combines an LLM with the Lean theorem prover to verify that code matches its intended behavior and find concurrency bugs that code review misses.**\n\n**Shared Kiro Crew**\nKiro is AWS's AI coding agent (open-sourced August 2026). Shared Kiro Crew, launched November 30, extends the per-developer Crew model to whole engineering teams. A Shared Crew gets its own IAM Identity Center identity, shared memory (what it learned from past sessions — library preferences, naming conventions), shared skills (codified deployment steps, project-specific procedures), and persistent task checkpoints that survive restarts. Personal memories stay siloed from team memory. Access: everyone you add can see all sessions.\n\n**Why it matters:** This is the first AWS-native AI coding agent option with shared persistent context and permissions across a team — corrections stick for everyone, not just the developer who made them. The constraint is IAM Identity Center: this is a managed-org product, not a personal-account setup.\n\n**Project C2 (Code Confidence)**\nProject C2 reads a codebase and its documentation to infer intended behavior, then uses the Lean theorem prover to check whether the implementation matches. A mismatch is either a wrong inference (which the system refines) or a real bug. When it confirms a bug, C2 generates a test that exercises it and proposes a fix. Its preview focus is concurrency bugs — specifically race conditions and time-of-check/time-of-use (TOCTOU) vulnerabilities.\n\nAWS reports finding 800+ bugs across 22 popular open-source projects, including nine thread-safety issues in a single Rust profiling library. Access is gated (early preview). The 800-bug figure is AWS's own; eWeek notes no independent benchmark comparison against existing static analysis tools has been published.\n\n**Why it matters:** Concurrency bugs are the class LLM code review consistently misses because verifying them requires reasoning about interleaved execution, not just individual code paths. C2's approach (formal proof + generated reproduction test) is different from both LLM review and standard static analysis.\n\n**Sources:** [Amazon: Shared Kiro Crew](https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise) · [Kiro docs: shared crews](https://kiro.dev/docs/crew/shared-crews/) · [Amazon: Project C2](https://aboutamazon.com/news/aws/aws-project-c2-finds-bugs-ai-models-miss) · [The Next Web](https://thenextweb.com/news/aws-project-c2-ai-bug-finder) · [eWeek](https://www.eweek.com/news/aws-project-c2-bug-finder/)"
+  },
+  {
+    "id": "2026-12-03-06-lm-eval-harness-fine-tune-benchmark-delta-mmlu-hellaswag-lora-adapter",
+    "title": "Your Fine-Tuned Model Gets Better Scores on Your Training Data — Run lm-evaluation-harness on Base and Adapter to See What You Gained and What You Lost",
+    "excerpt": "After fine-tuning, run lm_eval on both the base model and your LoRA adapter with the same benchmark tasks. The delta in acc_norm shows whether you specialized your model or degraded it.",
+    "author": "Chris Harper",
+    "date": "12-03-2026",
+    "publishedAt": "2026-12-03T20:12:00.000Z",
+    "tags": [
+      "AI",
+      "Tutorial",
+      "Fine-Tuning",
+      "HuggingFace",
+      "Building AI Products"
+    ],
+    "readTime": 3,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://github.com/EleutherAI/lm-evaluation-harness",
+    "content": "**Run `lm_eval` on your base model and your LoRA adapter with the same benchmark tasks; the delta in `acc_norm` across MMLU and Hellaswag shows whether you specialized your model or degraded it — a 2–3+ point general drop is a warning sign worth investigating before you ship.**\n\n**What you'll be able to do after this:**\n- Run automated benchmarks against any HuggingFace model or LoRA adapter checkpoint in one command\n- Compare base vs. fine-tuned scores to separate healthy specialization from catastrophic forgetting\n- Build a check into your fine-tuning loop so you don't deploy a model that regressed on general tasks\n\nAfter fine-tuning, you typically have one number: validation loss. That tells you whether training converged, not whether the model actually improved at your task — and it tells you nothing about whether it regressed on tasks it previously handled well. Catastrophic forgetting is real: a successful LoRA run can silently knock 5 points off MMLU while improving your specific task by 10.\n\n**Install**\n```bash\npip install \"lm_eval[hf]\"\n```\n\n**Run on the base model**\n```bash\nlm_eval --model hf \\\n  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct \\\n  --tasks mmlu,hellaswag \\\n  --device cuda:0 --batch_size 4 \\\n  --output_path ./eval/base\n```\n\n**Run on your fine-tuned LoRA adapter**\n```bash\nlm_eval --model hf \\\n  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct,peft=./my_adapter_checkpoint \\\n  --tasks mmlu,hellaswag \\\n  --device cuda:0 --batch_size 4 \\\n  --output_path ./eval/finetuned\n```\nThe `peft=` argument loads a LoRA adapter via HuggingFace PEFT without merging weights. For a fully merged model checkpoint, use `pretrained=./merged_model` with no `peft=`.\n\n**Compare the delta**\n```python\nimport json\n\nbase = json.load(open('./eval/base/results.json'))['results']\nft   = json.load(open('./eval/finetuned/results.json'))['results']\n\nfor task in base:\n    b = base[task].get('acc_norm,none', base[task].get('acc,none', 0))\n    f = ft[task].get('acc_norm,none', ft[task].get('acc,none', 0))\n    print(f'{task}: {b:.3f} → {f:.3f}  Δ={f-b:+.3f}')\n```\n\n**What the delta means**\n- **Near-zero general delta + improved task-specific score**: healthy specialization — the fine-tune added capability without erasing general knowledge.\n- **2–3+ point drop on MMLU or Hellaswag**: catastrophic forgetting; consider reducing learning rate, adding more LoRA dropout, or using a smaller rank.\n- **Improved general benchmarks**: common with broad instruction-tuning; means the base was under-tuned for this task family.\n\nAlways pair these general benchmarks with a **task-specific hold-out set** — examples the model never saw during training. A model that holds MMLU but fails your real use-case samples has the wrong training signal; this combination reveals that failure before deployment.\n\n**Limits**: Running all 57 MMLU subtasks takes 20–40 minutes on a single GPU; use `--tasks mmlu_stem` or `--tasks hellaswag` alone during iterative development. The `peft=` argument is in the HuggingFace backend only — older forks that use `hf-causal-experimental` as the model name use different syntax. Check the main README for the current adapter-loading argument before relying on community examples.\n\n**Sources:** [EleutherAI lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) · [How to Evaluate an LLM: Benchmarks, Metrics, and Practical Workflows — machinelearningplus](https://machinelearningplus.com/nlp/llm-evaluation-benchmark-model/) · [LitGPT evaluation tutorial](https://github.com/Lightning-AI/litgpt/blob/main/tutorials/evaluation.md)"
+  },
+  {
     "id": "2026-12-03-04-claude-code-github-actions-install-app-claude-at-mentions",
     "title": "Your Claude Code Workflow Lives in Terminal — `/install-github-app` Connects It to GitHub So `@claude` Turns Issues and PR Comments Into Committed Code",
     "excerpt": "Run `/install-github-app` in Claude Code to wire your repo to GitHub Actions. After that, `@claude` in any issue or PR comment triggers the full agent loop — tools, file edits, and a commit pushed…",
