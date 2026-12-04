@@ -10,8 +10,84 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Fri, 04 Dec 2026 04:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Fri, 04 Dec 2026 20:07:00 +0000</lastBuildDate>
 
+  <item>
+  <title><![CDATA[Your Document Analysis Code Encodes the Same PDF as Base64 on Every API Call — The Files API Uploads It Once and Returns an ID You Reuse Across All Requests]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-04-07-claude-files-api-upload-once-reuse-document-pdf-file-id</link>
+  <guid isPermaLink="false">2026-12-04-07-claude-files-api-upload-once-reuse-document-pdf-file-id</guid>
+  <pubDate>Fri, 04 Dec 2026 20:07:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Best Practices</category>
+  <category>Developer Tools</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Upload a PDF, text file, or CSV once with the Files API; every subsequent Messages call references it by file_id rather than re-sending the full content.]]></description>
+  <content:encoded><![CDATA[**TL;DR: Upload any document once with `client.beta.files.upload()`, get a `file_id`, and reference it in every subsequent Messages API call — no repeated base64 encoding or inline data transfer.**
+
+When you embed a document inline in every request — a 500 KB PDF as base64, a 20 KB spec as a text block — you re-encode and re-transmit the same bytes on every call. For a workflow that queries the same document 50 times (a report comparison, an eval run against a fixed rubric, a document Q&A endpoint), that's tens of megabytes of repeated upload overhead.
+
+The Files API separates "get this document into Anthropic's servers" from "use this document in a request." Upload once, reference many times.
+
+**Upload a document:**
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+with open("requirements.pdf", "rb") as f:
+    file_obj = client.beta.files.upload(
+        file=("requirements.pdf", f, "application/pdf"),
+    )
+
+file_id = file_obj.id  # save this — looks like "file_01Abc..."
+```
+
+**Reference it in a Messages call:**
+
+```python
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    messages=[{
+        "role": "user",
+        "content": [
+            {
+                "type": "document",
+                "source": {"type": "file", "file_id": file_id},
+            },
+            {"type": "text", "text": "What are the latency requirements?"},
+        ],
+    }],
+)
+```
+
+The same `file_id` works in any number of subsequent calls — different models, different questions, in a batch request. Claude still reads the full document each turn; this reduces upload overhead, not token count.
+
+**List and delete stored files:**
+
+```python
+# see what you have stored
+for f in client.beta.files.list():
+    print(f.id, f.filename, f.size)
+
+# clean up when done
+client.beta.files.delete(file_id)
+```
+
+**Limits that matter:**
+
+- Files are stored for a limited window (verify the current retention period in the official docs — it was 30 days at time of writing). Build expiry handling if your workflow runs longer than the retention window.
+- Files are snapshots — if the source document changes after upload, re-upload and use the new `file_id`. There is no in-place update.
+- Availability varies by platform; check the current docs page. Not all Bedrock and Vertex configurations include it.
+- Supported types include PDF, plain text, HTML, Markdown, and several image formats. Verify the current list in the docs — not all spreadsheet or binary formats are supported.
+- The endpoint lives under `client.beta.files`; check the current API reference for the required beta header before shipping to production.
+
+**Sources:** [Files API — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/files) · [The Files API: Passing PDFs and CSVs Without Re-uploading Every Call — Buttondown/Red Pen](https://buttondown.com/redpen/archive/the-files-api-passing-pdfs-and-csvs-without-re/) · [Anthropic Files API guide: analyse documents without re-uploading PDFs — DEV.to](https://dev.to/jangwook_kim_e31e7291ad98/anthropic-files-api-guide-analyze-documents-without-re-uploading-pdfs-1j72)
+]]></content:encoded>
+  </item>
   <item>
   <title><![CDATA[Your Claude Agent Sends a Request and Waits for the Full Response Before Doing Anything With It — `client.messages.stream()` Delivers Tokens and Tool Call Events as They Arrive]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-04-06-claude-api-streaming-sse-python-sdk-tool-calls</link>
@@ -6564,82 +6640,7 @@ A 200-line `CLAUDE.md` that repeats your ESLint config and Prettier settings giv
       <category>Claude Code</category>
       <category>Best Practices</category>
     </item>
-    <item>
-      <title><![CDATA[Your Claude Tool Call Fails Because the Description Says "Get Data" — Write What It Returns, When to Use It, and What Each Parameter Means]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-17-03-claude-tool-definition-description-schema-json-parameters</link>
-      <guid isPermaLink="false">2026-11-17-03-claude-tool-definition-description-schema-json-parameters</guid>
-      <pubDate>Tue, 17 Nov 2026 12:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Claude picks tools by their description field, not name — covering purpose, invocation condition, return shape, and parameter format is the highest-value change to any misfiring tool.]]></description>
-      <content:encoded><![CDATA[**Claude picks tools by their `description` field, not their `name` — a one-liner like "Gets stock data" leaves the model guessing whether to call the tool at all and how to fill its parameters.**
-
-**What you'll be able to do after this:** Write tool definitions that Claude invokes correctly on the first call, without system-prompt coaching.
-
-- The `description` should answer four questions: what the tool does, when to invoke it, what it returns, and what the return shape looks like.
-- Each parameter's `description` should state its format, valid values, and an example — not just restate the name.
-- An optional `input_examples` array shows Claude how to fill a complex schema; examples must be schema-valid or the API returns a 400 (not supported on server-side MCP tools).
-
-**Before and after**
-
-A tool that misfires consistently:
-
-```python
-{
-    "name": "get_stock_price",
-    "description": "Gets stock data",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "ticker": {"type": "string"},
-            "period": {"type": "string"}
-        },
-        "required": ["ticker"]
-    }
-}
-```
-
-After the description treatment:
-
-```python
-{
-    "name": "get_stock_price",
-    "description": (
-        "Returns the closing price for a publicly traded US equity over a time window. "
-        "Call this when the user asks about a stock price or historical returns. "
-        "Returns JSON: {'ticker': str, 'currency': str, "
-        "'prices': [{'date': 'YYYY-MM-DD', 'close': float}]}, newest first."
-    ),
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "ticker": {
-                "type": "string",
-                "description": "Exchange ticker symbol, uppercase — e.g. 'AAPL', 'MSFT'. US equities only."
-            },
-            "period": {
-                "type": "string",
-                "description": "Lookback window. One of '1d', '1w', '1m', '3m', '1y'. Defaults to '1m' if omitted.",
-                "enum": ["1d", "1w", "1m", "3m", "1y"]
-            }
-        },
-        "required": ["ticker"]
-    }
-}
-```
-
-**What changed:** The `description` now answers all four questions. Each parameter description adds format constraints and an example. The `enum` on `period` removes an entire category of invalid input errors.
-
-**Where it still goes wrong:** A well-written description doesn't help if the system prompt contradicts it, or if two tools have overlapping names and descriptions — Claude distributes calls unpredictably across near-synonyms. Tool names must match `^[a-zA-Z0-9_-]{1,64}$`; names that don't will cause a 400, not a model error. `input_examples` are supported on client-side tools only, not on server-side MCP tools.
-
-**Sources:** [Define tools — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools) · [Tool Schema Design — open-exam-prep.com](https://open-exam-prep.com/study-guides/anthropic-ccdv-f/ch10-tools-mcp-architecture/tool-schema-definition) · [Claude tool use: advanced patterns — DEV Community](https://dev.to/claudeguide/claude-tool-use-advanced-patterns-for-production-7di)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Agents</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-    </item>
-    
+        
   
   
   
