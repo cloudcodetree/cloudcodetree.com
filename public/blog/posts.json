@@ -1,5 +1,63 @@
 [
   {
+    "id": "2026-12-04-06-claude-api-streaming-sse-python-sdk-tool-calls",
+    "title": "Your Claude Agent Sends a Request and Waits for the Full Response Before Doing Anything With It — `client.messages.stream()` Delivers Tokens and Tool Call Events as They Arrive",
+    "excerpt": "The Anthropic Python SDK's messages.stream() context manager delivers tokens and tool call events as they arrive, enabling progressive UI and early tool detection without changing your token budget.",
+    "author": "Chris Harper",
+    "date": "12-04-2026",
+    "publishedAt": "2026-12-04T12:04:00.000Z",
+    "tags": [
+      "AI",
+      "Workflow",
+      "Best Practices",
+      "Developer Tools",
+      "Building AI Products"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://cloudcodetree.com/ai-news/2026-12-04-06-claude-api-streaming-sse-python-sdk-tool-calls",
+    "content": "**TL;DR: Replace `messages.create()` with `client.messages.stream()` to get tokens and tool call events as they arrive — a small change that enables progressive UI output and early tool call detection in your agent loop.**\n\nBy default, `client.messages.create()` returns a single response object when the model finishes generating. For long responses that means your user waits with a blank screen. For agentic loops it means you can't detect a tool call or stop signal until the entire response has arrived.\n\nThe streaming alternative is a context manager:\n\n```python\nimport anthropic\n\nclient = anthropic.Anthropic()\n\nwith client.messages.stream(\n  model=\"claude-sonnet-5-5\",\n  max_tokens=1024,\n  messages=[{\"role\": \"user\", \"content\": \"Walk me through the deployment checklist.\"}],\n) as stream:\n  for text in stream.text_stream:\n    print(text, end=\"\", flush=True)   # print each token as it arrives\n\nfinal = stream.get_final_message()       # stop_reason, usage, etc.\n```\n\n**For tool calls**, the same stream emits `input_json_delta` events as the tool's JSON arguments arrive. Wait for the `content_block_stop` event, then inspect `stop_reason` and dispatch:\n\n```python\nwith client.messages.stream(\n  model=\"claude-sonnet-5-5\",\n  max_tokens=1024,\n  tools=my_tools,\n  messages=history,\n) as stream:\n  for event in stream:\n    pass  # consume events; tool input accumulates internally\n\nfinal = stream.get_final_message()\nif final.stop_reason == \"tool_use\":\n  tool_block = next(b for b in final.content if b.type == \"tool_use\")\n  result = dispatch(tool_block.name, tool_block.input)\n  history += [{\"role\": \"assistant\", \"content\": final.content},\n            {\"role\": \"user\", \"content\": [{\"type\": \"tool_result\",\n             \"tool_use_id\": tool_block.id, \"content\": result}]}]\n  # continue the loop\n```\n\nFor even simpler tool loops, the SDK's [`tool_runner`](https://platform.claude.com/docs/en/agent-sdk/streaming-output) handles the dispatch cycle automatically.\n\n**One key limit:** streaming doesn't change the token budget — a 100K-token response still costs the same whether streamed or not. The benefit is perceived latency, not cost. If you're relaying to a web client, make sure your server framework supports SSE (`StreamingResponse` in FastAPI, chunked transfer in Express).\n\n**Sources:** [Anthropic: messages streaming API reference](https://docs.anthropic.com/en/api/messages-streaming) · [Anthropic: build with Claude — streaming guide](https://platform.claude.com/docs/en/build-with-claude/streaming) · [DEV: Streaming responses with Claude API in Python 2026](https://dev.to/kalyna_pro/streaming-responses-with-claude-api-in-python-2026-44la)"
+  },
+  {
+    "id": "2026-12-04-05-gemini-api-mid-conversation-system-instructions-tools-cache",
+    "title": "Gemini's Interactions API Now Accepts System Instruction and Tool Updates Mid-Conversation Without Busting the Cache",
+    "excerpt": "Google's Dec 3 public preview lets Gemini 4 agents update system instructions or swap in new tools mid-session without resetting the conversation or invalidating the cache.",
+    "author": "Chris Harper",
+    "date": "12-04-2026",
+    "publishedAt": "2026-12-04T12:03:00.000Z",
+    "tags": [
+      "AI",
+      "News",
+      "LLM",
+      "Developer Tools",
+      "Building AI Products"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://cloudcodetree.com/ai-news/2026-12-04-05-gemini-api-mid-conversation-system-instructions-tools-cache",
+    "content": "**TL;DR: Gemini 4 agents can now update their own rules mid-conversation — instructions and tool lists change without resetting the session or busting the cache — via the v1beta Interactions API.**\n\nGoogle's December 3 blog post introduces mid-conversation system instruction and tool updates for Gemini 4 models in public preview. Before this, changing a system instruction required starting a new session, discarding whatever the model had accumulated in context. The update mechanism adds a separate history step rather than rewriting the top-level instruction, so earlier turns stay eligible for the prompt cache.\n\nPractical uses: injecting a \"you are now reviewing user-submitted content\" instruction when a workflow transitions to a moderation phase, or temporarily enabling a retrieval tool only on turns where the user asks a knowledge question.\n\n**What can and can't change:** Only custom function-calling tools can be added or removed mid-session. Built-in tools — Google Search, code execution, MCP servers — are fixed. When instructions conflict, the latest one wins. Tool removals in a step are processed before additions.\n\n**Where to look:** The feature is in public preview under the v1beta endpoint for the Interactions API. Gemini Enterprise Agent Platform support is listed as \"coming soon\" and isn't available yet.\n\n**Why it matters:** Most multi-turn agent sessions need context that changes with the task phase. Previously any dynamic rule adjustment either forced a session restart or was shoehorned into user-turn prompt injection. The cache-safe update path is a cleaner approach for agents that go through distinct phases with different rules or tool sets.\n\n**Sources:** [Google: Introducing mid-conversation instructions in the Gemini API](https://blog.google/innovation-and-ai/technology/developers-tools/gemini-api-mid-conversation-updates/) · [Techzine: Gemini API adjusts agent rules without breaking the cache](https://www.techzine.eu/news/devops/146310/gemini-api-adjusts-agent-rules-without-breaking-the-cache/) · [Unite.AI: Google Adds Mid-Conversation Instructions to Gemini API](https://www.unite.ai/google-adds-mid-conversation-instructions-to-gemini-api-preserving-cache/)"
+  },
+  {
+    "id": "2026-12-04-04-ai-generated-ui-accessibility-axe-core-playwright-jsx-a11y",
+    "title": "Your Claude Design Export Passes Zero Automated Accessibility Checks — Run axe-core From Playwright in Five Lines and Set jsx-a11y to Error Before the Handoff to Catch What It Misses",
+    "excerpt": "AI-generated UI fails accessibility checks because models train on an inaccessible web. Two tools — @axe-core/playwright and eslint-plugin-jsx-a11y — catch most violations before Claude Code touche…",
+    "author": "Chris Harper",
+    "date": "12-04-2026",
+    "publishedAt": "2026-12-04T12:02:00.000Z",
+    "tags": [
+      "AI",
+      "Tutorial",
+      "Design",
+      "Claude Design",
+      "UI/UX",
+      "Building AI Products"
+    ],
+    "readTime": 3,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://cloudcodetree.com/ai-news/2026-12-04-04-ai-generated-ui-accessibility-axe-core-playwright-jsx-a11y",
+    "content": "**What you'll be able to do after this:** Catch the WCAG violations a Claude Design export introduces before the handoff to Claude Code, using automated tools that run in your existing test suite with minimal setup.\n\nA Frontend Masters post published in April 2026 tested AI-generated UI components systematically and found that the most common failure mode is the semantic gap — markup that looks right but breaks on keyboard or screen reader because the interactions weren't there. The models learned from an inaccessible web and reproduce it. A clean visual appearance tells you nothing about whether focus, keyboard navigation, and screen reader roles work.\n\n**Three takeaways:**\n- Automated scanners catch roughly 30–50% of WCAG violations; the rest require behavioral testing (keyboard navigation, focus order, screen reader output) that static analysis can't reach.\n- The most common AI-generated violation: `div` and `span` used for interactive elements instead of `button` or `a`, which breaks keyboard focus and screen reader role announcements.\n- The fix for most of these violations isn't patching the generated code — it's re-prompting with Headless UI, Radix UI, or React Aria as the component library so the accessible foundation comes from generation rather than audit.\n\n**The two-tool setup (add to any project in under five minutes):**\n\n```bash\n# 1. axe-core in Playwright: catches structural WCAG violations at runtime\npnpm add -D @axe-core/playwright\n\n# 2. eslint-plugin-jsx-a11y: catches semantic issues at lint time\npnpm add -D eslint-plugin-jsx-a11y\n```\n\nAdd an axe scan to your existing Playwright test for any page that includes Claude Design exports:\n\n```typescript\nimport { test, expect } from '@playwright/test';\nimport AxeBuilder from '@axe-core/playwright';\n\ntest('no WCAG violations in generated UI', async ({ page }) => {\n  await page.goto('/your-new-route');\n  const results = await new AxeBuilder({ page })\n  .withTags(['wcag2a', 'wcag2aa'])\n  .analyze();\n  expect(results.violations).toEqual([]);\n});\n```\n\nThen set `jsx-a11y` to error in your ESLint config — warning just means you will ignore it:\n\n```js\n// eslint.config.mjs\nimport jsxA11y from 'eslint-plugin-jsx-a11y';\nexport default [\n  jsxA11y.flatConfigs.recommended,\n  { rules: { ...jsxA11y.flatConfigs.strict.rules } },\n];\n```\n\n**When to do this:** Run the axe scan on the Claude Design export before you start iterating in Claude Code. Violations are cheapest to fix at the generation stage — re-prompting with an accessible component library as the base (\"use Radix UI for all interactive elements\") produces code that starts clean, rather than code that needs patching everywhere Claude Code generates.\n\n**What automation can't catch:** focus order, meaningful alt text in context, color contrast in custom palettes, and any behavior that depends on how a user navigates — those require a manual pass with a keyboard and a screen reader (VoiceOver, NVDA). Don't treat a clean axe scan as a certificate.\n\n**Sources:** [Frontend Masters: AI-Generated UI Is Inaccessible by Default](https://frontendmasters.com/blog/ai-generated-ui-is-inaccessible-by-default/) · [Playwright: Accessibility testing with axe-core](https://playwright.dev/docs/accessibility-testing) · [DEV: We Ran axe-core on AI-Generated UI Code — the Findings Surprised Us](https://dev.to/agentkit/we-ran-axe-core-on-ai-generated-ui-code-the-findings-surprised-us-111m)"
+  },
+  {
     "id": "2026-12-04-03-adaptive-thinking-output-config-effort-claude-5-agent-steps",
     "title": "Your Claude 5 Agent Still Sets thinking: {budget_tokens: N} — That API Is Gone; Switch to output_config.effort and Set Thinking Intensity Per Step",
     "excerpt": "Claude 5 models don't accept thinking: {budget_tokens: N}. The new interface is output_config: {effort: \"auto\"|\"low\"|\"high\"|\"xhigh\"|\"max\"}. Here's the migration and how to set effort per agent step.",
