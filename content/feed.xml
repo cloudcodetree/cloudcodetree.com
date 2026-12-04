@@ -10,7 +10,165 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 03 Dec 2026 20:14:00 +0000</lastBuildDate>
+    <lastBuildDate>Fri, 04 Dec 2026 04:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Claude 5 Agent Still Sets thinking: {budget_tokens: N} — That API Is Gone; Switch to output_config.effort and Set Thinking Intensity Per Step]]></title>
+    <link>https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking</link>
+    <guid isPermaLink="false">2026-12-04-03-adaptive-thinking-output-config-effort-claude-5-agent-steps</guid>
+    <pubDate>Fri, 04 Dec 2026 04:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Claude 5 models don't accept thinking: {budget_tokens: N}. The new interface is output_config: {effort: "auto"|"low"|"high"|"xhigh"|"max"}. Here's the migration and how to set effort per agent step.]]></description>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Claude 5 models don't accept `thinking: {budget_tokens: N}` — that API is for Claude 4. The new interface is `output_config: {"effort": "auto" | "low" | "high" | "xhigh" | "max"}` and the model decides whether and how much to think at each effort level.**
+
+If you upgraded from `claude-sonnet-4-6` to `claude-sonnet-5-5` and kept the same `budget_tokens` block, you are likely getting a 400 or falling back to no thinking at all. The old and new interfaces are not compatible.
+
+**Migration:**
+
+```python
+# Old (Claude 4 / budget_tokens — fails on Claude 5)
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    thinking={"type": "enabled", "budget_tokens": 8000},
+    max_tokens=16000,
+    messages=messages,
+)
+
+# New (Claude 5 — adaptive thinking, model decides how much to think)
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    output_config={"effort": "auto"},  # or "low", "high", "xhigh", "max"
+    max_tokens=16000,
+    messages=messages,
+)
+```
+
+**Effort levels:**
+- `"auto"` — model decides whether to think and how much. Good default; use this unless you have a cost or quality problem.
+- `"low"` — minimal thinking, faster and cheaper. Right for routing decisions, simple classification, or steps where you have measured that thinking does not improve quality.
+- `"high"` / `"xhigh"` / `"max"` — progressively more thinking tokens. Reserve `"max"` for the hardest steps in your pipeline. `"max"` costs significantly more — test on a sample set before enabling at scale.
+
+**Agent-workflow pattern — set effort per step, not globally:**
+
+Not every step in an agent pipeline has the same difficulty. A file-routing decision runs fine at `"low"`. A multi-document synthesis step benefits from `"high"` or `"xhigh"`.
+
+```python
+steps = [
+    ("route files to agents",          "low"),
+    ("generate implementation plan",    "xhigh"),
+    ("write unit tests for the plan",   "auto"),
+    ("synthesize final report",         "high"),
+]
+for task, effort in steps:
+    response = client.messages.create(
+        model="claude-sonnet-5-5",
+        output_config={"effort": effort},
+        max_tokens=16000,
+        messages=[{"role": "user", "content": task}],
+    )
+```
+
+**Limits:** `output_config.effort` requires Claude 4.6 or later; Opus 4.5 needs an `effort-2025-11-24` beta header and is being retired January 22, 2027. Interleaved thinking (thinking mid-tool-call) only activates at `"high"` and above. When using `tool_choice: required` with high effort, thinking tokens fire before the tool call and add cost — test on a sample first. `output_config` cannot be combined with the deprecated `structured_output` parameter; use LangChain's `.with_structured_output()` as an alternative.
+
+**Sources:** [Anthropic: Steering thinking with adaptive effort — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [LiteLLM: Anthropic effort parameter](https://docs.litellm.ai/docs/providers/anthropic_effort.md) · [Vercel AI Gateway: Anthropic reasoning modes](https://vercel.com/docs/ai-gateway/models-and-providers/reasoning/anthropic)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Anthropic Pauses Pre-Training of Its Next Frontier Model Until January — No Criteria for Lifting the Hold Have Been Published]]></title>
+    <link>https://www.adn.com/nation-world/2026/11/30/anthropic-delays-the-training-of-its-latest-ai-model-over-safety-concerns/</link>
+    <guid isPermaLink="false">2026-12-04-02-anthropic-next-model-pretraining-pause-safety-january</guid>
+    <pubDate>Fri, 04 Dec 2026 04:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Dario Amodei's Nov 30 essay paused next frontier model pre-training for at least six weeks (restart: January at earliest), citing weight security and alignment. No clearing criteria were published.]]></description>
+    <category>AI</category>
+    <category>News</category>
+    <category>LLM</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Anthropic pushed back pre-training of its next frontier model by at least six weeks — restart in January at earliest — citing weight security and alignment; no clearing criteria have been published.**
+
+Dario Amodei's essay "We Must Pace the Frontier, Part 2" (November 30) also pauses general release of new frontier models while misuse classifiers improve, and adds a 14-day wait after training a capability-advancing model before using it to train the next. Amodei said no specific incident triggered the hold, and called it a proactive move. Anthropic also moved more than 100 staff to safety-related work.
+
+For engineers building on Claude: Claude Sonnet 5.5 and Opus 5.5 remain fully available — the pause is on new pre-training, not on existing API services.
+
+**Why it matters:** No new Claude API model before late January at the earliest; if safety progress is insufficient by then, the hold extends further. If your roadmap depends on a capability jump from a next-generation model, mid-Q1 2027 is now the earliest realistic target. Lock in your 5.5-based implementations rather than waiting for a date that cannot be scheduled around.
+
+**Sources:** [Dario Amodei: We Must Pace the Frontier, Part 2 — AP/ADN](https://www.adn.com/nation-world/2026/11/30/anthropic-delays-the-training-of-its-latest-ai-model-over-safety-concerns/) · [VentureBeat](https://venturebeat.com/security/anthropic-ceo-says-next-major-ai-model-will-be-delayed-for-6-weeks-to-improve-safety-what-does-it-mean-for-customers/) · [InfoWorld](https://www.infoworld.com/article/4255107/anthropic-pauses-frontier-model-releases-seeks-ai-regulation-2.html)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Dense Retriever Embeds the User's Query — HyDE Embeds a Hypothetical Answer Instead and Closes the Query-Document Vocabulary Gap]]></title>
+    <link>https://www.freecodecamp.org/news/what-is-hyde-how-to-improve-rag-with-hypothetical-documents/</link>
+    <guid isPermaLink="false">2026-12-04-01-hyde-rag-hypothetical-document-embeddings-query-gap</guid>
+    <pubDate>Fri, 04 Dec 2026 04:02:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <description><![CDATA[Dense retrieval fails when query phrasing is far from document phrasing. HyDE generates a hypothetical answer first, embeds that, and retrieves against your corpus — closing the gap without retraining.]]></description>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>RAG</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <content:encoded><![CDATA[**Your dense retriever embeds the question "how do I X?" — but your documents contain paragraphs explaining X. HyDE generates a hypothetical answer first, then embeds that — matching document semantics, not question semantics.**
+
+Dense retrieval fails when query phrasing is far from document phrasing. A short question like "summarize error handling best practices" won't match the document that says "wrap every tool call result in try/except that logs the full traceback." The vector space contains the question, not the answer. HyDE (Hypothetical Document Embeddings) bridges that gap without retraining your embedding model.
+
+**What you'll be able to do after this:** apply HyDE to any RAG pipeline where queries are short and conversational but documents are long and technical — typically the first retrieval step, before a reranker.
+
+**Three-bullet takeaway:**
+- Embed a hypothetical answer to the query instead of the query itself; the generated text lives where real answers live in your vector space.
+- The hypothetical can contain hallucinations — that is fine, because only its embedding is used for retrieval, not the text.
+- HyDE adds one extra LLM call per query; use a fast model for hypothesis generation to keep costs low.
+
+**How to do it (Python, sentence-transformers + Anthropic SDK):**
+
+```python
+import anthropic
+from sentence_transformers import SentenceTransformer
+import numpy as np
+
+client = anthropic.Anthropic()
+embedder = SentenceTransformer("all-MiniLM-L6-v2")
+
+def generate_hypothesis(query: str) -> str:
+    """Generate a short hypothetical answer — hallucinations are acceptable."""
+    response = client.messages.create(
+        model="claude-haiku-5-5",   # cheap + fast for hypothesis step
+        max_tokens=200,
+        messages=[{
+            "role": "user",
+            "content": f"Write a 2-3 sentence answer to this question. It may be speculative.\n\nQuestion: {query}"
+        }]
+    )
+    return response.content[0].text
+
+def hyde_retrieve(
+    query: str,
+    corpus_embeddings: np.ndarray,
+    corpus_texts: list[str],
+    top_k: int = 5
+) -> list[str]:
+    hypothesis = generate_hypothesis(query)
+    hypo_embedding = embedder.encode([hypothesis])          # embed the answer, not the query
+    scores = np.dot(corpus_embeddings, hypo_embedding.T).squeeze()
+    top_idx = np.argsort(scores)[::-1][:top_k]
+    return [corpus_texts[i] for i in top_idx]
+```
+
+**When HyDE helps — and when it doesn't:**
+- **Helps** when queries are short and vague; documents are long and explanatory (technical docs, internal runbooks, research papers). That vocabulary gap is the problem HyDE was designed for.
+- **Hurts or is neutral** when the query is already specific and terminology-rich — a precise query can be dragged off course by a hypothetical answer that uses different vocabulary.
+- **Skip it** for factual lookup tables and classification tasks, where the gap is small and HyDE only adds cost.
+
+**Practical guard against bad hypotheses:** embed both the query and the hypothesis, retrieve top-k from each, then merge with reciprocal rank fusion. Diversity across the two signals compensates for a hypothetical that goes sideways. The freeCodeCamp walkthrough below shows this hybrid approach.
+
+**Limit:** Each HyDE retrieval fires an extra LLM call. At 1,000 queries/hour, that is 1,000 extra API requests. Profile your latency budget before enabling at scale; if you are hitting rate limits, batch hypothesis generation or use a local model (Ollama + llama3.2:3b is fast enough for a two-sentence hypothesis).
+
+**Sources:** [HyDE: Precise Zero-Shot Dense Retrieval without Relevance Labels — arXiv 2212.10496](https://arxiv.org/abs/2212.10496) · [What Is HyDE? How to Improve RAG with Hypothetical Documents — freeCodeCamp](https://www.freecodecamp.org/news/what-is-hyde-how-to-improve-rag-with-hypothetical-documents/) · [Advance RAG with HyDE — LanceDB vectordb-recipes](https://github.com/lancedb/vectordb-recipes/blob/main/examples/Advance-RAG-with-HyDE)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Claude Code Session Auto-Compacts at 95% Context — Set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 So It Refreshes Before Response Quality Drops]]></title>
@@ -6506,216 +6664,9 @@ The `model:` key overrides the session default for this agent only. A quick file
 **Sources:** [Custom subagents — code.claude.com/docs](https://code.claude.com/docs/en/subagents) · [Agent SDK subagents — docs.claude.com](https://docs.claude.com/en/api/agent-sdk/subagents) · [Claude Code subagents guide — alexcloudstar.com](https://alexcloudstar.com/blog/claude-code-subagents-guide-2026/)]]></content:encoded>
   </item>
 
-  <item>
-    <title><![CDATA[Your Dense Retriever Returns 100 Candidates But Only 3 Are Actually Relevant — Add a Cross-Encoder Reranker After First-Stage Retrieval to Score Query-Document Pairs Jointly]]></title>
-    <link>https://sbert.net/docs/cross_encoder/usage/usage.html</link>
-    <guid isPermaLink="false">2026-11-16-07-cross-encoder-reranking-sentence-transformers-ms-marco-rag</guid>
-    <pubDate>Mon, 16 Nov 2026 20:01:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>RAG</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[Bi-encoders rank by vector similarity alone; a cross-encoder sees query and document jointly for real relevance scoring. Add it after first-stage retrieval and your RAG precision improves measurably.]]></description>
-    <content:encoded><![CDATA[**Bi-encoders are fast but rank by embedding distance alone — a cross-encoder processes query and document together and scores actual relevance. Run it on your top-100 candidates and pass only the best 5 to the LLM.**
-
-**What you'll be able to do after this:** Build a two-stage RAG retrieval pipeline where a fast bi-encoder fetches the top-100 candidates and a cross-encoder reranks them to the top-5 most relevant, without changing your existing embedding setup.
-
-**Three things to know first:**
-- A bi-encoder embeds query and document independently, then scores by cosine similarity — fast (one forward pass per document), but it misses fine-grained lexical overlap.
-- A cross-encoder concatenates query and document and runs them through the model together — far more precise, but O(n) in your candidate count. That is why you combine them: bi-encoder for recall, cross-encoder for precision.
-- Independent benchmarks (and the sentence-transformers BEIR evaluation) show reranking from 100 to 5 typically gains 5–8 NDCG@10 points on MS MARCO, with diminishing returns past the top-5.
-
-**Add it to an existing retriever in three steps:**
-
-```python
-from sentence_transformers import CrossEncoder
-
-# Load once — keep this alive between requests
-reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L6-v2")
-
-def rerank(query: str, candidates: list[str], top_k: int = 5) -> list[str]:
-    pairs = [(query, doc) for doc in candidates]
-    scores = reranker.predict(pairs)          # returns a float per pair
-    ranked = sorted(zip(scores, candidates), reverse=True)
-    return [doc for _, doc in ranked[:top_k]]
-```
-
-Or use the built-in `.rank()` method which does the same thing:
-
-```python
-results = reranker.rank(query, candidates, top_k=5, return_documents=True)
-top_docs = [r["text"] for r in results]
-```
-
-**Model choices by use case:**
-- `cross-encoder/ms-marco-MiniLM-L6-v2` — 22 MB, runs fine on CPU, good for local dev and CI evals
-- `BAAI/bge-reranker-v2-m3` — stronger across non-English queries; worth the extra size in production
-- Cohere Rerank API (`rerank-v3.5`) — hosted, no GPU needed, but adds a network round-trip and an API key dependency
-
-**The real constraint:** reranker latency scales with candidate count. At 100 candidates on CPU, `ms-marco-MiniLM` takes roughly 200–400 ms per query — acceptable for a search bar, too slow inside a tight agent loop. Keep candidates ≤ 50 on CPU or move to a GPU or a hosted API for latency-sensitive paths.
-
-**Sources:** [CrossEncoder usage — sbert.net/docs](https://sbert.net/docs/cross_encoder/usage/usage.html) · [Pretrained cross-encoder models — sbert.net](https://sbert.net/docs/cross_encoder/pretrained_models.html) · [RAG reranking with cross-encoders — bigdataboutique.com](https://bigdataboutique.com/blog/rag-reranking-improving-retrieval-quality-with-cross-encoders)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your Tool-Using Claude App Shows a Spinner Until Every Call Finishes — `content_block_start` Events Carry the Tool Name the Moment Claude Decides to Call It]]></title>
-    <link>https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming</link>
-    <guid isPermaLink="false">2026-11-16-04-claude-api-stream-events-tool-use-content-block-start-progress</guid>
-    <pubDate>Mon, 16 Nov 2026 12:05:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Agents</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[When Claude calls a tool, the streaming API emits content_block_start with the tool name before any input_json_delta events stream — intercept it to surface real-time progress instead of a spinner.]]></description>
-    <content:encoded><![CDATA[**When Claude calls a tool, `content_block_start` fires with `content_block.name` before any input streams — catch it to show users "Searching for X…" in real time rather than a silent spinner.**
-
-When you use `stream.text_stream` for a plain-text app, `client.messages.stream()` works fine. Add tools and the user experience degrades: nothing visible happens between the user's message and Claude's final answer. Every tool call runs silently.
-
-The raw streaming event sequence for a tool call is:
-1. `content_block_start` — `type: "content_block_start"`, `content_block.type == "tool_use"`, `content_block.name == "get_weather"`, `content_block.input == {}`
-2. Series of `input_json_delta` events — each carries a `partial_json` string fragment
-3. `content_block_stop`
-
-The tool name arrives on step 1, before any inputs stream. Use `stream.stream_events()` to intercept it:
-
-```python
-import anthropic
-
-client = anthropic.Anthropic()
-
-tools = [
-    {
-        "name": "get_weather",
-        "description": "Get current weather for a city.",
-        "input_schema": {
-            "type": "object",
-            "properties": {"city": {"type": "string"}},
-            "required": ["city"],
-        },
-    }
-]
-
-with client.messages.stream(
-    model="claude-sonnet-5-5",
-    max_tokens=1024,
-    tools=tools,
-    messages=[{"role": "user", "content": "What's the weather in London?"}],
-) as stream:
-    for event in stream.stream_events():
-        if (
-            event.type == "content_block_start"
-            and hasattr(event, "content_block")
-            and event.content_block.type == "tool_use"
-        ):
-            # fires immediately — before any input streams
-            print(f"\n⚙ Calling {event.content_block.name}…", flush=True)
-        elif (
-            event.type == "content_block_delta"
-            and event.delta.type == "input_json_delta"
-        ):
-            # accumulate partial_json if you need the args live
-            pass
-        elif event.type == "text":
-            print(event.text, end="", flush=True)
-```
-
-For even finer control — streaming individual parameter values token by token as Claude generates them — set `eager_input_streaming: true` on each tool definition and pass `betas=["fine-grained-tool-streaming-2025-05-14"]` in your request. Without it, `input_json_delta` events arrive in bursts.
-
-**Limits:** `stream.text_stream` is a text-only view; `stream_events()` is required for tool events. `input_json_delta` fragments are partial JSON — not individually parseable; accumulate them into a string and parse on `content_block_stop`. `eager_input_streaming` is a beta feature with a dated API header; check the docs before shipping to production.
-
-**Sources:** [Fine-grained tool streaming — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/fine-grained-tool-streaming) · [Messages streaming reference — platform.claude.com](https://platform.claude.com/docs/en/api/messages-streaming) · [Claude API Tool Use Tutorial 2026 — gilricardo.com](https://www.gilricardo.com/blog/claude-api-tool-use-tutorial-2026)]]></content:encoded>
-  </item>
-
-  <item>
-    <title><![CDATA[Your 7B Fine-Tune Requires 24GB of VRAM in Full Precision — Unsloth's Pre-Quantized 4-Bit Checkpoint Runs the Same Training on a Free Colab T4]]></title>
-    <link>https://docs.unsloth.ai/get-started/fine-tuning-guide</link>
-    <guid isPermaLink="false">2026-11-16-05-qlora-4bit-unsloth-free-colab-t4-llama-fine-tune</guid>
-    <pubDate>Mon, 16 Nov 2026 12:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Fine-Tuning</category>
-    <category>HuggingFace</category>
-    <category>Building AI Products</category>
-    <description><![CDATA[QLoRA runs LoRA adapters on a 4-bit quantized base model, cutting VRAM roughly fourfold. Unsloth's free Colab notebook fine-tunes Llama 3.1 8B on the T4's 15GB in under an hour.]]></description>
-    <content:encoded><![CDATA[**QLoRA = LoRA adapters on a 4-bit quantized base model, which cuts VRAM roughly fourfold. Unsloth's free Colab T4 notebook fine-tunes Llama 3.1 8B in under an hour without any paid GPU.**
-
-**What you'll be able to do after this:** fine-tune a 7–8B open model on the free Colab T4 GPU (~15GB VRAM) using QLoRA and save only the adapter (~100MB), not the full 15GB base model.
-
-**Three-bullet takeaway:**
-- QLoRA (Quantized LoRA) = standard LoRA on top of a 4-bit quantized base; the base weights stay frozen and 4-bit, while only the small LoRA matrices train in fp16
-- Unsloth provides pre-quantized `bnb-4bit` checkpoints for Llama, Qwen, Gemma, and Mistral — they download and load faster than quantizing on the fly
-- The free Colab T4 (15GB) fits Llama 3.1 8B QLoRA; the saved adapter is ~100MB and loads onto any copy of the same base at inference time
-
-**Steps:**
-
-```python
-# In a Colab cell (T4 runtime): suppress noisy pip output
-%%capture
-!pip install unsloth
-
-from unsloth import FastLanguageModel
-
-# 1. Load the pre-quantized 4-bit checkpoint
-model, tokenizer = FastLanguageModel.from_pretrained(
-    model_name="unsloth/Meta-Llama-3.1-8B-bnb-4bit",  # pre-quantized hub checkpoint
-    max_seq_length=2048,
-    load_in_4bit=True,   # QLoRA: base stays 4-bit throughout training
-    dtype=None,          # auto-detect (float16 on T4)
-)
-
-# 2. Attach LoRA adapters — only these matrices train
-model = FastLanguageModel.get_peft_model(
-    model,
-    r=16,                # rank; increase for harder tasks (try 32–64 on larger GPUs)
-    target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
-                    "gate_proj", "up_proj", "down_proj"],
-    lora_alpha=16,
-    lora_dropout=0,      # 0 = Unsloth's optimised kernel path
-    bias="none",
-)
-
-# 3. Train with TRL's SFTTrainer
-from trl import SFTTrainer
-from transformers import TrainingArguments
-
-trainer = SFTTrainer(
-    model=model,
-    tokenizer=tokenizer,
-    train_dataset=your_dataset,   # an HF Dataset with a "text" column
-    dataset_text_field="text",
-    max_seq_length=2048,
-    args=TrainingArguments(
-        per_device_train_batch_size=2,
-        gradient_accumulation_steps=4,
-        warmup_steps=5,
-        max_steps=60,
-        learning_rate=2e-4,
-        fp16=True,                   # T4 is fp16; bf16 for A100/H100
-        optim="adamw_8bit",          # 8-bit Adam saves VRAM on the optimiser states
-        logging_steps=10,
-        output_dir="outputs",
-        save_steps=30,               # checkpoint mid-run; free Colab sessions disconnect
-    ),
-)
-trainer.train()
-
-# 4. Save the adapter only — not the 15GB base
-model.save_pretrained("my_lora_adapter")
-tokenizer.save_pretrained("my_lora_adapter")
-```
-
-Load the adapter at inference time with `PeftModel.from_pretrained(base_model, "my_lora_adapter")`.
-
-**Limits:** 4-bit quantization introduces a small accuracy penalty. Unsloth reports the gap is "mostly closed" by their dynamic quants — that claim comes from Unsloth and hasn't been independently benchmarked; treat it as vendor-reported until you run your own eval (the previous post on `lm_eval` covers exactly this). Free Colab T4 sessions disconnect after 12 hours or on inactivity; `save_steps=30` checkpoints mitigate loss but don't eliminate it. Llama 3.1 is a gated model on Hugging Face — you must accept Meta's license before the checkpoint will download. Unsloth's official notebook targets Llama 3.1 (8B); for Llama 3.2 (3B) or Qwen 2.5, check the [notebooks index](https://docs.unsloth.ai/get-started/unsloth-notebooks) for the matching bnb-4bit checkpoint name.
-
-**Sources:** [Unsloth fine-tuning guide — docs.unsloth.ai](https://docs.unsloth.ai/get-started/fine-tuning-guide) · [Free Colab Llama 3.1 (8B) QLoRA notebook — Unsloth/GitHub](https://colab.research.google.com/github/unslothai/notebooks/blob/main/nb/Llama3.1_(8B)-Alpaca.ipynb) · [Fine-tune Llama 3.1 with Unsloth — Hugging Face blog](https://huggingface.co/blog/mlabonne/sft-llama3)]]></content:encoded>
-  </item>
-
+  
+  
+  
   
   
   
