@@ -10,7 +10,75 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 05 Dec 2026 04:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 05 Dec 2026 12:05:00 +0000</lastBuildDate>
+
+  <item>
+  <title><![CDATA[Your Workflow Subagent Returns Whatever It Finished With — SubagentStop Runs Before the Parent Accepts the Output and Can Block a Weak Result]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-05-05-claude-code-subagent-stop-hook-validate-output-block-shape</link>
+  <guid isPermaLink="false">2026-12-05-05-claude-code-subagent-stop-hook-validate-output-block-shape</guid>
+  <pubDate>Sat, 05 Dec 2026 12:05:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Claude Code</category>
+  <category>Agents</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[SubagentStop fires before the parent session receives a subagent's output — a shell script that blocks on missing required sections sends the subagent back to fix them before the parent continues.]]></description>
+  <content:encoded><![CDATA[**SubagentStop fires before the parent session receives a subagent's output — returning `block` from a validation script sends the subagent back to correct it.**
+
+Your previous PreToolUse and PostToolUse hooks guard the tool layer. `SubagentStop` guards the agent layer: it runs at the moment a spawned `Agent()` subagent is about to hand its final output to the parent session. Return `{"decision": "block", "reason": "..."}` and the subagent gets one more turn to fix the problem. Use it to enforce structure — required headings, a valid JSON envelope, a minimum word count — not subjective quality.
+
+**Wire it in `.claude/hooks/validate-subagent-output.sh`:**
+
+```bash
+#!/bin/bash
+EVENT=$(cat)
+OUTPUT=$(python3 -c "import sys,json; print(json.load(sys.stdin).get('output',''))" <<< "$EVENT")
+
+if ! echo "$OUTPUT" | grep -q "## Sources"; then
+  echo '{"decision":"block","reason":"Output is missing a ## Sources section. Add citations before finishing."}'
+  exit 0
+fi
+echo '{"decision":"allow"}'
+```
+
+Register it in `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SubagentStop": [{ "command": ".claude/hooks/validate-subagent-output.sh" }]
+  }
+}
+```
+
+**Limits.** A blocked subagent that cannot satisfy the check will retry until the token budget is gone — add a retry counter or the loop is unbounded. Each blocked stop costs one full additional subagent turn, so only run checks worth the spend. This hook fires on every spawned subagent in the session, not just the one you have in mind; scope it with an `if` on the subagent's name in the event payload when you need per-subagent logic. Blocking on every minor miss also trains the agent to append boilerplate to pass the check, so keep the threshold meaningful.
+
+**Sources:** [Claude Code hooks reference — code.claude.com](https://code.claude.com/docs/en/hooks) · [Agent SDK hooks — code.claude.com](https://code.claude.com/docs/en/agent-sdk/hooks) · [Complete guide to Claude Code hooks — mlops.community](https://home.mlops.community/public/blogs/the-complete-guide-to-claude-code-hooks-automating-your-ai-coding-workflow)]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[OAuth Dynamic Client Registration on MCP Servers Let Attackers Redirect Auth Codes — Three Services Patched After Salt Labs December 1 Research]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-05-04-mcp-oauth-dynamic-client-registration-flaw-account-takeover-salt-labs</link>
+  <guid isPermaLink="false">2026-12-05-04-mcp-oauth-dynamic-client-registration-flaw-account-takeover-salt-labs</guid>
+  <pubDate>Sat, 05 Dec 2026 12:04:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>News</category>
+  <category>Security</category>
+  <category>MCP</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Salt Labs December 1 research found OAuth Dynamic Client Registration on MCP servers let attackers insert their app into sign-in flows at three major services; all three are now patched.]]></description>
+  <content:encoded><![CDATA[**Open OAuth Dynamic Client Registration on MCP servers let attackers redirect auth codes at three major services — all patched after Salt Labs December 1 research; the pattern affects any OAuth-backed MCP server you build.**
+
+[Salt Labs research](https://www.econotimes.com/Open-OAuth-Dynamic-Registration-in-MCP-Servers-Could-Have-Enabled-Account-Takeovers-Salt-Labs-Says-1782198) (December 1) found three unnamed services — social, payments, cloud collaboration — had OAuth DCR open without restriction. That let an attacker register their own app. Each service had a second flaw that completed the attack: one accepted a trusted name anywhere in the redirect path (not just the host); one allowed consent from a cross-origin request; one reused prior approval for the official integration to skip the re-prompt for a new client. One click leaked an authorization code with broad scope (files, advertising, payments). PKCE doesn't prevent this — PKCE guards against code interception after issuance, not against the attacker who generated the flow.
+
+**If you're building OAuth-backed MCP servers,** disable or restrict Dynamic Client Registration to an explicit allowlist, validate redirect URIs as exact string matches, require per-client consent, and add CSRF protection on the consent endpoint. The [MCP authorization spec](https://modelcontextprotocol.io/spec/authorization) recommends Client ID Metadata Documents over open DCR.
+
+**Why it matters:** Connecting an MCP server to a user's OAuth account makes your server an OAuth client and subject to this class of vulnerability, not just a downstream user of someone else's risk.
+
+**Sources:** [Salt Labs research — econotimes](https://www.econotimes.com/Open-OAuth-Dynamic-Registration-in-MCP-Servers-Could-Have-Enabled-Account-Takeovers-Salt-Labs-Says-1782198) · [AppSec weekly — xalgorix](https://www.xalgorix.com/blog/weekly-appsec-threat-digest-nov-27-dec-4-2026) · [MCP OAuth pitfalls — Obsidian Security](https://www.obsidiansecurity.com/blog/when-mcp-meets-oauth-common-pitfalls-leading-to-one-click-account-takeover) · [MCP authorization spec](https://modelcontextprotocol.io/spec/authorization)]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[claude.ai/design Closes December 14 — What the Migration Tool Moves, What It Doesn't, and What to Export Before the Deadline]]></title>
@@ -6505,110 +6573,8 @@ assert response.stop_reason == "tool_use", f"Expected tool call, got: {response.
       <category>Building AI Products</category>
     </item>
 
-      <item>
-      <title><![CDATA[Anthropic's IPO Pricing Window Is Open This Week — Multiple Reports Put Its Target Valuation Between $1.4 and $2 Trillion]]></title>
-      <link>https://aljazeera.com/economy/2026/11/10/anthropic-targets-1-4-trillion-valuation-in-massive-stock-market-debut</link>
-      <guid isPermaLink="false">2026-11-18-02-anthropic-ipo-nasdaq-valuation-november-2026</guid>
-      <pubDate>Wed, 18 Nov 2026 04:07:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Anthropic's IPO is expected to price and begin trading this week. Al Jazeera (Nov 10) reported a $1.4T target; other sources cite up to $2T. Last private round valued it at $965B in May 2026.]]></description>
-      <content:encoded><![CDATA[**Anthropic's IPO pricing window is open and trading is expected this week, with Al Jazeera reporting a $1.4 trillion valuation target and other sources citing figures up to $2 trillion — none confirmed directly by Anthropic.**
-
-Al Jazeera reported November 10 that Anthropic is targeting a $1.4 trillion valuation with up to $64 billion in new capital. Multiple other outlets cite a range extending to $2 trillion. The company's last private round in May 2026 set a $965 billion valuation. No specific IPO date, final price, or exchange ticker has been confirmed in an official Anthropic filing; all specific figures in this item come from secondary reporting.
-
-**Why it matters:** A public Anthropic changes nothing about Claude's API in the short term. What it does change is accountability: as a public company, Anthropic must file quarterly financials, which will reveal how much of its revenue comes from the API and enterprise customers versus consumer Claude subscriptions — data that teams building production systems on the platform have never been able to see. It also creates a public market signal for how much the developer ecosystem is worth, and pricing changes will face scrutiny from public shareholders. That cuts both ways: more pressure to maintain stable pricing, and more pressure to monetize.
-
-**Limit:** The engineering impact is entirely downstream of the financial close. The product roadmap and pricing implications won't be visible for months.
-
-**Sources:** [Al Jazeera: Anthropic targets $1.4 trillion valuation](https://aljazeera.com/economy/2026/11/10/anthropic-targets-1-4-trillion-valuation-in-massive-stock-market-debut) · [The Next Web: Anthropic confidential IPO filing at $965B](https://thenextweb.com/news/anthropic-ipo-confidential-filing-openai-race-965-billion)]]></content:encoded>
-      <category>AI</category>
-      <category>News</category>
-      <category>LLM</category>
-      <category>Building AI Products</category>
-    </item>
-
-      <item>
-      <title><![CDATA[Your RAG Dev Stack Is Running a Separate Vector Database Alongside Postgres — `pgvector` Adds Vector Columns and Cosine Search to the Database You Already Have]]></title>
-      <link>https://www.datacamp.com/tutorial/pgvector-tutorial</link>
-      <guid isPermaLink="false">2026-11-18-01-pgvector-postgres-vector-column-cosine-search-psycopg2</guid>
-      <pubDate>Wed, 18 Nov 2026 04:06:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[pgvector turns any Postgres table into a vector store: CREATE EXTENSION, add a vector(384) column, insert with psycopg2, and query with <=>. One database handles both rows and embeddings.]]></description>
-      <content:encoded><![CDATA[**pgvector adds a `vector(N)` column type and approximate nearest-neighbor search to any Postgres database — if you already run Postgres, there is no separate service to run.**
-
-**What you will be able to do after this:** store sentence-transformers embeddings in a Postgres table, run cosine-similarity queries using `<=>`, and add an IVFFlat or HNSW index to serve thousands of queries per second — all from your existing psycopg2 connection.
-
-**Three things to know first:**
-- `all-MiniLM-L6-v2` outputs 384 dimensions; your column must match: `vector(384)`. Use `model.get_sentence_embedding_dimension()` to confirm before you create the table.
-- pgvector is pre-installed on Supabase and available on RDS; for local dev, the `pgvector/pgvector:pg17` Docker image is the fastest path (`docker run -e POSTGRES_PASSWORD=pw -p 5432:5432 pgvector/pgvector:pg17`).
-- Cosine distance (`<=>`) is the right operator for sentence-transformers embeddings. `<->` is L2 distance; `<#>` is inner product. Use the wrong one and similarity rankings are wrong.
-
-**Step-by-step setup:**
-
-```sql
--- 1. Install the extension (once per database)
-CREATE EXTENSION IF NOT EXISTS vector;
-
--- 2. Create a table with a vector column
-CREATE TABLE documents (
-  id SERIAL PRIMARY KEY,
-  content TEXT,
-  embedding vector(384)
-);
-```
-
-```python
-import psycopg2
-from sentence_transformers import SentenceTransformer
-
-model = SentenceTransformer("all-MiniLM-L6-v2")
-conn = psycopg2.connect("postgresql://localhost/mydb")
-cur = conn.cursor()
-
-# Insert a document
-text = "Claude Code plan mode separates exploration from execution."
-embedding = model.encode(text).tolist()
-cur.execute(
-    "INSERT INTO documents (content, embedding) VALUES (%s, %s)",
-    (text, embedding)
-)
-conn.commit()
-
-# Query: find the 5 most similar documents
-query = "how do I review a plan before Claude edits files"
-q_emb = model.encode(query).tolist()
-cur.execute(
-    "SELECT content, 1 - (embedding <=> %s::vector) AS similarity "
-    "FROM documents ORDER BY embedding <=> %s::vector LIMIT 5",
-    (q_emb, q_emb)
-)
-print(cur.fetchall())
-```
-
-**Add an index before scaling past a few thousand rows:**
-
-```sql
--- IVFFlat: faster to build, good for static datasets
-CREATE INDEX ON documents USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
-
--- HNSW: faster queries, better recall, slower to build
-CREATE INDEX ON documents USING hnsw (embedding vector_cosine_ops);
-```
-
-Rule of thumb: `lists = sqrt(row_count)` for IVFFlat. For HNSW parameter tuning at scale, see the [index tuning post](/ai-news/2026-11-01-01-hnsw-m-ef-construction-pgvector-qdrant-vector-index-tuning).
-
-**Limits:** pgvector runs on a single Postgres server — it scales to tens of millions of vectors on a well-resourced machine, but you will hit a single-node ceiling before a managed service like Pinecone or Qdrant does. The `ivfflat` index requires a full rebuild when your dataset grows by more than roughly 20%; plan for that in your maintenance window. Exact search with no index scans every row — add an index before you have more than a few thousand rows.
-
-**Sources:** [pgvector GitHub](https://github.com/pgvector/pgvector) · [DataCamp: pgvector similarity search tutorial](https://www.datacamp.com/tutorial/pgvector-tutorial) · [18 Months of pgvector Learnings in 47 Minutes — Avthar Sewrathan (Timescale)](https://www.youtube.com/watch?v=Ua6LDIOVN1s)]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Vectors</category>
-      <category>Building AI Products</category>
-      <media:content url="https://img.youtube.com/vi/Ua6LDIOVN1s/maxresdefault.jpg" medium="image"/>
-      <media:thumbnail url="https://img.youtube.com/vi/Ua6LDIOVN1s/maxresdefault.jpg"/>
-    </item>
-
+      
+      
           
               
   
