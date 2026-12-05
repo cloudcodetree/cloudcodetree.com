@@ -10,7 +10,119 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Fri, 04 Dec 2026 20:07:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 05 Dec 2026 04:04:00 +0000</lastBuildDate>
+
+  <item>
+  <title><![CDATA[claude.ai/design Closes December 14 — What the Migration Tool Moves, What It Doesn't, and What to Export Before the Deadline]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-05-03-claude-design-standalone-closes-december-14-export-migrate-before-deadline</link>
+  <guid isPermaLink="false">2026-12-05-03-claude-design-standalone-closes-december-14-export-migrate-before-deadline</guid>
+  <pubDate>Sat, 05 Dec 2026 04:04:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Claude Design</category>
+  <category>Design-to-Code</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[The claude.ai/design standalone site shuts down December 14; the Claude Design MCP, /design-sync, and /design-login stop working the same day. Design Systems migrate automatically; standalone projects and chats must be exported manually before the deadline.]]></description>
+  <content:encoded><![CDATA[**The standalone claude.ai/design site shuts down December 14, 2026; the Claude Design MCP, `/design-sync`, and `/design-login` stop working the same day. Design Systems migrate automatically; project chats and standalone projects cannot — export those manually before the deadline.**
+
+Anthropic's standalone design site (`claude.ai/design`) closes December 14, 2026. Claude Design itself isn't going away — it moves entirely into the main claude.ai interface — but anything tied to the standalone site stops working:
+
+- **What breaks on December 14:** `/design-sync`, `/design-login`, and the **Claude Design MCP** stop working against `claude.ai/design`. If your Claude Code workflow uses any of these, it will fail silently until you update it.
+- **What survives:** Design capabilities continue in the main claude.ai Projects interface.
+
+**What the migration tool handles.** The [official migration tool](https://support.claude.com/en/articles/17440474-migrate-from-standalone-claude-design-to-claude.md) moves **Design Systems** (your token libraries, component specs, style guides) into claude.ai Projects. Run it before December 14.
+
+**What you must do manually.**
+1. Any standalone projects (designs not inside a claude.ai Project) must be **manually exported** — the migration tool does not move them and they will be deleted at shutdown.
+2. Chat history inside the standalone site is **not carried over and will be deleted**. If you want to keep prompts or design decisions from those chats, copy them now.
+
+**After migration.** Your Claude Code sessions that used `/design-sync` or `/design-login` will need to point at the new claude.ai Projects-based endpoints. Test these before December 14 on a non-critical project.
+
+**Limit.** The migration tool is a one-way, one-time operation: it moves the Design System file into a new Project. Comments, design explorations, and iterative prompt history do not migrate with it.
+
+**Sources:** [Migrate from standalone Claude Design — support.claude.com](https://support.claude.com/en/articles/17440474-migrate-from-standalone-claude-design-to-claude.md) · [Claude Code changelog Dec 2026 — code.claude.com](https://code.claude.com/docs/en/changelog) · [tygartmedia.com migration guide](https://tygartmedia.com/claude-design-standalone-closes-december-14-migration/)]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Your Unsloth QLoRA Work So Far Covered Alignment (ORPO) but Skipped the SFT Step Before It — Here's the Full Supervised Instruction Fine-Tuning Loop on a Free Colab T4]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-05-02-unsloth-qlora-sft-llama3-alpaca-colab-t4-instruction-fine-tune</link>
+  <guid isPermaLink="false">2026-12-05-02-unsloth-qlora-sft-llama3-alpaca-colab-t4-instruction-fine-tune</guid>
+  <pubDate>Sat, 05 Dec 2026 04:03:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>Fine-Tuning</category>
+  <category>HuggingFace</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Supervised fine-tuning (SFT) is the foundation step before ORPO or DPO. Unsloth's official Llama 3.1 Alpaca notebook runs the full QLoRA SFT loop on a free Colab T4 GPU in under 60 minutes.]]></description>
+  <content:encoded><![CDATA[**Supervised fine-tuning (SFT) is the foundation step before ORPO or DPO — Unsloth's official Llama 3.1 Alpaca notebook runs the full QLoRA SFT loop on a free Colab T4 GPU in under 60 minutes.**
+
+**What you'll be able to do after this:**
+- Load any supported Llama-family model in 4-bit QLoRA on a T4 GPU using `FastLanguageModel.from_pretrained()`
+- Format your own instruction data into Alpaca triples (`instruction`, `input`, `output`) and train with TRL's `SFTTrainer`
+- Export the trained LoRA adapter to a merged checkpoint or an Ollama-compatible GGUF for deployment
+
+**The gap.** The earlier tutorial in this series covered [ORPO with Unsloth](https://cloudcodetree.com/ai-news/2026-11-23-08-orpo-single-pass-sft-alignment-unsloth-colab-llama3), which starts from an instruction-tuned checkpoint. If you're adapting a **base model** to your own domain vocabulary, task format, or output style, SFT comes first — it teaches the model to follow instructions in your format, before you add any preference signal.
+
+**Running the notebook.** Open [Unsloth's Llama 3.1 (8B) Alpaca notebook](https://unsloth.ai/docs/get-started/unsloth-notebooks.md) and select the free T4 version. Key steps:
+
+```python
+from unsloth import FastLanguageModel
+
+# 1. Load model in 4-bit
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name="unsloth/Meta-Llama-3.1-8B",
+    max_seq_length=2048,
+    load_in_4bit=True,
+)
+
+# 2. Add LoRA adapters — pass gradient_checkpointing HERE, not in TrainingArguments
+model = FastLanguageModel.get_peft_model(
+    model,
+    r=16, lora_alpha=16,
+    target_modules=["q_proj","k_proj","v_proj","up_proj","down_proj"],
+    use_gradient_checkpointing="unsloth",  # 30% less VRAM vs standard
+)
+
+# 3. Format as Alpaca triples, train, save adapter
+trainer.train()
+model.save_pretrained("my-llama31-sft-adapter")
+```
+
+**Two things that trip up most beginners.**
+
+First: `gradient_checkpointing="unsloth"` must be passed to `get_peft_model()`, not to `TrainingArguments`. Setting `gradient_checkpointing=True` in `TrainingArguments` conflicts with Unsloth's implementation and wastes the memory savings.
+
+Second: a T4's 15 GB VRAM fits an 8B model in 4-bit with this config, but not a 70B. If the runtime crashes immediately after loading the model, you've exceeded VRAM — reduce `max_seq_length` first, then reduce `r`.
+
+Once SFT is done, you can optionally follow it with the ORPO alignment step from the earlier tutorial. For a one-step fine-tune that doesn't need alignment, save and test the SFT adapter directly.
+
+**Sources:** [Unsloth official notebooks — unsloth.ai](https://unsloth.ai/docs/get-started/unsloth-notebooks.md) · [Unsloth Llama 3 fine-tune + Ollama export — unsloth.ai docs](https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/tutorial-how-to-finetune-llama-3-and-use-in-ollama) · [Fine-tune Llama 3.1 with Unsloth — HuggingFace blog (mlabonne)](https://huggingface.co/blog/mlabonne/sft-llama3)]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Amazon Ships Its First Open-Weight Model; Anthropic Pushes Next Frontier Training to January for Safety Work]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-05-01-amazon-ergo-open-weight-anthropic-training-pause-safety</link>
+  <guid isPermaLink="false">2026-12-05-01-amazon-ergo-open-weight-anthropic-training-pause-safety</guid>
+  <pubDate>Sat, 05 Dec 2026 04:02:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>News</category>
+  <category>LLM</category>
+  <category>Frontier</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Amazon released Ergo (1.1T MoE open-weight, Dec 1); Anthropic paused its next frontier pretraining until January 2027, moving 100+ engineers to alignment and safety work.]]></description>
+  <content:encoded><![CDATA[**Two significant infrastructure moves this week: Amazon dropped its first open-weight model, and Anthropic announced a pretraining pause to focus on safety.**
+
+**Amazon Ergo (Dec 1).** Amazon's first internally developed open-weight model: 1.1T-parameter mixture-of-experts with 55B active parameters per token and a 1M-token context window. Available on Amazon Bedrock at $1/$3 per million in/out tokens; weights can be self-hosted via vLLM or SGLang. License: open-weights (not open-source); commercial use is permitted, but MaaS providers with over $20M annual revenue need a separate agreement with Amazon. [Artificial Analysis](https://artificialanalysis.ai) puts it second among large open-weight models on their composite score. Amazon claims over 400 tokens/second on Trainium3; independent benchmarks show Kimi K3.1 Pro ahead on most public evals.
+
+**Anthropic pretraining pause.** Dario Amodei confirmed the company delayed its next frontier pretraining run by approximately six weeks (originally November, now targeting January 2027), reassigning 100+ engineers to alignment, model-weight security, monitoring, and safeguards. The stated policy: Anthropic will not use a new frontier model for capabilities research during the first 14 days after training completes.
+
+**Why it matters:** Ergo is immediately usable via vLLM for teams that want an open-weight model in the 50B+ active-parameter class without a commercial API dependency. The Anthropic pause is an early-warning signal for anyone benchmarking current models for production — the next-generation model is roughly six weeks behind the previously expected schedule.
+
+**Sources:** [Amazon Ergo — TechCrunch](https://techcrunch.com/2026/12/01/amazon-releases-its-first-open-weight-model-ergo-to-protect-enterprise-exhaust/) · [Ergo model card — Hugging Face](https://huggingface.co/Amazon-FMR/Ergo) · [AI news roundup Nov 30–Dec 4 — Newegg Insider](https://www.newegg.com/insider/ai-news-this-week-november-30-december-4-2026)]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Document Analysis Code Encodes the Same PDF as Base64 on Every API Call — The Files API Uploads It Once and Returns an ID You Reuse Across All Requests]]></title>
@@ -6497,150 +6609,8 @@ Rule of thumb: `lists = sqrt(row_count)` for IVFFlat. For HNSW parameter tuning 
       <media:thumbnail url="https://img.youtube.com/vi/Ua6LDIOVN1s/maxresdefault.jpg"/>
     </item>
 
-      <item>
-      <title><![CDATA[Your Claude Code Session Changes Files While You Watch It Do Something Else — AgentMon Live Puts Every Tool Call on a Live Dashboard]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-17-05-agentmon-live-claude-code-realtime-dashboard-tool-calls</link>
-      <guid isPermaLink="false">2026-11-17-05-agentmon-live-claude-code-realtime-dashboard-tool-calls</guid>
-      <pubDate>Tue, 17 Nov 2026 20:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[AgentMon Live is a free, open-source Claude Code plugin that streams every tool call, file write, and bash command to a live dashboard — one install command, no configuration, requires 2.1.308+.]]></description>
-      <content:encoded><![CDATA[**AgentMon Live is an open-source Claude Code plugin that streams every tool call, bash command, and file write to a live dashboard — one install command and zero configuration.**
-
-Claude Code sessions are powerful but hard to watch. The session reports what it did after the turn ends, not while it's running. If a session touches the wrong file, skips a test run, or quietly fails mid-task, the first sign is usually the broken state it left behind.
-
-AgentMon Live is an open-source plugin (Apache 2.0) that surfaces this in real time. It requires Claude Code 2.1.308 or later and installs with one command:
-
-```bash
-/plugin install agentmon-live --marketplace codenotary/agentmon-live
-```
-
-Once active, it opens a dashboard panel showing:
-- Every tool call as it fires (read, write, bash, MCP)
-- Files touched in the current session
-- A "Done Gate" that runs at session end — if a file was changed but its tests have not re-run since, Claude Code is prompted to finish the work or explain what remains
-
-This matters most on long-running sessions with broad file scope, agentic workflows that run unattended, or any codebase where unexpected changes are hard to spot quickly.
-
-**Limits:** The dashboard only captures what appears in the tool log — a logic error that never triggers a tool call is invisible here. The project is recent and the interface will evolve. Codenotary also sells a separate enterprise monitoring product at a separate price; this open-source plugin is not that tier.
-
-**Sources:** [AgentMon Live — codenotary.com](https://codenotary.com/agentmon) · [SD Times: Codenotary Releases Open-Source AgentMon Live](https://sdtimes.com/open-source-ai/codenotary-releases-open-source-agentmon-live-to-improve-ai-coding-productivity/) · [DevOps Digest](https://devopsdigest.com/codenotary-releases-agentmon-live)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Developer Tools</category>
-      <category>Building AI Products</category>
-    </item>
-    <item>
-      <title><![CDATA[Every RAG Tutorial Assumes You Already Know What a Vector Store Retrieves — Here's the Minimal Working Pipeline That Makes Each Step Visible]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-17-06-rag-pipeline-minimal-end-to-end-langchain-sentence-transformers</link>
-      <guid isPermaLink="false">2026-11-17-06-rag-pipeline-minimal-end-to-end-langchain-sentence-transformers</guid>
-      <pubDate>Tue, 17 Nov 2026 20:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[A minimal RAG pipeline — chunk documents, embed with sentence-transformers, store in FAISS, retrieve top chunks, pass to an LLM — fits in 50 lines of Python. Here's the full walkthrough.]]></description>
-      <content:encoded><![CDATA[**A minimal RAG pipeline — chunk documents, embed with sentence-transformers, store in FAISS, retrieve top chunks, pass to an LLM — fits in 50 lines of Python.**
-
-**What you'll be able to do after this:** Build and run a working RAG pipeline from documents to answered questions, with every step (chunk → embed → store → retrieve → prompt) explicit in your code.
-
-Three takeaways:
-- The mental model of RAG's data flow and what each stage contributes
-- A reference implementation you can run and modify
-- The two specific failure modes that trip up first builds
-
-**Walk-through**
-
-LangChain engineer Lance Martin's freeCodeCamp tutorial covers the full pipeline from indexing through query translation. The companion Jupyter notebooks (github.com/langchain-ai/rag-from-scratch) are the working code, with each notebook isolating one stage.
-
-```python
-from langchain_community.document_loaders import TextLoader
-from langchain.text_splitter import RecursiveCharacterTextSplitter
-from langchain_community.embeddings import HuggingFaceEmbeddings
-from langchain_community.vectorstores import FAISS
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
-
-# 1. Load and chunk your documents
-loader = TextLoader("./docs.txt")
-docs = loader.load()
-splitter = RecursiveCharacterTextSplitter(chunk_size=500, chunk_overlap=50)
-chunks = splitter.split_documents(docs)
-
-# 2. Embed into FAISS
-embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
-vectorstore = FAISS.from_documents(chunks, embeddings)
-retriever = vectorstore.as_retriever(search_kwargs={"k": 4})
-
-# 3. Retrieve + prompt chain
-prompt = ChatPromptTemplate.from_template(
-    "Answer based only on this context:\n{context}\n\nQuestion: {question}"
-)
-chain = (
-    {"context": retriever, "question": lambda x: x}
-    | prompt
-    | llm
-    | StrOutputParser()
-)
-result = chain.invoke("What is covered in the docs?")
-```
-
-**Two failure modes for first builds:**
-
-1. **chunk_overlap too small.** Overlap is what prevents an answer from splitting across two adjacent chunks and being missed by both. Start at 10–15% of chunk_size — `chunk_overlap=50` on a `chunk_size=500` is the floor, not the default.
-
-2. **k too low.** Retrieving 4 chunks works for single-topic questions; a broader question needs 6–10. Set k too low and your answer exists in the index but never reaches the prompt.
-
-The freeCodeCamp video spends its first 25 minutes on exactly these two steps — indexing and retrieval — before touching generation.
-
-**Sources:** [Learn RAG From Scratch — freeCodeCamp / Lance Martin (YouTube)](https://www.youtube.com/watch?v=sVcwVQRHIc8) · [rag-from-scratch Jupyter notebooks — langchain-ai/rag-from-scratch](https://github.com/langchain-ai/rag-from-scratch)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Embeddings</category>
-      <category>Building AI Products</category>
-      <media:content url="https://i.ytimg.com/vi/sVcwVQRHIc8/maxresdefault.jpg" medium="image" />
-      <media:thumbnail url="https://i.ytimg.com/vi/sVcwVQRHIc8/maxresdefault.jpg" />
-    </item>
-
-      <item>
-      <title><![CDATA[Your CLAUDE.md Has 200 Lines but Claude Code Still Gets the ORM Wrong — Put the Constraints Your Linter Can't See, Leave Out the Rules It Already Enforces]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-17-04-claudemd-what-to-include-skip-constraints-commands-structure</link>
-      <guid isPermaLink="false">2026-11-17-04-claudemd-what-to-include-skip-constraints-commands-structure</guid>
-      <pubDate>Tue, 17 Nov 2026 12:05:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Every line in CLAUDE.md should change Claude's behavior — commands in code blocks, arch invariants, repeated corrections. Formatting rules your linter enforces belong there, not here.]]></description>
-      <content:encoded><![CDATA[**Put the constraints Claude can't read from your code — commands in code blocks, arch invariants, repeated corrections. Leave out formatting rules your linter already enforces.**
-
-A 200-line `CLAUDE.md` that repeats your ESLint config and Prettier settings gives Claude nothing it can't read from `.eslintrc`. The file earns its keep only on constraints that exist nowhere else in the codebase.
-
-**What belongs:**
-
-**Commands, in code blocks.** Write runnable commands in fenced code blocks, not prose sentences. The DataCamp CLAUDE.md guide notes that commands in prose get improvised; a command inside a code fence runs verbatim. Keep a `## Commands` section at the top with your build, test, and lint commands.
-
-**Constraints linters can't enforce.** `All prices are stored in cents — never use floats for monetary values.` `The /api directory is a Cloudflare Worker, not Next.js — no Node APIs.` These span the whole codebase and can't be inferred from a local read.
-
-**Corrections you've made more than once.** The Grind Engineer guide's heuristic: if you've corrected the same mistake twice in one project, the third time is a CLAUDE.md entry. After the second correction, not the first.
-
-**Architectural facts that don't appear in any single file.** `The database uses append-only writes; never issue UPDATE or DELETE outside migrations.` Claude will infer this eventually — CLAUDE.md lets it start there.
-
-**What doesn't belong:**
-
-**Formatting rules your linter already enforces.** If Prettier handles indentation and ESLint catches unused imports, adding those to CLAUDE.md just crowds out the constraints the linter can't see.
-
-**Long step-by-step procedures.** A 12-step deployment runbook compresses away under `/compact`. Link instead: `See docs/deploy.md for the deployment runbook.`
-
-**Structure tips:** Put the most important rules first — under `/compact`, Claude summarizes from the top and rules near the bottom disappear first. Use clear section headers (`## Commands`, `## Architecture`, `## Never do this`). Root `CLAUDE.md` applies globally; subdirectory files load only when Claude works in that path — critical rules placed only there may not apply.
-
-**Limit:** On Claude 5 models, over-specified CLAUDE.md files backfire. Instructions written for Claude 3/4 about output formatting often confuse the current generation, which handles those decisions better without guidance. Run `/claude-api prompt-audit` periodically to surface stale entries before they degrade sessions.
-
-**Sources:** [Writing the best CLAUDE.md — DataCamp](https://www.datacamp.com/tutorial/writing-the-best-claude-md) · [CLAUDE.md: The Complete Guide — Grind Engineer](https://grindengineer.substack.com/p/claudemd-the-complete-guide-to-claude) · [What to include and skip — AI Nexus Daily](https://ainexusdaily.vercel.app/article/2026-06-21-what-to-put-in-your-claudemd-and-what-to-leave-out) · [Claude Code memory docs — code.claude.com](https://code.claude.com/docs/en/memory)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-    </item>
-        
+          
+              
   
   
   
