@@ -10,7 +10,120 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 05 Dec 2026 12:05:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 05 Dec 2026 20:05:00 +0000</lastBuildDate>
+
+  <item>
+  <title><![CDATA[Your Claude Agent Crashes on API Overload Instead of Waiting — Catch 529 and 429 Separately and Back Off With tenacity]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-05-07-anthropic-api-retry-429-529-tenacity-exponential-backoff</link>
+  <guid isPermaLink="false">2026-12-05-07-anthropic-api-retry-429-529-tenacity-exponential-backoff</guid>
+  <pubDate>Sat, 05 Dec 2026 20:05:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Claude's 529 (overload) and 429 (rate limit) need different retry strategies — disable the SDK's built-in retries and use tenacity for exponential backoff with jitter on 529.]]></description>
+  <content:encoded><![CDATA[**Claude's 529 (overloaded) and 429 (rate-limited) errors need different retry strategies — combine them badly and your agent retries too fast, hammers Anthropic, or waits far longer than necessary.**
+
+The Anthropic Python SDK retries both by default (`max_retries=2`), but its built-in strategy does not distinguish them. For agents that run long batches or stay alive under load, you want explicit, composable control.
+
+**The two error types:**
+
+- `anthropic.InternalServerError` with status `529` — the API is overloaded. Retry with exponential backoff and jitter; the server has no idea when it'll recover so don't honor a specific wait.
+- `anthropic.RateLimitError` with status `429` — you're over your rate limit. The response carries a `Retry-After` header with the exact seconds to wait; honor it rather than guessing.
+
+**Disable SDK retries and add tenacity:**
+
+```python
+import anthropic
+from tenacity import (
+    retry, retry_if_exception_type,
+    stop_after_attempt, wait_exponential_jitter
+)
+
+client = anthropic.Anthropic(max_retries=0)  # disable built-in retries
+
+@retry(
+    retry=retry_if_exception_type(anthropic.InternalServerError),
+    stop=stop_after_attempt(12),
+    wait=wait_exponential_jitter(initial=1, max=60),
+    reraise=True,
+)
+def call_claude(messages):
+    try:
+        return client.messages.create(
+            model="claude-opus-5-5",
+            max_tokens=1024,
+            messages=messages,
+        )
+    except anthropic.RateLimitError as e:
+        wait_secs = int(e.response.headers.get("retry-after", 30))
+        time.sleep(wait_secs)
+        return call_claude(messages)  # retry once after waiting
+```
+
+The `wait_exponential_jitter` decorator adds random jitter to each sleep so concurrent workers don't thunderherd after the same overload event.
+
+**What to watch for.** If you leave `max_retries` at its default and also apply tenacity, the SDK's internal retry loop runs first — you lose visibility and the total retry count multiplies. Set `max_retries=0` explicitly. Also note: a `200` response with a truncated body (hit by `max_tokens`) is not a retryable error — your caller must check `stop_reason == "max_tokens"` separately.
+
+**Sources:** [Anthropic API errors reference](https://docs.anthropic.com/en/api/errors) · [tenacity docs — wait_exponential_jitter](https://tenacity.readthedocs.io/en/latest/) · [anthropic-sdk-python source — _base_client.py](https://github.com/anthropics/anthropic-sdk-python)]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Your RAG Splits Text by Paragraph and Wonders Why Retrieval Drifts — Use RecursiveCharacterTextSplitter With Token Sizing and Overlap]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-05-06-langchain-recursivetextsplitter-chunk-size-overlap-rag</link>
+  <guid isPermaLink="false">2026-12-05-06-langchain-recursivetextsplitter-chunk-size-overlap-rag</guid>
+  <pubDate>Sat, 05 Dec 2026 20:04:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>RAG</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[LangChain's RecursiveCharacterTextSplitter respects sentence structure with a \n\n→\n→space hierarchy; size chunks in tokens with from_tiktoken_encoder and tune overlap to preserve cross-boundary context.]]></description>
+  <content:encoded><![CDATA[**A naive paragraph split drops sentence continuity at every boundary. RecursiveCharacterTextSplitter tries `\n\n`, then `\n`, then space — only falling back when the current separator produces a chunk still too large.**
+
+The right import changed in LangChain 0.2:
+
+```python
+# Current (langchain-text-splitters package, LangChain ≥0.2)
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+# Old — still works but deprecated
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+```
+
+Install `langchain-text-splitters` separately if you're not pulling in `langchain` itself.
+
+**Size chunks in tokens, not characters.** Character count varies wildly across languages and punctuation density. Token sizing matches your embedding model's actual context window:
+
+```python
+splitter = RecursiveCharacterTextSplitter.from_tiktoken_encoder(
+    encoding_name="cl100k_base",  # matches text-embedding-3-* and Claude's tokenizer
+    chunk_size=1000,
+    chunk_overlap=200,
+)
+docs = splitter.split_documents(raw_docs)
+```
+
+**For code**, use the language-aware variant — it splits on function and class boundaries first:
+
+```python
+from langchain_text_splitters import Language
+
+code_splitter = RecursiveCharacterTextSplitter.from_language(
+    language=Language.PYTHON,
+    chunk_size=512,
+    chunk_overlap=50,
+)
+```
+
+**Tuning overlap.** `chunk_overlap=200` on 1000-token chunks is a good starting point for dense technical prose. Overlap preserves context that spans the boundary — a definition in one chunk and its use in the next. Larger overlap means more redundancy in your index; smaller overlap risks dropping cross-boundary reasoning entirely. For long narrative text (legal docs, long-form articles) try `chunk_size=1500, chunk_overlap=300`.
+
+**Limits.** RecursiveCharacterTextSplitter is structurally unaware: it doesn't know a heading from a table cell. If your source has rich structure (PDFs with tables, HTML, Markdown headers), parse it first into structured elements (see the Docling post from Dec 1) so the splitter operates on clean prose, not layout noise. Semantic chunking — splitting at topic boundaries rather than size thresholds — is a separate technique that can improve coherence but adds embedding cost at index time.
+
+**Sources:** [LangChain text splitters concepts](https://python.langchain.com/docs/concepts/text_splitters/) · [IBM Think: advanced RAG chunking strategies](https://www.ibm.com/think/tutorials/chunking-strategies-for-rag) · [DEV.to: RecursiveCharacterTextSplitter in production](https://dev.to/leapcell/langchains-recursivecharactertextsplitter-a-smart-way-to-split-text-for-rag-applications-5h5k)]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Workflow Subagent Returns Whatever It Finished With — SubagentStop Runs Before the Parent Accepts the Output and Can Block a Weak Result]]></title>
@@ -6414,165 +6527,8 @@ For slow test suites, run only a smoke-test subset in the hook. A 90-second Stop
       <category>Building AI Products</category>
     </item>
 
-      <item>
-      <title><![CDATA[Your Inference Code Still Routes to a Managed Cloud API Even in Dev — `vllm serve` Puts Any HuggingFace Model Behind an OpenAI-Compatible Endpoint in Four Commands]]></title>
-      <link>https://docs.vllm.ai/en/latest/getting_started/quickstart/</link>
-      <guid isPermaLink="false">2026-11-18-05-vllm-serve-openai-compatible-api-quickstart-python-client</guid>
-      <pubDate>Wed, 18 Nov 2026 12:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[pip install vllm → vllm serve Qwen/Qwen2.5-7B-Instruct → localhost:8000/v1. Your existing openai.ChatCompletion code works unchanged — change base_url and nothing else.]]></description>
-      <content:encoded><![CDATA[**`vllm serve Qwen/Qwen2.5-7B-Instruct` launches an OpenAI-compatible API at `localhost:8000` — point your existing `openai` client at it by changing `base_url`, and nothing else in your code needs to change.**
-
-**What you'll be able to do after this:**
-- Serve any public HuggingFace model (Qwen, Llama, Mistral, Phi) as a local REST API.
-- Call it with the OpenAI Python client by changing one URL.
-- Understand the two flags that prevent OOM errors on consumer-grade GPUs.
-
----
-
-**Step 1: Install**
-
-```bash
-pip install vllm          # ~8 GB install; needs CUDA >= 12.1 and Python 3.10–3.13
-```
-
-CPU-only isn't supported for serving. On a Mac or without a GPU, use Ollama instead — vLLM is for GPU-backed serving.
-
-**Step 2: Serve a model**
-
-```bash
-vllm serve Qwen/Qwen2.5-7B-Instruct
-```
-
-vLLM pulls the weights from HuggingFace on first run, then starts the server at `http://localhost:8000`. For gated models (Meta Llama), set `HF_TOKEN=<your_token>` first.
-
-Two flags you almost always need:
-
-```bash
-vllm serve Qwen/Qwen2.5-7B-Instruct \
-  --gpu-memory-utilization 0.85 \
-  --max-model-len 8192
-```
-
-`--gpu-memory-utilization` controls how much of your VRAM vLLM reserves (lower it if OOM). `--max-model-len` caps the context window, which directly shrinks the KV cache footprint.
-
-**Step 3: Call it with the OpenAI client**
-
-```python
-from openai import OpenAI
-
-client = OpenAI(
-    api_key="not-needed",               # any non-empty string; required by the client
-    base_url="http://localhost:8000/v1",
-)
-
-response = client.chat.completions.create(
-    model="Qwen/Qwen2.5-7B-Instruct",  # must match the model vllm serve used
-    messages=[{"role": "user", "content": "Explain KV cache in one sentence."}],
-)
-print(response.choices[0].message.content)
-```
-
-The model name in the request must exactly match the HuggingFace model ID passed to `vllm serve`. A mismatch returns a 404.
-
-**Step 4: Lock it down (optional)**
-
-```bash
-vllm serve Qwen/Qwen2.5-7B-Instruct --api-key my-secret
-```
-
-Then set `api_key="my-secret"` in the OpenAI client. Without this flag, any process on the machine can call the server.
-
----
-
-**How this differs from the existing multi-LoRA post.** An [earlier post](https://cloudcodetree.com/ai-news/2026-11-08-04-vllm-multi-lora-adapters-serving-lora-modules-max-loras) covered serving dozens of fine-tuned LoRA adapters on one base with `--enable-lora --lora-modules`. That assumes vLLM is already running. This covers the prerequisite: getting any HuggingFace model running as a local API server from scratch.
-
-**What vLLM adds over Ollama.** Ollama is simpler for local dev; vLLM is built for throughput. vLLM's PagedAttention manages KV cache across concurrent requests — 10 simultaneous callers on one GPU is realistic; Ollama queues them. For single-user experimentation the difference doesn't matter; for a local team API or a production self-host, it does.
-
-**Limitations.** vLLM requires Linux + CUDA. The quantized GGUF weights Ollama uses don't work here — you need fp16/bf16 HuggingFace weights or a bitsandbytes 4-bit checkpoint. A 7B model in bf16 needs ~14 GB of VRAM. No amount of flag tuning makes a model fit on hardware that doesn't have the memory.
-
-**Resource:** [vLLM Quickstart — official docs](https://docs.vllm.ai/en/latest/getting_started/quickstart/) · [Fast and Efficient LLM Inference with vLLM — DeepLearning.AI](https://learn.deeplearning.ai/courses/fast-and-efficient-llm-inference-with-vllm)
-
-**Sources:** [docs.vllm.ai quickstart](https://docs.vllm.ai/en/latest/getting_started/quickstart/) · [DeepLearning.AI vLLM course](https://learn.deeplearning.ai/courses/fast-and-efficient-llm-inference-with-vllm) · [1littlecoder: Go Production with vLLM](https://rosetta.to/u/1littlecoder/go-production-super-fast-llm-api-serving-with-vllm)]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Self-Hosting</category>
-      <category>LLM</category>
-      <category>Building AI Products</category>
-    </item>
-
-      <item>
-      <title><![CDATA[Your Extraction Agent Returns a Conversational Reply When It Should Call a Tool — `tool_choice: {"type": "required"}` Forces at Least One Tool Call on Every Turn]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-18-03-anthropic-api-tool-choice-required-force-tool-call-extraction</link>
-      <guid isPermaLink="false">2026-11-18-03-anthropic-api-tool-choice-required-force-tool-call-extraction</guid>
-      <pubDate>Wed, 18 Nov 2026 04:08:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[tool_choice: required forces Claude to respond with at least one tool call, never plain text — use it for structured extraction, classification, and verification steps where a text reply breaks your pipeline.]]></description>
-      <content:encoded><![CDATA[**`tool_choice: {"type": "required"}` forces Claude to call at least one of the available tools instead of replying in text — use it for extraction, classification, and any pipeline step where a text reply breaks the shape you need.**
-
-By default, the Anthropic API lets Claude decide whether to call a tool or answer in text. For conversational agents that is the right behavior. For structured pipelines — extracting entities, classifying intent, running verification checks — a text reply is a failure mode. Claude often chooses text when the user message reads like a question ("What are the entities in this paragraph?") even when the system prompt says to always call the tool.
-
-**Three modes:**
-
-```python
-from anthropic import Anthropic
-
-client = Anthropic()
-
-# 1. Force at least one tool call (Claude picks which one)
-response = client.messages.create(
-    model="claude-fable-5-2",
-    max_tokens=1024,
-    tools=[entity_extractor_tool, classifier_tool],
-    tool_choice={"type": "required"},
-    messages=[{"role": "user", "content": text}],
-)
-
-# 2. Force a specific tool call
-response = client.messages.create(
-    model="claude-fable-5-2",
-    max_tokens=1024,
-    tools=[entity_extractor_tool],
-    tool_choice={"type": "tool", "name": "extract_entities"},
-    messages=[{"role": "user", "content": text}],
-)
-
-# 3. Default behavior — Claude decides (use this for chat)
-response = client.messages.create(
-    model="claude-fable-5-2",
-    max_tokens=1024,
-    tools=[entity_extractor_tool],
-    tool_choice={"type": "auto"},  # this is the default; you can omit it
-    messages=[{"role": "user", "content": text}],
-)
-```
-
-The response `stop_reason` will always be `tool_use` (not `end_turn`) when `type: required` or `type: tool` is set, so you can assert on it in tests:
-
-```python
-assert response.stop_reason == "tool_use", f"Expected tool call, got: {response.stop_reason}"
-```
-
-**Where to use it:**
-- Extraction pipelines where every document produces a structured record
-- Classification steps inside a larger agent loop
-- Verification agents that must always return a verdict, never a "I think"
-- Batch evaluation jobs where consistent output shapes matter for downstream code
-
-**Where not to use it:**
-- Conversational agents — forcing tools on every turn produces odd UX and wastes tokens on tool-call overhead for simple replies
-- When Claude genuinely cannot fill the tool's required parameters from the input — it will hallucinate values to satisfy the constraint
-
-**Limit:** With an extended-thinking model, `tool_choice: required` or `tool_choice: {"type": "tool"}` runs thinking tokens before the forced tool call, which can noticeably increase costs. Test on a sample set before enabling at scale.
-
-**Sources:** [Anthropic API docs: Tool use — controlling output](https://docs.anthropic.com/en/docs/build-with-claude/tool-use/overview#controlling-claudes-output) · [Anthropic API reference: messages.create](https://platform.claude.com/docs/en/api-reference/messages-create)]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Agents</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-    </item>
-
+      
+      
       
       
           
