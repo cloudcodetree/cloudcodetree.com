@@ -10,7 +10,179 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sun, 06 Dec 2026 04:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Sun, 06 Dec 2026 12:11:00 +0000</lastBuildDate>
+
+  <item>
+  <title><![CDATA[Your Agent Returns Answers With No Number for Whether They're Correct — Build a Rubric Judge With Claude in 30 Lines]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-06-04-llm-as-judge-claude-rubric-score-eval-structured-output</link>
+  <guid isPermaLink="false">2026-12-06-04-llm-as-judge-claude-rubric-score-eval-structured-output</guid>
+  <pubDate>Sun, 06 Dec 2026 12:10:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>Agents</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Give Claude a rubric, force a JSON verdict with tool_choice, and run it over your eval set — consistent 1–5 scores you can aggregate and compare across prompt iterations.]]></description>
+  <content:encoded><![CDATA[**Give Claude a rubric, force a JSON verdict with `tool_choice`, and run it over your eval set — consistent 1–5 scores you can aggregate and compare across prompt iterations.**
+
+**What you'll be able to do after this:**
+- Score your agent's outputs on any dimension — factuality, helpfulness, format compliance — with a consistent 1–5 rubric
+- Get structured JSON verdicts with score + reasoning, so you can audit individual failures, not just distributions
+- Run hundreds of evaluations cheaply using `claude-haiku-5-5` as the judge and reserve bigger models for calibration
+
+---
+
+LLM observability tools show cost and latency. They don't tell you whether the output was actually good. For that you need evals — and for subjective dimensions like factuality, relevance, or response quality, you need a judge model.
+
+The pattern: define a rubric as a JSON schema, use `tool_choice: {"type": "tool", "name": "grade"}` to force Claude to return a structured verdict, then run it over your eval set.
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+GRADE_TOOL = {
+    "name": "grade",
+    "description": "Score a response against the rubric.",
+    "input_schema": {
+        "type": "object",
+        "properties": {
+            "score": {
+                "type": "integer",
+                "description": "Score from 1 (completely wrong) to 5 (fully correct and helpful).",
+                "minimum": 1,
+                "maximum": 5,
+            },
+            "reasoning": {
+                "type": "string",
+                "description": "One sentence: why this score, citing specific evidence from the response.",
+            },
+        },
+        "required": ["score", "reasoning"],
+    },
+}
+
+RUBRIC = """
+Score the response 1–5:
+5 — Directly answers the question with accurate information and no hallucinations.
+4 — Mostly correct; minor omission or imprecision.
+3 — Partially answers; missing key information or one factual error.
+2 — Mostly wrong or off-topic, but not harmful.
+1 — Incorrect, misleading, or no attempt to answer.
+"""
+
+def judge(question: str, answer: str) -> dict:
+    response = client.messages.create(
+        model="claude-haiku-5-5",   # cheap judge; use claude-sonnet-5-5 for calibration
+        max_tokens=256,
+        tools=[GRADE_TOOL],
+        tool_choice={"type": "tool", "name": "grade"},
+        messages=[{
+            "role": "user",
+            "content": f"{RUBRIC}\n\nQuestion: {question}\n\nResponse to grade: {answer}"
+        }]
+    )
+    tool_call = next(b for b in response.content if b.type == "tool_use")
+    return tool_call.input   # {"score": 4, "reasoning": "Accurate but omits the retry behavior."}
+
+# Run over your eval set
+results = [judge(q, a) for q, a in eval_pairs]
+avg_score = sum(r["score"] for r in results) / len(results)
+print(f"Mean score: {avg_score:.2f}")
+```
+
+**Using `tool_choice` is the key.** Without it, Claude might give a prose verdict that varies in format across runs. Forcing the `grade` tool call guarantees a consistent JSON envelope you can aggregate, diff across prompt versions, and log to a spreadsheet.
+
+**Calibrate before trusting distributions.** Label 50 items by hand and check that the judge's scores correlate with yours before running 1,000-item evals. The Anthropic cookbook's `building_evals.ipynb` has a worked calibration loop — a judge that rates everything 4+ out of politeness produces useless signal. The DigitalOcean guide recommends the same validation step.
+
+**Pick the right model for the judge.** `claude-haiku-5-5` runs cheaply enough for large eval sets. Use `claude-sonnet-5-5` for the calibration pass on ambiguous items. If you switch judge models mid-series, re-calibrate — different models have different scoring biases.
+
+**Limits:**
+- A judge that always agrees with well-phrased answers measures fluency, not accuracy. Validate against human labels before treating score trends as ground truth.
+- The same rubric can produce systematically different distributions on different models due to verbosity bias (longer answers often score higher even when wrong). Probe this by scoring some clearly-wrong long answers.
+- `tool_choice: {"type": "tool", "name": "grade"}` forces one specific call and skips reasoning before the verdict. For complex rubrics, use `tool_choice: {"type": "auto"}` and filter for the grade block — it allows thinking before judgment, at the cost of slightly inconsistent stop behavior.
+
+**Sources:** [Building evals — platform.claude.com](https://platform.claude.com/cookbook/misc-building-evals) · [LLM-as-a-Judge definition and best practices — DigitalOcean](https://www.digitalocean.com/resources/articles/llm-as-a-judge) · [LLM-as-a-Judge with rubrics — pydantic.dev](https://pydantic.dev/articles/llm-as-a-judge)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Your Tool Dispatch Loop Is 15 Lines of Boilerplate — Replace It With @beta_tool and tool_runner()]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-06-05-anthropic-sdk-beta-tool-runner-auto-dispatch-loop</link>
+  <guid isPermaLink="false">2026-12-06-05-anthropic-sdk-beta-tool-runner-auto-dispatch-loop</guid>
+  <pubDate>Sun, 06 Dec 2026 12:11:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Agents</category>
+  <category>Claude Code</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[The Anthropic SDK's tool_runner beta handles the while-loop, tool dispatch, result injection, and stop-reason check automatically — define tools with @beta_tool and hand control to the SDK.]]></description>
+  <content:encoded><![CDATA[**TL;DR: Replace the while-stop_reason loop with `@anthropic.beta_tool` decorators and `client.beta.messages.tool_runner()`; the SDK runs the multi-turn tool use loop for you.**
+
+Every agent tutorial walks you through the manual tool use loop:
+
+```python
+# The boilerplate you've written a dozen times
+while True:
+    response = client.messages.create(model=..., tools=tools, messages=messages)
+    if response.stop_reason != "tool_use":
+        break
+    for block in response.content:
+        if block.type == "tool_use":
+            result = dispatch_tool(block.name, block.input)
+            messages += [
+                {"role": "assistant", "content": response.content},
+                {"role": "user", "content": [{"type": "tool_result",
+                 "tool_use_id": block.id, "content": str(result)}]},
+            ]
+```
+
+It's 15–20 lines, and every version has the same structure. The SDK's `tool_runner` beta wraps this into a decorator and a single call:
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+@anthropic.beta_tool
+def get_weather(city: str) -> str:
+    """Get the current weather for a city."""
+    return f"{city}: 18°C, partly cloudy"   # your real implementation
+
+@anthropic.beta_tool
+def search_docs(query: str) -> str:
+    """Search the documentation for a topic."""
+    return search(query)
+
+# The SDK handles dispatch, result injection, and stop detection
+runner = client.beta.messages.tool_runner(
+    model="claude-sonnet-5-5",
+    max_tokens=1024,
+    tools=[get_weather, search_docs],
+    messages=[{"role": "user", "content": "What is the weather in Paris and find me the streaming docs?"}],
+)
+final = runner.until_done()
+print(final.content[0].text)
+```
+
+The `@anthropic.beta_tool` decorator inspects argument type hints and the docstring to derive the JSON schema automatically. The SDK dispatches tool calls to the matching function, injects results, re-calls the model, and stops when `stop_reason` is `end_turn`.
+
+**When to stay on the manual loop:**
+
+- **Human-in-the-loop approval**: the tool runner calls your function immediately — there's no pause-and-ask hook. If a tool is destructive and needs human confirmation first, the manual loop is where you add that check.
+- **Conditional branching mid-loop**: the runner calls whatever the model requests. If your workflow needs to skip or substitute a tool based on external state you check between turns, manual gives you the control point.
+- **Per-call observability**: the runner doesn't expose per-turn metadata. For tracing cost and latency per step, instrument the manual loop or add an OpenTelemetry instrumentor at the client level.
+
+**Limits:**
+- In beta — the decorator name and import path may change before GA. Pin your SDK version (`anthropic==<version>`) and test after SDK updates.
+- The `@anthropic.beta_tool` decorator derives the schema from type hints and docstrings. Functions without type annotations or with complex types (Pydantic models, `Union`) may need a manual `input_schema` override.
+- For async code, use `@anthropic.beta_async_tool` with `async def` — mixing the sync decorator with an async function doesn't dispatch correctly.
+
+**Sources:** [Tool Runner — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner) · [Apache Airflow: Anthropic tool_runner integration](https://airflow.apache.org/docs/apache-airflow-providers-common-ai/stable/frameworks/anthropic.html) · [SDK tools.md source — github.com/anthropics](https://cdn.jsdelivr.net/gh/anthropics/anthropic-sdk-python@b4b7916deaf4e5570cd627b1ae7ee4394a4de39f/tools.md)
+]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your MCP Tool Hits Claude Code's Two-Minute Timeout — Return a Task Handle Immediately and Let the Job Finish in the Background]]></title>
@@ -6382,77 +6554,8 @@ Claude Code reads the chosen bundle's HTML structure and rebuilds it as React/Ne
       <category>Building AI Products</category>
     </item>
 
-      <item>
-      <title><![CDATA[Your Opus 5.5 Session Spawns Subagents That Default to Fable 5.2 — CLAUDE_CODE_SUBAGENT_MODEL Routes Them Anywhere, _FORCE Overrides Even Frontmatter]]></title>
-      <link>https://code.claude.com/docs/en/subagents</link>
-      <guid isPermaLink="false">2026-11-19-03-claude-code-subagent-model-route-force-env-var</guid>
-      <pubDate>Thu, 19 Nov 2026 04:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Set CLAUDE_CODE_SUBAGENT_MODEL to route spawned subagents to a specific model; add CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 to override custom agents with their own frontmatter.]]></description>
-      <content:encoded><![CDATA[**Since v2.1.251, any Agent tool call in Claude Code defaults the spawned subagent to Fable 5.2, regardless of the model running in your session. CLAUDE_CODE_SUBAGENT_MODEL lets you route every subagent to a specific model; CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 overrides even custom agents with their own frontmatter `model:` field.**
-
-**What you'll be able to do after this:**
-Control exactly which model handles each subagent in a Claude Code session so you can match capability to cost — Opus for reasoning-heavy agents, Haiku for fast file searches — without changing your agent definitions.
-
-- **Default is Fable 5.2 as of v2.1.251.** If you are running an Opus 5.5 session and launch a subagent without setting the env var, it silently uses Fable 5.2. Many teams discovered this via unexpected costs in the other direction: expensive Opus subagents where they expected Haiku.
-- **CLAUDE_CODE_SUBAGENT_MODEL takes any model ID.** Set it to `claude-haiku-5-5` and every spawned subagent — Agent tool calls, `/fork`, parallel agents — uses that model. The session model is unaffected.
-- **CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1 (v2.1.257) ignores frontmatter.** Custom agents in `.claude/agents/*.md` can declare `model: claude-opus-5-5` in their frontmatter. Without FORCE, that declaration wins. With FORCE, your env var wins. Useful when you want a fleet-wide cost ceiling with no per-file edits.
-
-**Two common patterns:**
-
-```bash
-# Match subagents to the session model (Opus session → Opus subagents)
-export CLAUDE_CODE_SUBAGENT_MODEL=claude-opus-5-5
-
-# Cost-split: fast scouts on Haiku, main session on Sonnet
-export CLAUDE_CODE_SUBAGENT_MODEL=claude-haiku-5-5
-export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
-claude  # start Claude Code; subagents use Haiku regardless of agent frontmatter
-```
-
-**When to use FORCE:**
-| Situation | Use FORCE? |
-|---|---|
-| All custom agents should use a cheaper model | Yes |
-| Some agents need Opus by design | No — let their frontmatter win |
-| You don't use custom agents | Doesn't matter |
-
-**Limits:** FORCE only controls the model; it does not change tool access or context. A Haiku subagent still has access to the same tools as an Opus one. Per-call `model` overrides passed to the Agent tool are also overridden by FORCE (this is the bug reported in issue #57718).
-
-*Sources: [Claude Code subagents docs](https://code.claude.com/docs/en/subagents) · [GitHub issue #80902](https://claudeissues.com/issue/80902-subagents-default-to-claude-fable-5-while-session-model-is-opus-silent-more-expe) · [Vincent Schmalbach](https://www.vincentschmalbach.com/how-to-set-which-model-claude-code-subagents-use/)*]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-    </item>
-
-      <item>
-      <title><![CDATA[Anthropic Starts Trading on NASDAQ as ANT at $83 — Above the $70–$78 Range, Valuation Near $1.5 Trillion on Day One]]></title>
-      <link>https://www.aninews.in/news/business/anthropic-shares-to-debut-on-nasdaq-on-november-19-at-ipo-price-of-usd-83-per-share20261119055325/</link>
-      <guid isPermaLink="false">2026-11-19-02-anthropic-ipo-ant-trading-day-one-83-above-range</guid>
-      <pubDate>Thu, 19 Nov 2026 04:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Anthropic priced its IPO at $83/share, above the $70-78 range, and starts trading on NASDAQ as ANT today. At $83, the valuation is approximately $1.4-1.5 trillion.]]></description>
-      <content:encoded><![CDATA[**Anthropic priced its IPO at $83/share — above the $70–$78 range set last week — and begins trading on NASDAQ today under the ticker ANT. The company raised approximately $81 billion, making this one of the largest technology IPOs in history.**
-
-Previous coverage: [Nov 16](https://cloudcodetree.com/ai-news/2026-11-16-02-anthropic-ipo-ant-nasdaq-november-19-2026-pricing-window) set the date and range; [Nov 18](https://cloudcodetree.com/ai-news/2026-11-18-02-anthropic-ipo-ant-priced-november-18) covered pricing day.
-
-**What actually changed today:**
-- **$83 final price vs $70–78 range.** Strong demand pushed the IPO price 6–18% above the high end of the range. For perspective, the Nov 10 CNBC report priced the range at $70–$78; today's $83 reflects oversubscription.
-- **~980 million shares sold.** At $83/share, Anthropic raised approximately $81 billion. Some reports estimate total valuation (fully diluted) near $1.4–1.5 trillion.
-- **Day one trading opens.** Prior coverage was about the IPO process; today is the first day the stock is accessible to public market investors.
-
-**Why it matters for developers:**
-Public company status changes the accountability model. Pricing changes, API deprecations, and model availability decisions now face quarterly earnings scrutiny. This is likely net-positive for API stability — stealth price increases are harder when you're reporting to public markets. It doesn't change anything about the API today.
-
-*Sources: [ANI News](https://www.aninews.in/news/business/anthropic-shares-to-debut-on-nasdaq-on-november-19-at-ipo-price-of-usd-83-per-share20261119055325/) · [CNBC](https://www.cnbc.com/2026/11/10/anthropic-sets-price-range-of-70-to-78-in-upcoming-ipo.html) · [TradingView: NASDAQ:ANT](https://www.tradingview.com/symbols/NASDAQ-ANT/)*]]></content:encoded>
-      <category>AI</category>
-      <category>News</category>
-      <category>LLM</category>
-      <category>Frontier</category>
-    </item>
-
+      
+      
       
       
       
