@@ -10,7 +10,100 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 07 Dec 2026 12:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 07 Dec 2026 20:10:00 +0000</lastBuildDate>
+
+  <item>
+  <title><![CDATA[Your Team's Hook Scripts Live in Separate Dotfiles on Each Developer's Laptop — 2.1.336 Pushes Hooks and a Status Line to All Org Members From the Admin Console]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-07-07-claude-code-enterprise-admin-console-managed-hooks-status-line-2-1-336</link>
+  <guid isPermaLink="false">2026-12-07-07-claude-code-enterprise-admin-console-managed-hooks-status-line-2-1-336</guid>
+  <pubDate>Mon, 07 Dec 2026 20:10:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Claude Code</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Claude Code 2.1.336 adds Enterprise Admin Console managed hooks and a status line pushed org-wide — two breaking changes affect base URL inheritance and context-% semantics.]]></description>
+  <content:encoded><![CDATA[**Claude Code 2.1.336 (Dec 3) adds Enterprise Admin Console support for managed hooks and a status line pushed to all org members automatically — plus two breaking changes to watch before you upgrade.**
+
+The problem this solves: each developer maintains a separate `.claude/settings.json` with hook config. When a hook changes — a new validation rule, a tightened deny path — someone has to update every machine. As of 2.1.336, an Org Admin defines hooks and an optional status line once in the Admin Console; Claude Code picks them up for every org member at startup.
+
+**Two breaking changes to check before upgrading:**
+
+1. **Managed-hook base URL** no longer inherits `ANTHROPIC_BASE_URL` from org settings. If your hooks call an internal proxy or gateway, set the URL explicitly in the hook definition — otherwise the hook calls `api.anthropic.com` directly, bypassing your routing.
+
+2. **Status-line context %** now measures against the auto-compaction window, not the raw context window. If your status line shows context usage, the displayed percentage will be lower than before for the same amount of content. The window the percentage refers to changed; the content you have sent did not.
+
+**How the merge works:** Managed hooks from the Admin Console merge with any local `.claude/settings.json` on the developer's machine. Setting `allowManagedHooksOnly: true` (available since the enterprise governance update on Sept 26) blocks developers from adding local hook overrides on top of managed ones — use it when policy enforcement matters rather than just shared defaults.
+
+**Three actions for org admins:**
+- In the Admin Console, define your PostToolUse / PreToolUse hook JSON and optional status-line expression
+- If you use a proxy, add an explicit base URL to each managed hook definition
+- Check any existing status-line % thresholds against the new compaction-window semantics
+
+**Limit:** Managed hook configuration requires an Enterprise plan and Org Admin role. Individual Pro and Team accounts manage hooks locally only.
+
+**Sources:** [Claude Code 2.1.336 — claudekit.io](https://claudekit.io/en/updates/claude-code-2-1-336/) · [Claude Code 2.1.336 — havoptic.com](https://www.havoptic.com/r/claude-code-2.1.336) · [Claude Code changelog — code.claude.com](https://code.claude.com/docs/en/changelog)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Every RAG Component Has Its Own Tutorial — Here Is the Full Pipeline From Documents to Answer in One Script]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-07-06-rag-pipeline-end-to-end-loader-chunker-embedder-vectorstore-retrieval</link>
+  <guid isPermaLink="false">2026-12-07-06-rag-pipeline-end-to-end-loader-chunker-embedder-vectorstore-retrieval</guid>
+  <pubDate>Mon, 07 Dec 2026 20:09:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>RAG</category>
+  <category>Embeddings</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Load docs, chunk, embed into ChromaDB, retrieve by similarity, and generate — a minimal end-to-end RAG pipeline that shows the two-phase indexing/retrieval split in one script.]]></description>
+  <content:encoded><![CDATA[**A minimal end-to-end RAG pipeline: load docs, chunk, embed into ChromaDB, retrieve by similarity, and generate — in under 60 lines, with the indexing and retrieval phases kept deliberately separate.**
+
+**What you'll be able to do after this:** Run a complete local RAG pipeline and understand where each individual component post (chunking, embeddings, vector stores, evaluation) fits in the full picture — so you know what to change when retrieval quality is wrong.
+
+**Three things to know before you run it:**
+- Split the work into two phases: **indexing** (load → chunk → embed → store; run once per data change) and **retrieval** (embed query → similarity search → generate; run per request). Keeping them in separate functions makes it possible to test each stage independently.
+- `RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)` is the LangChain RAG docs' starting point; tune those numbers once you have a retrieval eval (see the [RAGAS post from Nov 29](https://cloudcodetree.com/ai-news/2026-11-29-01-ragas-evaluate-rag-faithfulness-context-recall-python)).
+- The pipeline uses ChromaDB (see the [Nov 29 setup post](https://cloudcodetree.com/ai-news/2026-11-29-08-chromadb-python-vector-database-local-persistent-rag)) as the vector store — swap in pgvector, FAISS, or Qdrant with one line change.
+
+```python
+# pip install langchain langchain-community langchain-chroma sentence-transformers anthropic
+
+from langchain_community.document_loaders import TextLoader
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_community.embeddings import HuggingFaceEmbeddings
+from langchain_community.vectorstores import Chroma
+import anthropic
+
+# ── Phase 1: Index (run once per data update) ───────────────────────────────
+loader  = TextLoader("./docs/my_doc.txt")   # swap DirectoryLoader for a folder
+docs    = loader.load()
+chunks  = RecursiveCharacterTextSplitter(
+    chunk_size=1000, chunk_overlap=200
+).split_documents(docs)
+embedder = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+db = Chroma.from_documents(chunks, embedder, persist_directory="./chroma_db")
+
+# ── Phase 2: Retrieve + generate (run per request) ──────────────────────────
+query   = "What does the return policy say about digital downloads?"
+results = db.similarity_search(query, k=4)
+context = "\n\n".join(r.page_content for r in results)
+
+reply = anthropic.Anthropic().messages.create(
+    model="claude-haiku-5-5",
+    max_tokens=512,
+    messages=[{"role": "user", "content": f"<documents>\n{context}\n</documents>\n\n{query}"}]
+)
+print(reply.content[0].text)
+```
+
+**Two limits you will hit early:** `Chroma.from_documents()` re-embeds every document on each run when `persist_directory` is omitted — add it or you will re-index from scratch on every restart. `all-MiniLM-L6-v2` truncates silently at 256 tokens per chunk; a `chunk_size` over ~1 800 characters loses the tail of each chunk. Neither issue is loud; both show up in retrieval quality before anywhere else.
+
+**Sources:** [RAG tutorial — python.langchain.com](https://python.langchain.com/docs/tutorials/rag/) · [Build a RAG Pipeline: 12 Steps (2026) — tech-insider.org](https://tech-insider.org/how-to-build-a-rag-pipeline-2026/) · [RAG from scratch — github.com/pguso/rag-from-scratch](https://github.com/pguso/rag-from-scratch)
+]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Claude Code Hook Fires in a Session but Misbehaves in the Dark — Replay the Stdin Payload Locally to Find the Bug in One Command]]></title>
@@ -6428,112 +6521,8 @@ Where `.mcp.env` contains references like `MY_API_TOKEN=op://Vault/api-credentia
       <category>Claude Code</category>
     </item>
 
-      <item>
-      <title><![CDATA[Hugging Face Switched Language-Model Routing to OpenRouter — You Get Automatic Failover but Custom Provider Keys No Longer Work for LM Calls]]></title>
-      <link>https://openrouter.ai/blog/announcements/hugging-face-inference-providers/</link>
-      <guid isPermaLink="false">2026-11-20-04-huggingface-inference-providers-openrouter-routing-failover</guid>
-      <pubDate>Fri, 20 Nov 2026 12:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[As of Nov 16, HuggingFace Inference Providers routes LM calls through OpenRouter, adding automatic failover — but custom per-provider keys stop working for language models.]]></description>
-      <content:encoded><![CDATA[**As of November 16, language-model calls via Hugging Face Inference Providers now route through OpenRouter — you get automatic provider failover, but custom provider keys stop working for LM calls.**
-
-Hugging Face handed language-model routing in its Inference Providers to OpenRouter. Where previously HF picked one provider per request and returned its error on failure, OpenRouter now selects the best available provider based on live price, speed, and reliability — and retries on another provider if one fails.
-
-The breaking change is narrower than it sounds. It affects only language models. Image, video, and audio generation still route directly through Inference Providers and are unaffected.
-
-If you had wired in a custom provider key — your own Together AI, Fireworks, or other provider token — that path breaks silently for LM calls. The InferenceClient still accepts a `provider=` argument, but the custom key is no longer forwarded.
-
-```python
-# This call now goes through OpenRouter, not your Together key
-from huggingface_hub import InferenceClient
-client = InferenceClient(provider="together", api_key="YOUR_HF_TOKEN")
-```
-
-If you rely on routing to a specific provider for cost control or compliance, check whether your existing code is now silently falling back to a different provider.
-
-**Why it matters:** Most developers gain free failover with no code change. If you depended on provider selection for a reason — cost ceiling, data-residency, latency budget — the routing is no longer in your hands for LM calls.
-
-**Limit:** Connecting an OpenRouter account to your HF account is listed as a next step in HF's announcement, but specific pricing and billing details are still being finalized. Verify costs against the HF docs before relying on specific per-token numbers.
-
-**Sources:** [OpenRouter: OpenRouter Now Powers Inference on Hugging Face](https://openrouter.ai/blog/announcements/hugging-face-inference-providers/) · [Hugging Face Inference Providers blog](https://huggingface.co/blog/inference-providers) · [TestingCatalog: HF moves Inference Providers routing to OpenRouter](https://www.testingcatalog.com/hugging-face-moves-inference-providers-routing-to-openrouter)]]></content:encoded>
-      <category>AI</category>
-      <category>News</category>
-      <category>HuggingFace</category>
-      <category>Cloud</category>
-    </item>
-
-      <item>
-      <title><![CDATA[Your First FAISS Index Is `IndexFlatL2` Because Every Tutorial Uses It — Flat Is Exact and Right up to ~100K Vectors, but IVF and HNSW Scale Much Further]]></title>
-      <link>https://www.pinecone.io/learn/series/faiss/faiss-tutorial/</link>
-      <guid isPermaLink="false">2026-11-20-03-faiss-index-types-flat-ivf-hnsw-when-to-use-python</guid>
-      <pubDate>Fri, 20 Nov 2026 12:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[IndexFlatL2 is exact and correct up to ~100K vectors; IndexIVFFlat trades a little recall for 10–100x speed at millions; IndexHNSWFlat is fastest with no training but uses more RAM.]]></description>
-      <content:encoded><![CDATA[**`IndexFlatL2` is exact nearest-neighbor search — right for prototypes and small collections; above ~100K vectors use `IndexIVFFlat` (cluster-and-search, needs training) or `IndexHNSWFlat` (graph, no training, fastest recall, more RAM).**
-
-**What you'll be able to do after this:** choose a FAISS index for your dataset size, build each type in Python, and understand the trade-off that makes approximate nearest-neighbor (ANN) search 10–100× faster than brute force.
-
-**Three takeaways:**
-- `IndexFlatL2` scans every vector per query — 100% recall, no training, but O(n) time; fine under ~100K vectors
-- `IndexIVFFlat` groups vectors into clusters, searches a subset (`nprobe` clusters) — tune for speed vs. recall; requires `train()`
-- `IndexHNSWFlat` uses a graph structure — no training, fastest lookup, but can't delete individual vectors and uses more memory
-
-**Walk-through:**
-
-```bash
-pip install faiss-cpu sentence-transformers numpy
-```
-
-```python
-import faiss, numpy as np
-from sentence_transformers import SentenceTransformer
-
-model = SentenceTransformer("all-MiniLM-L6-v2")
-texts = ["first document", "second document"]   # your corpus
-vecs  = model.encode(texts).astype("float32")   # shape (N, 384)
-d     = vecs.shape[1]                            # embedding dimension: 384
-
-# --- Flat (exact, up to ~100K) ---
-idx_flat = faiss.IndexFlatL2(d)
-idx_flat.add(vecs)
-
-# --- IVF (trained, 100K–10M) ---
-nlist = max(4, int(len(vecs) ** 0.5))           # rule of thumb: sqrt(N)
-quantizer = faiss.IndexFlatL2(d)
-idx_ivf   = faiss.IndexIVFFlat(quantizer, d, nlist)
-idx_ivf.train(vecs)                              # requires >= 39 * nlist vectors
-idx_ivf.add(vecs)
-idx_ivf.nprobe = 10                              # search 10 of nlist clusters; raise for recall
-
-# --- HNSW (graph, no training) ---
-idx_hnsw = faiss.IndexHNSWFlat(d, 32)           # 32 = graph connectivity (M)
-idx_hnsw.add(vecs)                               # no train() call needed
-
-# Query any index identically
-D, I = idx_flat.search(vecs[:1], k=5)           # D = distances, I = indices
-```
-
-**Persist to disk** — in-memory only by default:
-
-```python
-faiss.write_index(idx_hnsw, "my.index")
-idx_loaded = faiss.read_index("my.index")
-```
-
-**Limits:**
-- HNSW cannot remove individual vectors (`remove_ids()` raises `NotImplementedError`) — rebuild the index to delete.
-- IVF requires at least `39 * nlist` training vectors; with `nlist=100` you need 3,900+ docs before `train()` succeeds.
-- HNSW stores the full graph in RAM alongside the vectors — expect roughly 1.5–2× the memory of Flat for the same dataset.
-- None of these is a persistent server; for concurrent reads, incremental adds, or metadata filtering, use a persistent store (ChromaDB, pgvector) on top.
-
-**Sources:** [Pinecone FAISS tutorial — step-by-step IndexFlatL2, IVF, search](https://www.pinecone.io/learn/series/faiss/faiss-tutorial/) · [FAISS wiki — index classes and factory strings](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) · [PyImageSearch: Vector Search with FAISS: ANN Explained (Feb 2026)](https://pyimagesearch.com/2026/02/16/vector-search-with-faiss-approximate-nearest-neighbor-ann-explained/)]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Embeddings</category>
-      <category>Building AI Products</category>
-    </item>
-
+      
+      
 
 
       
