@@ -10,7 +10,123 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 07 Dec 2026 04:15:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 07 Dec 2026 12:04:00 +0000</lastBuildDate>
+
+  <item>
+  <title><![CDATA[Your Claude Code Hook Fires in a Session but Misbehaves in the Dark — Replay the Stdin Payload Locally to Find the Bug in One Command]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-07-05-claude-code-hook-stdin-local-replay-debug</link>
+  <guid isPermaLink="false">2026-12-07-05-claude-code-hook-stdin-local-replay-debug</guid>
+  <pubDate>Mon, 07 Dec 2026 12:04:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Claude Code</category>
+  <category>Best Practices</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Pipe a sample JSON payload to your hook script from the command line and see the same exit code Claude would see — debug in seconds without triggering another full session.]]></description>
+  <content:encoded><![CDATA[**Pipe a sample JSON payload to your hook script and see the same exit code Claude would see — debug the logic in seconds, not sessions.**
+
+Claude Code passes event context as JSON on stdin every time a hook fires. The script reads it, makes a decision, and returns an exit code: `0` = pass, `1` = non-blocking error, `2` = block (and return a JSON reason on stdout). You can replay that exchange locally.
+
+```bash
+# Save a known payload and replay it
+cat > /tmp/hook-payload.json << 'EOF'
+{
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "public/blog/posts.json",
+    "content": "..."
+  },
+  "tool_response": {"type": "success"}
+}
+EOF
+
+bash .claude/hooks/validate-blog.sh < /tmp/hook-payload.json
+echo "exit: $?"
+```
+
+Add `>&2 echo "DEBUG: $input"` inside the script during the session, then remove it before committing.
+
+**Four gotchas from real hooks:**
+
+- **stdin is consumed once** — if your script passes it to both a subshell and a `jq` call, buffer it first: `input=$(cat)`.
+- **Claude-set env vars are absent locally** — `CLAUDE_PROJECT_DIR`, `CLAUDE_TOOL_NAME`, etc. are injected by the harness, not your terminal; stub them: `CLAUDE_PROJECT_DIR=$(pwd) bash .claude/hooks/my-hook.sh < payload.json`.
+- **`tool_input` schema varies by tool** — `Bash` sends `command`; `Write` sends `file_path` + `content`; an MCP tool sends whatever the tool returned. Use the wrong key and `jq` returns `null` silently.
+- **A hook that always exits 0 is not tested** — write a payload that should trigger a block and confirm exit code `2` before shipping.
+
+**Sources:** [Claude Code hooks reference — code.claude.com](https://code.claude.com/docs/en/hooks) · [Green Tests Don't Prove the Guardrail Works — levelup.gitconnected.com](https://levelup.gitconnected.com/claude-code-testing-agent-hooks-green-tests-dont-prove-the-guardrail-works-6dd7dd3f56dd) · [Claude Code hooks not firing — DEV Community](https://dev.to/rulestack/claude-code-hooks-not-firing-how-to-verify-what-actually-ran-44f)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[Your Cloudflare Worker Calls an External Vector Database When Vectorize and Workers AI Are Already on the Same Worker — Two wrangler.jsonc Bindings Replace the Round Trip]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-07-04-cloudflare-vectorize-workers-ai-bindings-semantic-search</link>
+  <guid isPermaLink="false">2026-12-07-04-cloudflare-vectorize-workers-ai-bindings-semantic-search</guid>
+  <pubDate>Mon, 07 Dec 2026 12:03:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>Cloud</category>
+  <category>Vectors</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[Two wrangler.jsonc bindings wire Workers AI and Vectorize into your Worker — embed a query and search for nearest vectors in one fetch handler with no external service.]]></description>
+  <content:encoded><![CDATA[**Add `[[ai]]` and `[[vectorize]]` bindings to `wrangler.jsonc`, embed a query in one `env.AI.run()` call, and search your index with `env.VECTORIZE.query()` — no external service, no cross-region round trip.**
+
+**What you'll be able to do after this:** Run semantic search inside a Cloudflare Worker without routing to a separate vector database or external inference API — your Worker embeds the query and retrieves nearest vectors in the same request.
+
+**Three things to know first:**
+- Vectorize uses a fixed dimension set at index creation — it cannot be changed afterward. For `@cf/baai/bge-base-en-v1.5`, that dimension is **768**.
+- The index and Worker must be in the same Cloudflare account.
+- Metadata filtering (e.g., `filter: { source: "docs" }`) requires a separate `wrangler vectorize create-metadata-index` command before it works at query time — adding it to the query without that step returns an error.
+
+**Setup** (requires wrangler ≥ 3.71.0):
+
+```bash
+# Create an index matched to bge-base-en-v1.5 (768 dimensions)
+wrangler vectorize create my-search-index \
+  --dimensions=768 \
+  --metric=cosine
+```
+
+```jsonc
+// wrangler.jsonc — add these two blocks
+{
+  "ai": { "binding": "AI" },
+  "vectorize": [{ "binding": "VECTORIZE", "index_name": "my-search-index" }]
+}
+```
+
+**In your Worker** (TypeScript):
+
+```typescript
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const { query } = await request.json() as { query: string };
+
+    // Embed the query
+    const { data: [queryVec] } = await env.AI.run(
+      "@cf/baai/bge-base-en-v1.5",
+      { text: [query] }
+    );
+
+    // Nearest-neighbor search
+    const results = await env.VECTORIZE.query(queryVec, {
+      topK: 5,
+      returnMetadata: "all"
+    });
+
+    return Response.json(results.matches);
+  }
+};
+```
+
+To populate the index, run the same `env.AI.run()` call on your documents and pass the resulting vectors to `env.VECTORIZE.insert()`.
+
+**Limit:** Vectorize bindings are Workers-only — there is no Python client for direct access outside a Worker. Use the REST API (`api.cloudflare.com/client/v4/accounts/{id}/vectorize/v2/indexes/{name}/query`) to query from Python scripts. The index dimensions and metric cannot be changed after creation.
+
+**Sources:** [Get started with Vectorize and Workers AI — developers.cloudflare.com](https://developers.cloudflare.com/vectorize/get-started/embeddings/) · [Build a RAG AI on Workers — developers.cloudflare.com](https://developers.cloudflare.com/workers-ai/tutorials/build-a-retrieval-augmented-generation-ai) · [Production RAG with Cloudflare Workers — freecodecamp.org](https://www.freecodecamp.org/news/build-a-production-rag-system-with-cloudflare-workers-handbook/)
+]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Custom Claude Agent Gets 2,000-Token Tool Results When 50 Tokens Would Do — Truncate at the Tool Layer Before the Context Sees It]]></title>
@@ -6420,112 +6536,8 @@ idx_loaded = faiss.read_index("my.index")
 
 
 
-      <item>
-      <title><![CDATA[Your CI Pipeline Waits on Claude Code's Interactive Prompt Because You Launched It Without -p — That Flag Makes Every Run Non-Interactive and Exits With a Code Your Script Can Branch On]]></title>
-      <link>https://code.claude.com/docs/en/headless</link>
-      <guid isPermaLink="false">2026-11-20-02-claude-code-headless-print-ci-json-output-allowedtools</guid>
-      <pubDate>Fri, 20 Nov 2026 04:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Run Claude Code non-interactively with -p, pre-approve tools with --allowedTools, cap spend with --max-budget-usd, and branch on exit codes — no hanging prompts, CI-safe.]]></description>
-      <content:encoded><![CDATA[**`claude -p "task" --allowedTools "Read,Grep,Bash"` runs Claude Code non-interactively; pipe input from a file, pipe output through `jq`, and branch on exit code — no session, no hanging prompts, CI-safe.**
-
-Claude Code's default mode is interactive — it pauses on permission prompts and waits for keystrokes. In a CI job or a Makefile target, that hangs indefinitely. The `-p` flag (long form: `--print`) changes all three behaviors: one turn, no prompts, clean exit.
-
-```bash
-# Single-turn, exits when done
-claude -p "Find the failing test in test/auth.test.ts and explain the root cause"   --allowedTools "Read,Grep"   --output-format json | jq -r '.result'
-
-# Pipe build errors in
-cat build-errors.log | claude -p "Concisely explain the root cause of these errors"
-
-# Branch on exit code
-if ! claude -p "Run the type-checker and confirm zero errors"      --allowedTools "Bash" --max-budget-usd 0.05; then
-  echo "Claude returned non-zero — check the output above"
-  exit 1
-fi
-```
-
-**Key flags:**
-
-- `--allowedTools "Read,Grep,Edit,Bash"` — pre-approve a whitelist; unapproved tool calls are denied outright (not prompted). Combine with `denyInsteadOfPrompting: true` in settings for a double fence on unattended runs.
-- `--output-format json` — structured response with `.result` (text), `.cost_usd` (float), `.is_error` (bool). Parse with `jq`.
-- `--max-budget-usd 0.10` — hard spend cap; exceeding it exits with a non-zero code. Protects CI budgets on agentic tasks that can spiral.
-- `--model claude-haiku-5-5` — route lightweight scripting tasks to a faster, cheaper model.
-- **Exit code 0** = success; **non-zero** = model error, budget exceeded, or unapproved tool. Script branches work as expected.
-
-**Limits:** No session persistence between `-p` calls; each invocation starts fresh with no prior context. Code Mode (the experimental JS tool chaining from v2.1.323) is skipped in `-p` mode even when the env var is set. The `--json-schema` flag for schema-validated structured output has changed between versions — verify the current signature with `claude --help` before relying on it in CI.
-
-**Sources:** [Claude Code headless mode — code.claude.com](https://code.claude.com/docs/en/headless) · [CI and automation guide — muhammadusmangm.github.io](https://muhammadusmangm.github.io/claude-code-best-practices/guides/ci-and-automation/) · [DEV: claude -p is all that stands between you and a hanging CI job](https://dev.to/creeta/claude-p-is-all-that-stands-between-you-and-a-hanging-ci-job-2peh)]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-    </item>
-
-      <item>
-      <title><![CDATA[Your Fine-Tuned Model Needs a GPU to Serve But You Can't Justify a Reserved Instance — Modal Deploys a vLLM Endpoint as a Serverless Function and Charges Only While a Request Is Running]]></title>
-      <link>https://modal.com/blog/how-to-deploy-vllm</link>
-      <guid isPermaLink="false">2026-11-20-01-modal-vllm-serverless-gpu-inference-python-decorator-deploy</guid>
-      <pubDate>Fri, 20 Nov 2026 04:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Modal runs a vLLM server on a serverless A10G with a Python class and one CLI command — no Kubernetes, no idle-instance cost. Cold start is 15–60 seconds; pricing is per GPU-second.]]></description>
-      <content:encoded><![CDATA[**Use Modal's Python class decorator to run a vLLM server on a serverless A10G — pay per GPU-second while a request is in flight, nothing while idle, and get an OpenAI-compatible endpoint in under 40 lines.**
-
-**What you'll be able to do after this:** serve any Hugging Face model (including a fine-tuned checkpoint) on serverless GPU compute, get a URL you can point any existing OpenAI SDK client at, and scale to zero when no requests are running.
-
-**The pattern:**
-
-```python
-import modal
-
-image = (
-    modal.Image.debian_slim()
-    .pip_install("vllm==0.6.6.post1", "huggingface_hub")
-)
-app = modal.App("vllm-server", image=image)
-
-# Volume persists model weights across cold starts
-vol = modal.Volume.from_name("model-weights", create_if_missing=True)
-
-@app.cls(gpu="a10g", volumes={"/models": vol}, timeout=300)
-class VLLMServer:
-    @modal.enter()
-    def load(self):
-        from vllm import LLM
-        self.llm = LLM(
-            model="meta-llama/Meta-Llama-3.1-8B-Instruct",
-            download_dir="/models",
-        )
-
-    @modal.web_endpoint(method="POST")
-    def generate(self, body: dict):
-        from vllm import SamplingParams
-        out = self.llm.generate(body["prompt"], SamplingParams(max_tokens=512))
-        return {"text": out[0].outputs[0].text}
-```
-
-```bash
-modal deploy inference.py      # builds image, returns a live HTTPS URL
-```
-
-The deployed endpoint accepts POST requests and is OpenAI SDK-compatible when you add the right route — the Modal vLLM guide shows the full streaming chat-completions wrapper. For gated models (Llama, Mistral), store your HF token as a Modal secret: `modal secret create hf-secret HF_TOKEN=hf_...` and add `secrets=[modal.Secret.from_name("hf-secret")]` to the `@app.cls` decorator.
-
-**Three takeaways:**
-- `@modal.enter()` runs once per container startup — put model loading there, not inside the endpoint handler, or every request pays the full load time.
-- Weights in a `modal.Volume` survive container teardowns. Without a volume, every cold start re-downloads the full model from Hugging Face.
-- `modal serve inference.py` runs the server locally with live reload; `modal deploy` pushes it to production. Same code, two commands.
-
-**Limits:** Cold starts take 15–60 seconds to load a 7B model from the Volume (and 10–15 minutes without it, downloading from Hugging Face fresh). Modal lists its A10G pricing at $0.000463/GPU-second, billed per wall-second of inference, not per token — a 10-second generation on a 7B model costs roughly $0.005. The `web_endpoint` decorator serves one request at a time per container; for concurrent workloads, set `allow_concurrent_inputs` on the class. vLLM's PagedAttention manages multiple concurrent sequences efficiently within one container, but you need to wire in the concurrent_inputs setting and test your concurrency ceiling.
-
-**Sources:** [Modal vLLM deployment guide — modal.com](https://modal.com/blog/how-to-deploy-vllm) · [Modal Gemma/vLLM example — modal.com/docs/examples](https://modal.com/docs/examples/llm_inference) · [vLLM + Modal — docs.vllm.ai](https://docs.vllm.ai/deployment/frameworks/modal.html) · [Modal serverless GPU for vLLM, no YAML — DEV Community](https://dev.to/jangwook_kim_e31e7291ad98/modal-labs-serverless-gpu-for-vllm-with-no-yaml-le5)]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Self-Hosting</category>
-      <category>LLM</category>
-      <category>Building AI Products</category>
-    </item>
-
+      
+      
       
       
       
