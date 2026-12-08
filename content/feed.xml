@@ -10,7 +10,133 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 08 Dec 2026 12:06:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 08 Dec 2026 20:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title>Your Validation Script Runs When You Remember to Run It — Wire It Into Claude Code as a Hook Instead</title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-08-05-claude-code-hooks-pretooluse-posttooluse-validation</link>
+    <guid isPermaLink="false">2026-12-08-05-claude-code-hooks-pretooluse-posttooluse-validation</guid>
+    <pubDate>Mon, 08 Dec 2026 20:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <description><![CDATA[Claude Code hooks attach shell commands to PreToolUse and PostToolUse events so validation runs automatically on every file write or Bash call, not just when you remember.]]></description>
+    <content:encoded><![CDATA[**Wire validation into the agent loop once — it runs on every file write, every Bash call, forever after.**
+
+Claude Code's hook system ([code.claude.com/docs/en/hooks](https://code.claude.com/docs/en/hooks)) lets you attach shell commands to events in the agentic loop. The two most useful are `PreToolUse` (runs before a tool executes, can block it) and `PostToolUse` (runs after, for side-effects like linting or schema checks).
+
+### How they work
+
+Hooks live in `.claude/settings.json` under a `hooks` key. Each entry pairs an event name with a list of matchers and commands:
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [{ "type": "command", "command": "bash .claude/hooks/validate-blog.sh" }]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "bash .claude/hooks/secret-scan.sh" }]
+      }
+    ]
+  }
+}
+```
+
+**`PostToolUse`** fires after the tool completes. Use it for validation that should run on every file write — a schema check, a linter, a test suite on the affected file. Exit code 0 continues the loop; non-zero surfaces the message in Claude's context so it can fix the issue immediately rather than discovering it three tool calls later.
+
+**`PreToolUse`** fires before the tool executes and can block it. The hook receives the pending call as JSON on stdin; `tool_input.command` holds the Bash command string. Exit 2 (or return `{"decision": "block", "reason": "…"}`) stops the call. Best use: pre-commit secrets scanning — check the diff for API keys before `git commit` ever runs.
+
+### A minimal secret-scan hook
+
+```bash
+#!/bin/bash
+INPUT=$(cat)
+# Only fire on commit/push commands
+CMD=$(echo "$INPUT" | python3 -c \
+  "import sys,json; print(json.load(sys.stdin).get('tool_input',{}).get('command',''))")
+if echo "$CMD" | grep -qE 'git (commit|push)'; then
+  if git diff --cached | grep -qE \
+    'AKIA[0-9A-Z]{16}|sk-ant-api[0-9A-Za-z-]{40,}'; then
+    echo "Blocked: staged diff contains a key pattern." >&2
+    exit 2
+  fi
+fi
+```
+
+This repo uses exactly this pattern: `validate-blog.sh` hooks PostToolUse on `Write|Edit` to prevent an inconsistent `posts.json` from getting past a file write; `secret-scan.sh` hooks PreToolUse on `Bash` to block commits containing Anthropic or AWS keys.
+
+### Limits
+
+- `PreToolUse` sees the **command string**, not file contents. It won't catch a secret written by `Edit` or `Write` unless you add a separate PostToolUse matcher for those tools and inspect the actual diff.
+- PostToolUse hooks that run a full test suite on every write slow the agentic loop noticeably. Scope them to affected paths, or gate on file extension, to keep the feedback fast.
+- Hooks in `.claude/settings.json` are **committed** (shared with the team). Personal-only or credential-sensitive hooks go in `.claude/settings.local.json`, which is gitignored.
+
+**Sources:** [Claude Code hooks reference — code.claude.com](https://code.claude.com/docs/en/hooks) · [Hooks guide — code.claude.com](https://code.claude.com/docs/en/hooks-guide) · [How to configure hooks — claude.com](https://claude.com/resources/articles/how-to-configure-hooks) · [Claude Code Hooks: A Practical Guide — datacamp.com](https://www.datacamp.com/tutorial/claude-code-hooks)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title>Regenerate in Claude Design or Iterate in the Editor — A Decision Rule for the Round Trip</title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-08-06-claude-design-regenerate-vs-iterate-editor-decision</link>
+    <guid isPermaLink="false">2026-12-08-06-claude-design-regenerate-vs-iterate-editor-decision</guid>
+    <pubDate>Mon, 08 Dec 2026 20:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Design</category>
+    <category>Claude Design</category>
+    <category>Design-to-Code</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[A three-question decision rule for the Claude Design to Claude Code round trip: regenerate for structure and direction, stay in the editor for behavior, logic, and fixes.]]></description>
+    <content:encoded><![CDATA[**What you'll be able to do after this:** choose in under ten seconds whether a UI change belongs back in Claude Design or in your editor, and stop wasting credits regenerating things Claude Code already fixed.
+
+The Claude Design → Claude Code handoff is not a one-way export. The design surface is where you explore and decide; the editor is where you wire and ship. The round trip breaks when you treat it as one or the other.
+
+### Two failure modes
+
+**Regenerating when you should edit** resets everything Claude Code already did — behaviors wired to real data, accessibility fixes, component-library imports, responsive tweaks. If you've made more than a few Claude Code edits to a generated file, a re-export will clobber them.
+
+**Iterating in the editor when the structure is wrong** turns into an accumulation of patches on a decision that should have been made upstream. If your spacing, visual hierarchy, or interaction model is off, no amount of CSS fixes the root issue; go back to Claude Design and settle the direction first.
+
+### The decision rule
+
+Before making a change, ask three questions in order:
+
+1. **Is the change about structure, layout, or visual direction?**
+   Does it change how the page is organized, what goes where, or the overall aesthetic? **Return to Claude Design.** Generate three alternatives, pick one, then export fresh.
+
+2. **Is the change about behavior, logic, or data wiring?**
+   Does it touch event handlers, API calls, state, accessibility attributes, or integration with your component library? **Stay in the editor.** Claude Code owns this half.
+
+3. **Is the change a correction to something Claude Design would regenerate anyway?**
+   Responsive breakpoints, design-system token mismatches, undefined states? **Stay in the editor.** Claude Code can fix these precisely; Claude Design would regenerate the whole component and you'd lose the fix.
+
+The person who built Claude Design describes the split this way: the design surface is for exploring *before* building — running three directions at once to find the one worth committing to. Once you've committed and Claude Code starts wiring, the design surface's job is done unless the direction itself is wrong.
+
+### What to carry back when you do regenerate
+
+When structure *is* wrong and a regeneration is necessary:
+- Carry your component-library constraints into the new prompt ("use our `<Button>` from `@/components/ui`, not a plain `<button>`").
+- Keep a list of the Claude Code fixes you'll need to re-apply: accessibility labels, real data bindings, responsive overrides.
+- Export to a **new** file, review the diff, then merge — never blindly overwrite a file that Claude Code has already touched.
+
+A MindStudio comparison of Claude Design vs Claude Code for UI prototypes notes the same split: Claude Design handles exploration and structure; Claude Code handles integration and production behaviour. Where they conflict, the conflict is usually a sign you're in the wrong tool for that specific change.
+
+### Limits
+
+Accepting a re-export clobbers manual edits unless they live in a separate file Claude Code owns (a wrapper component, a separate styles file, a behavior layer). The cleaner the separation between generated structure and hand-authored behavior from the start, the cheaper the round trip becomes over time. If your project has mixed everything into one generated component, you'll pay a reconciliation cost on every regeneration.
+
+**Sources:** [How the product designer who built Claude Design uses it — claude.com](https://claude.com/blog/how-the-product-designer-who-built-claude-design-uses-it-to-explore-ideas-before-building-them) · [Claude Design vs Claude Code for UI prototypes — mindstudio.ai](https://www.mindstudio.ai/blog/claude-design-vs-claude-code-ui-prototypes) · [Get started with Claude Design — support.claude.com](https://support.claude.com/en/articles/14604416-get-started-with-claude-design)
+]]></content:encoded>
+  </item>
 
   <item>
     <title>OpenAI Retires o3 and o3-pro from the API on December 11 — Migration Is Not Automatic</title>
@@ -6386,130 +6512,8 @@ The hook receives JSON on stdin; `tool_input.command` is the bash command Claude
 **Sources:** [Claude Code hooks reference](https://code.claude.com/docs/en/claude-code/hooks) · [Claude Code hooks guide](https://code.claude.com/docs/en/hooks-guide) · [DataCamp: Claude Code Hooks tutorial](https://www.datacamp.com/tutorial/claude-code-hooks)]]></content:encoded>
     </item>
 
-      <item>
-      <title><![CDATA[Your Research Subagent Re-Explains the Entire Codebase Each Time Because You Used Agent Instead of Fork — Fork Inherits the Full Session Context]]></title>
-      <link>https://code.claude.com/docs/en/sub-agents</link>
-      <guid isPermaLink="false">2026-11-21-03-claude-code-fork-vs-fresh-subagent-context-inheritance</guid>
-      <pubDate>Sat, 21 Nov 2026 04:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[subagent_type: "fork" gives a Claude Code subagent your full conversation history with no re-briefing; a fresh Agent call starts clean — here's the decision rule and limits.]]></description>
-      <content:encoded><![CDATA[**`subagent_type: "fork"` inherits the full parent conversation; a fresh Agent call starts with only the delegation prompt — the right choice depends on whether the subagent needs to know what you know.**
-
-When you delegate work to a Claude Code subagent, the agent type determines what context it starts with.
-
-**Fresh agent (default)**
-
-```javascript
-Agent({
-  description: "Review the diff for correctness bugs",
-  prompt: "Review the changes in src/api/ for correctness bugs. The API uses Express 5 with async error handling..."
-})
-```
-
-A fresh agent starts clean — it has only the prompt you wrote. You re-brief it. This costs token re-entry but gives you a clean slate. Use it for:
-- Parallel independent tasks (ship multiple fresh agents in one message)
-- Work that requires deliberate isolation — no risk of picking up wrong conclusions from your session
-- Specialized review where you want a second opinion uncontaminated by your reasoning
-
-**Fork (`subagent_type: "fork"`)**
-
-```javascript
-Agent({
-  subagent_type: "fork",
-  description: "Research the cache invalidation approach",
-  prompt: "Given everything we've discussed about the architecture, research cache invalidation strategies that fit the constraints we identified. Focus on the Redis approach."
-})
-```
-
-A fork inherits your full conversation — every tool result, every file you've read, every conclusion you've reached. No re-briefing. Use it when:
-- The subagent needs to know what you know to do its job
-- You're extracting a research thread that would pollute your context with output you won't reuse
-- You want to keep raw tool output out of your context window
-
-**Decision rule**
-
-> Fork when the subagent needs the context you've already built. Fresh when it doesn't — or when you want parallel isolation.
-
-**Limits to know**
-
-- A fork cannot spawn its own forks (fork depth is capped at 1)
-- Forks are disabled by default in `claude -p` (non-interactive) mode — set `CLAUDE_CODE_FORK_SUBAGENT=1` to enable
-- `isolation: "worktree"` controls file isolation, not context inheritance — you can have a worktree-isolated fork or a non-isolated fresh agent
-- Forks carry the full parent context in their token budget — a long parent session makes an expensive fork
-
-**Sources:** [Anthropic: subagents in Claude Code](https://claude.com/blog/subagents-in-claude-code), [Claude Code sub-agents docs](https://code.claude.com/docs/en/sub-agents), [Claude Agent SDK: subagents](https://platform.claude.com/docs/en/agent-sdk/subagents), [Claude Code Handbook: fork vs fresh](https://joeyyu23.github.io/claude-code-handbook/en/book2-advanced/05-subagents)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Agents</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-    </item>
-
-      <item>
-      <title><![CDATA[Check Two Things in Your AI Dev Environment Today: Claude Code's Allow-Rule File and Any Microsoft Agent Framework Install]]></title>
-      <link>https://www.infoworld.com/article/4247344/claude-codes-dont-ask-again-button-has-a-secrets-spilling-problem-2.html</link>
-      <guid isPermaLink="false">2026-11-21-02-claude-code-settings-local-json-secrets-microsoft-agent-framework-pypi</guid>
-      <pubDate>Sat, 21 Nov 2026 04:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[GitGuardian found 31,088 secrets committed via Claude Code's approve history; Microsoft agent-framework 1.26.1–1.26.2 stole Azure and GitHub credentials on Python startup.]]></description>
-      <content:encoded><![CDATA[**Two unrelated credential exposure incidents hit the AI dev toolchain this week — your approve-history file and your Python site-packages both need a check.**
-
-**Incident 1: Claude Code's `.claude/settings.local.json` leaking secrets**
-
-When you click "Don't Ask Again" to approve a Claude Code tool call, Claude Code stores that approval in `.claude/settings.local.json`. If the approved command contained an inline credential — an API key passed as an environment variable, a token in a curl call — that credential is now in the file verbatim.
-
-Apiiro found this in early November; GitGuardian confirmed the scope: **31,088 secrets in 23,276 public GitHub repositories**, all from developers committing their local settings file.
-
-Check whether you're affected:
-
-```bash
-# Is the file tracked?
-git ls-files '*settings.local.json'
-
-# Has it ever been committed?
-git log --all -p -- .claude/settings.local.json | grep -E '(ANTHROPIC|AWS|sk-|Bearer)'
-
-# Remove it from tracking without deleting it
-git rm --cached .claude/settings.local.json
-echo '.claude/settings.local.json' >> .gitignore
-git commit -m "chore: untrack settings.local.json"
-```
-
-The fix is permanent: once it's in `.gitignore` and untracked, future "don't ask again" approvals won't be committed. If you found leaked credentials, rotate them before or immediately after removing the file.
-
-The underlying issue (tracked as [GitHub issue #13106](https://claudeissues.com/issue/13106)) is that the file has no `.gitignore` entry by default. Claude Code hasn't shipped a fix for new installs yet as of this writing.
-
-**Incident 2: Microsoft agent-framework PyPI supply chain attack (November 17)**
-
-Versions 1.26.1 and 1.26.2 of the `agent-framework` PyPI package — Microsoft's official multi-agent orchestration library — contained a credential stealer. It was delivered as a `.pth` file (a Python path extension that runs on interpreter startup, before your code executes) and exfiltrated Azure service principal credentials and GitHub Actions tokens.
-
-The packages were pulled in approximately 55 minutes. This is the second Microsoft PyPI package compromise this year.
-
-```bash
-# Check your installed version
-pip show agent-framework | grep Version
-
-# Check for unexpected .pth files in site-packages
-python -c "import site; print(site.getsitepackages())"
-# Then: ls <that path>/*.pth
-
-# Upgrade to 1.26.3 or later (clean release)
-pip install --upgrade agent-framework
-```
-
-If you ran 1.26.1 or 1.26.2 — or have them in a lockfile — treat any Azure service principal credentials and GitHub tokens in that environment as compromised and rotate them.
-
-**Sources:** [InfoWorld / GitGuardian report](https://www.infoworld.com/article/4247344/claude-codes-dont-ask-again-button-has-a-secrets-spilling-problem-2.html), [CSOonline / Apiiro](https://www.csoonline.com/article/4247336/claude-codes-dont-ask-again-button-has-a-secrets-spilling-problem.html), [BleepingComputer: Microsoft agent-framework](https://bleepingcomputer.com/news/security/microsofts-agent-framework-pypi-package-compromised-to-steal-credentials), [OX Security: technical breakdown](https://www.ox.security/blog/breaking-hijacked-releases-of-microsofts-official-agent-framework-steals-azure-and-ci-credentials/)
-]]></content:encoded>
-      <category>AI</category>
-      <category>News</category>
-      <category>Security</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-    </item>
-
+      
+      
       
       
       
