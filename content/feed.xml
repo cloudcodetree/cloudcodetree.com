@@ -10,7 +10,140 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 07 Dec 2026 20:10:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 08 Dec 2026 04:04:00 +0000</lastBuildDate>
+
+  <item>
+  <title><![CDATA[claude mcp add --web Registers a Remote MCP Server as a claude.ai Connector From Your Terminal]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-08-02-claude-mcp-add-web-terminal-remote-connector</link>
+  <guid isPermaLink="false">2026-12-08-02-claude-mcp-add-web-terminal-remote-connector</guid>
+  <pubDate>Mon, 08 Dec 2026 04:04:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Workflow</category>
+  <category>Claude Code</category>
+  <category>MCP</category>
+  <description><![CDATA[Claude Code 2.1.335 adds claude mcp add --web, which registers a remote MCP server as a claude.ai connector directly from the terminal — no browser UI required. Paid plans only.]]></description>
+  <content:encoded><![CDATA[**Claude Code 2.1.335 (Dec 3) adds `claude mcp add --web`, which registers a remote MCP server as a connector in your claude.ai account — no browser UI required.**
+
+Before 2.1.335, adding a remote MCP server to claude.ai meant opening the web UI, clicking the "+" menu, choosing "Add custom connector," and pasting the endpoint. Each team member did this individually. Now one terminal command does it:
+
+```bash
+claude mcp add --web notion https://mcp.notion.com/mcp
+```
+
+The connector appears in `/mcp` on claude.ai and is available in every conversation — including Cowork sessions — without touching the browser.
+
+**What changes and what stays the same**
+
+The `--web` flag targets your **claude.ai account**, not your local Claude Code session. Without it, `claude mcp add` configures a local server for Claude Code only. The two MCP registries remain separate:
+
+| Command | Where the server appears |
+|---|---|
+| `claude mcp add <name> <cmd>` | Claude Code (local, stdio) |
+| `claude mcp add --web <name> <url>` | claude.ai connectors (remote) |
+
+You still can't edit a connector after adding it — remove it and re-add with updated settings.
+
+**Plan requirement**
+
+Remote connectors on claude.ai require a paid plan (Pro, Max, Team, or Enterprise). Free accounts do not support custom connectors.
+
+**Other notable additions in 2.1.335**
+
+- Tab completion for slash command arguments
+- Clickable file paths that open beside the chat
+- `/desktop` command on Linux
+- `Interrupt` hook event (fires when the user stops a running turn — lets you clean up or log on cancel)
+- Computer-use approvals now expire (timeout, not persistent)
+
+**Sources:** [Claude Code 2.1.335 — claudekit.io](https://claudekit.io/en/updates/claude-code-2-1-335/) · [Claude Code 2.1.335 summary — ai-tldr.dev](https://ai-tldr.dev/releases/anthropic-claude-code-2-1-335/) · [Claude Code 2.1.335 — havoptic.com](https://www.havoptic.com/r/claude-code-2.1.335)
+]]></content:encoded>
+  </item>
+
+  <item>
+  <title><![CDATA[You Don't Need a Server to Run a GGUF — llama-cpp-python Embeds Inference Directly in Python]]></title>
+  <link>https://cloudcodetree.com/ai-news/2026-12-08-01-llama-cpp-python-gguf-inference-python-no-server</link>
+  <guid isPermaLink="false">2026-12-08-01-llama-cpp-python-gguf-inference-python-no-server</guid>
+  <pubDate>Mon, 08 Dec 2026 04:03:00 +0000</pubDate>
+  <dc:creator>Chris Harper</dc:creator>
+  <category>AI</category>
+  <category>Tutorial</category>
+  <category>Self-Hosting</category>
+  <category>Local AI</category>
+  <category>Building AI Products</category>
+  <description><![CDATA[llama-cpp-python's Llama class loads a GGUF model directly in your Python process — no Ollama, no HTTP server, no daemon. Load from a local path or pull from Hugging Face with Llama.from_pretrained().]]></description>
+  <content:encoded><![CDATA[**Most GGUF tutorials point you at llama-server or Ollama. Both run an HTTP server you query over localhost. That's right for multi-user apps and persistent model serving. But if you're writing a Python script, batch eval, or packaged tool, spinning up a daemon is overkill. `llama-cpp-python` loads the model directly into your Python process.**
+
+**Install**
+
+```bash
+pip install llama-cpp-python
+```
+
+GPU acceleration (Metal on macOS, CUDA on Linux) requires environment variables before install — check the project README for `CMAKE_ARGS` values. The plain install runs on CPU.
+
+**Load from a local file**
+
+```python
+from llama_cpp import Llama
+
+llm = Llama(model_path="./models/phi-3-mini-4k-instruct-q4_k_m.gguf", n_ctx=4096)
+```
+
+`n_ctx` is the context window size in tokens. Keep it at or below what the model supports — a value higher than the model's training limit wastes memory without benefit.
+
+**Load from Hugging Face**
+
+`from_pretrained` downloads the GGUF from the Hub and caches it locally (requires `huggingface-hub`):
+
+```python
+from llama_cpp import Llama
+
+llm = Llama.from_pretrained(
+    repo_id="lmstudio-community/Meta-Llama-3.1-8B-Instruct-GGUF",
+    filename="*Q4_K_M.gguf",
+    n_ctx=4096,
+    verbose=False,
+)
+```
+
+The `filename` argument is a glob. If the repo contains multiple GGUF variants (`Q4_K_M`, `Q5_K_M`, etc.), the glob picks the first match — browse the repo on Hugging Face first if you're unsure of the filename pattern.
+
+**Chat completion**
+
+```python
+response = llm.create_chat_completion(
+    messages=[
+        {"role": "system", "content": "You are a terse assistant."},
+        {"role": "user", "content": "What is GGUF?"},
+    ]
+)
+print(response["choices"][0]["message"]["content"])
+```
+
+The response shape mirrors the OpenAI Chat API, so any code that already parses that format works here without changes.
+
+**Text completion** (for base models without instruction tuning)
+
+```python
+output = llm("The capital of France is", max_tokens=32)
+print(output["choices"][0]["text"])
+```
+
+**When to use this vs. Ollama or llama-server**
+
+| Situation | Pick |
+|---|---|
+| Python script or library that ships as a package | `llama-cpp-python` |
+| Multi-user app, shared model server | Ollama or llama-server |
+| You need OpenAI-compatible HTTP routes | llama-server (`--server` flag) |
+| You want one-command model management | Ollama |
+
+The embedded path avoids network overhead and simplifies deployment — your model is a file your process opens. The trade-off is that the model loads fresh on each process start and can't be shared across multiple Python processes without inter-process communication.
+
+**Sources:** [llama-cpp-python PyPI — pypi.org](https://pypi.org/project/llama-cpp-python/) · [llama-cpp-python docs — llama-cpp-python.readthedocs.io](https://llama-cpp-python.readthedocs.io/) · [llama.cpp GitHub — github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp)
+]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[Your Team's Hook Scripts Live in Separate Dotfiles on Each Developer's Laptop — 2.1.336 Pushes Hooks and a Status Line to All Org Members From the Admin Console]]></title>
@@ -6397,130 +6530,8 @@ The same session context (project directory, CLAUDE.md, allowed tools) applies. 
       <category>Building AI Products</category>
     </item>
 
-      <item>
-      <title><![CDATA[Your RAG Chunks Lose the Document Context That Would Make Them Retrievable — Contextual Retrieval Prepends a One-Sentence Situating Summary to Each Before Indexing]]></title>
-      <link>https://anthropic.com/research/contextual-retrieval</link>
-      <guid isPermaLink="false">2026-11-20-07-contextual-retrieval-chunk-context-prefix-llm-embedding-rag</guid>
-      <pubDate>Fri, 20 Nov 2026 20:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Prepend a one-sentence LLM-generated context to each chunk before embedding and BM25 indexing. Anthropic reports a 49% retrieval failure rate reduction. Prompt caching keeps per-document indexing costs manageable.]]></description>
-      <content:encoded><![CDATA[**Prepend a one-sentence LLM-generated context to each chunk before embedding and BM25 indexing. Anthropic reports a 49% retrieval failure rate reduction when both are combined. Prompt caching keeps per-document indexing costs manageable.**
-
-**What you'll be able to do after this:** Index a document collection so retrieved chunks carry enough surrounding context that the retriever can locate passages that only make sense within their source document — fixing the case where a chunk like "Revenue grew 15% above the prior quarter" retrieves for nothing because it has no document context attached.
-
-**Three takeaways:**
-- Context prefixes improve dense retrieval and BM25 retrieval independently; combining Contextual Embeddings with Contextual BM25 is where Anthropic reports the 49% reduction in top-20 retrieval failures (5.7% → 2.9%) — these are Anthropic's own benchmark figures, not independently audited.
-- Prompt caching is what makes per-chunk LLM calls affordable: the full document stays in the cache prefix, so you pay for one full-document token read per batch rather than one per chunk.
-- The gain is largest for documents where chunks span a topic that only makes sense with surrounding context (financial reports, meeting transcripts, numbered-step procedures). For self-contained chunks (FAQ entries, product specs), the per-chunk cost adds up with smaller retrieval benefit.
-
-**How it works**
-
-Standard RAG embeds chunks directly. The problem: a sentence like "Revenue grew 15% above the prior quarter" is meaningless stripped of its document and section. The query "Q3 revenue growth" may not retrieve it.
-
-Contextual Retrieval adds an LLM step at indexing time: for each chunk, ask Claude to write one sentence placing it in context, then prepend that sentence before embedding it and before adding it to the BM25 index.
-
-The situating prompt, from [Anthropic's cookbook](https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide):
-
-```python
-SITUATE_CONTEXT_PROMPT = """<document>
-{doc}
-</document>
-
-Here is the chunk we want to situate:
-<chunk>
-{chunk}
-</chunk>
-
-Give a short succinct context to situate this chunk within the overall document
-for search retrieval. Answer only with the context and nothing else."""
-```
-
-The enriched chunk becomes:
-
-```
-Context: This chunk is from Acme Corp's Q3 2026 earnings call and describes net revenue growth relative to Q2.
-Revenue grew 15% above the prior quarter.
-```
-
-Both the dense embedding and the BM25 index are built from the enriched chunk. At query time nothing changes — only indexing is different.
-
-**Keeping indexing costs down with prompt caching**
-
-Without caching, you re-send the full document with every chunk — cost multiplies by chunk count. With prompt caching, the `<document>` prefix is cached after the first chunk from that document; subsequent chunks from the same document hit the cache and cost roughly 10% of uncached input tokens. Per Anthropic's estimate, one-time indexing runs approximately $1.02 per million document tokens at typical chunk sizes (800 tokens/chunk, 8K documents) — their figure, not independently verified.
-
-The practical constraint: group all chunks from the same document into one API call batch so the cache prefix matches. Cross-document batching breaks the cache.
-
-**Limits:**
-- Indexing latency increases — each chunk requires an API call; aggressive parallelization can hit rate limits.
-- For self-contained chunks (FAQ entries, product specs), the per-chunk LLM cost adds up with smaller retrieval benefit.
-- Requires reindexing when chunk boundaries or document content change.
-
-**Sources:** [Anthropic: Contextual Retrieval](https://anthropic.com/research/contextual-retrieval), [Anthropic cookbook: Contextual Embeddings Guide](https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide), [DataCamp: Contextual Retrieval Anthropic tutorial](https://www.datacamp.com/tutorial/contextual-retrieval-anthropic), [Together AI open-source implementation](https://docs.together.ai/docs/how-to-implement-contextual-rag-from-anthropic.md)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-    </item>
-
-          <item>
-      <title><![CDATA[Your `.mcp.json` Has Bearer Tokens and Database URLs in Plain Text — `${VAR}` Expansion Lets You Commit the File Without the Credentials]]></title>
-      <link>https://code.claude.com/docs/en/mcp-configuration</link>
-      <guid isPermaLink="false">2026-11-20-05-mcp-json-env-var-expansion-commit-safe-credentials</guid>
-      <pubDate>Fri, 20 Nov 2026 12:05:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Claude Code expands ${VAR} and ${VAR:-default} in every .mcp.json string at launch — commit server config with variable names, keep credentials in env vars or a secrets manager.]]></description>
-      <content:encoded><![CDATA[**Claude Code expands `${VAR}` and `${VAR:-default}` in every `.mcp.json` string value at server startup — credentials stay in env vars, the config file is safe to commit.**
-
-If you've ever pasted a database URL or API token directly into `.mcp.json` to get a server running, the expansion syntax removes the reason to do that. Claude Code substitutes every `${VAR}` reference before the server process starts.
-
-**The pattern:**
-
-```json
-{
-  "mcpServers": {
-    "my-api": {
-      "type": "http",
-      "url": "${MY_API_URL:-http://localhost:4000/mcp}",
-      "headers": {
-        "Authorization": "Bearer ${MY_API_TOKEN}"
-      }
-    },
-    "postgres": {
-      "command": "npx",
-      "args": ["@modelcontextprotocol/server-postgres"],
-      "env": {
-        "POSTGRES_URL": "${DATABASE_URL}"
-      }
-    }
-  }
-}
-```
-
-Set `MY_API_TOKEN` and `DATABASE_URL` in your shell profile, in a `.env` file (kept in `.gitignore`), or via a secrets manager.
-
-**With 1Password CLI**, the `op run` wrapper sets variables from the vault just before Claude Code starts:
-
-```bash
-op run --env-file=.mcp.env -- claude
-```
-
-Where `.mcp.env` contains references like `MY_API_TOKEN=op://Vault/api-credentials/token`. The raw token never touches the filesystem outside the vault.
-
-**Where it breaks:**
-
-- Expansion runs once at startup. If a token rotates mid-session, restart Claude Code to pick up the new value.
-- A missing variable with no default expands to the literal `${VAR}` string — the server starts but every tool call fails at the connection step, not at launch. Use `${VAR:-}` (empty-string default) if you want an earlier failure, or validate the var in a shell script before invoking Claude Code.
-- The existing `.claude/settings.local.json` allow-rule problem (storing full shell commands including inline credentials) is a separate issue — `${VAR}` in `.mcp.json` does not protect against that path.
-
-**Sources:** [Claude Code MCP configuration docs — code.claude.com](https://code.claude.com/docs/en/mcp-configuration) · [Securing MCP credentials with 1Password — Towards AI](https://pub.towardsai.net/secure-your-mcp-credentials-2443b4eded34) · [MCP server setup guide — builder.io](https://www.builder.io/blog/claude-code-mcp-servers)]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>MCP</category>
-      <category>Claude Code</category>
-    </item>
-
+      
+          
       
       
 
