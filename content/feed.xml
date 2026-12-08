@@ -10,7 +10,89 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 08 Dec 2026 04:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 08 Dec 2026 12:06:00 +0000</lastBuildDate>
+
+  <item>
+    <title>OpenAI Retires o3 and o3-pro from the API on December 11 — Migration Is Not Automatic</title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-08-03-openai-o3-api-retirement-december-11</link>
+    <guid isPermaLink="false">2026-12-08-03-openai-o3-api-retirement-december-11</guid>
+    <pubDate>Mon, 08 Dec 2026 12:06:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>News</category>
+    <category>LLM</category>
+    <category>Developer Tools</category>
+    <description><![CDATA[OpenAI is removing o3-2025-04-16 and o3-pro-2025-06-10 from the API on December 11. Any code that hardcodes those IDs breaks in three days with no silent fallback.]]></description>
+    <content:encoded><![CDATA[**o3-2025-04-16 and o3-pro-2025-06-10 stop working in the OpenAI API on December 11, 2026 — three days from now. The deadline notice went out June 11, but it's worth flagging again.**
+
+OpenAI is removing the dated o3 and o3-pro snapshots from the API on December 11, alongside several GPT-5 point-release IDs. The models left ChatGPT in August. Any code with those model IDs hardcoded — in a production agent, an eval harness, or a CI fixture — will get an error with no silent fallback to a newer model.
+
+Per OpenAI's deprecations page, the recommended replacement is a GPT-6 reasoning model, though the exact ID varies across sources — the official table is the only authoritative mapping worth reading before changing anything.
+
+**Why it matters:** A hardcoded API model ID expiring at a deadline is the category of outage that is completely avoidable but easy to miss. Search your codebase for `o3-2025-04-16`, `o3-pro-2025-06-10`, `gpt-5`, `gpt-5-mini`, and `gpt-5-nano` now.
+
+**Limits:** The exact replacement model ID is contested across third-party trackers — the only reliable source is the live [OpenAI deprecations page](https://developers.openai.com/api/docs/deprecations). One migration guide also notes that combining reasoning and tool calls in the new model requires the Responses API, not the older Completions endpoint, so the migration is not always a simple model-ID swap.
+
+**Sources:** [OpenAI deprecations — developers.openai.com](https://developers.openai.com/api/docs/deprecations) · [Community deprecation notice, Jun 11 2026 — community.openai.com](https://community.openai.com/t/deprecation-notice-upcoming-model-shutdowns-in-2026/1379553) · [o3 retirement tracker — aiengineerguide.com](https://aiengineerguide.com/tools/model-retirements/o3/)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title>Your Dense Retriever Returns the Nearest Neighbors — Add a Cross-Encoder to Re-Score Them Against the Full Query</title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-08-04-cross-encoder-reranker-rag-two-stage</link>
+    <guid isPermaLink="false">2026-12-08-04-cross-encoder-reranker-rag-two-stage</guid>
+    <pubDate>Mon, 08 Dec 2026 12:05:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>RAG</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Dense embeddings retrieve the most similar documents, not necessarily the most relevant ones. A two-stage pipeline — bi-encoder retrieval then cross-encoder reranking — catches what similarity search misses.]]></description>
+    <content:encoded><![CDATA[**What you'll be able to do after this:** drop a cross-encoder reranker into an existing RAG pipeline to fix cases where your retrieved chunks rank by similarity but don't actually answer the query.
+
+**Three-bullet takeaway:**
+
+1. A bi-encoder turns documents and queries into separate vectors; a cross-encoder reads them jointly — that's what lets it re-score more accurately than pure similarity search.
+2. Cross-encoders are ~10–100× slower per pair than bi-encoder lookup, which is why you apply them to a small candidate set (20–50 chunks) rather than the full index.
+3. `cross-encoder/ms-marco-MiniLM-L-6-v2` is the standard local default — fast, runs on CPU, trained on web search queries. For longer documents or multilingual workloads, `BAAI/bge-reranker-v2-m3` (568M params) gives broader coverage.
+
+**Walk-through:**
+
+Stage 1 — retrieve more candidates than you need using your existing embeddings:
+
+```python
+# Retrieve 20–50 candidates, not your final top-k
+raw_results = collection.query(
+    query_embeddings=[query_embed],
+    n_results=20,
+)
+candidates = raw_results["documents"][0]
+```
+
+Stage 2 — re-score each candidate against the query:
+
+```python
+from sentence_transformers import CrossEncoder
+
+reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+
+# Score each (query, document) pair jointly
+pairs = [(query, doc) for doc in candidates]
+scores = reranker.predict(pairs)   # one logit score per pair
+
+# Sort and keep the top 5
+ranked = sorted(zip(scores, candidates), reverse=True)
+top_docs = [doc for _, doc in ranked[:5]]
+```
+
+The scores are logits, not probabilities — sort by value, don't threshold.
+
+**Limits:** 20 pairs through MiniLM-L-6 on a laptop CPU runs in roughly 200ms; 50 pairs scales linearly. For latency-sensitive paths, use the smallest model that meets your quality bar, or switch to a hosted API (Cohere Rerank 4 or Voyage). Domain shift is real: ms-marco models were trained on web search query–document pairs, so legal, medical, or code queries may gain less from them — a domain-specific fine-tuned reranker outperforms a general one in those cases. For very short queries (1–2 words), reranking adds little.
+
+**Sources:** [Cross-encoder re-ranking — learn.deeplearning.ai](https://learn.deeplearning.ai/courses/advanced-retrieval-for-ai/lesson/5/cross-encoder-re-ranking) · [cross-encoder/ms-marco-MiniLM-L6-v2 — huggingface.co](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) · [Sentence Embeddings: Cross-encoders and Re-ranking — osanseviero.github.io](https://osanseviero.github.io/hackerllama/blog/posts/sentence_embeddings2)
+]]></content:encoded>
+  </item>
 
   <item>
   <title><![CDATA[claude mcp add --web Registers a Remote MCP Server as a claude.ai Connector From Your Terminal]]></title>
@@ -6428,108 +6510,8 @@ If you ran 1.26.1 or 1.26.2 — or have them in a lockfile — treat any Azure s
       <category>Best Practices</category>
     </item>
 
-      <item>
-      <title><![CDATA[Your Claude Code Session Reads the Figma Frame File Name and Guesses the Layout — Point It at the Remote MCP Server and It Gets the Real Component Tree]]></title>
-      <link>https://github.com/figma/mcp-server-guide</link>
-      <guid isPermaLink="false">2026-11-21-01-figma-mcp-remote-server-claude-code-implement-frame</guid>
-      <pubDate>Sat, 21 Nov 2026 04:02:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Add Figma's remote MCP server in one command and Claude Code reads your component library, variable values, and Code Connect mappings before writing any implementation code.]]></description>
-      <content:encoded><![CDATA[**Add `https://mcp.figma.com/mcp` as a remote MCP server and Claude Code reads your Figma component tree, design tokens, and Code Connect mappings before implementing a frame.**
-
-Without the MCP server, sharing a Figma design with Claude Code means pasting a screenshot or manually describing the component hierarchy. Claude Code infers layout from the image and guesses which components to use. With the remote MCP server, it reads the actual component structure, variable values, and — if you've set up Code Connect — the exact component names from your codebase.
-
-**Setup**
-
-```bash
-claude mcp add --transport http figma https://mcp.figma.com/mcp
-```
-
-That's the full setup command. Claude Code will prompt for OAuth the first time it calls a Figma tool. The server is remote (Figma-hosted), so there's nothing to install locally.
-
-**Prerequisite:** A Figma account with a **Dev seat or Full seat**. The MCP server uses the Dev Mode API; Viewer seats can't access it.
-
-**What Claude Code can read**
-
-Once connected, Claude Code has access to:
-
-- `get_component` — component metadata, properties, variants
-- `get_variable_collections` — your design token values (colors, spacing, typography)
-- `get_code_connect` — Code Connect mappings, linking Figma components to your actual component imports and prop signatures
-
-**Workflow: implementing a frame**
-
-Share the Figma frame URL in your session:
-
-```
-Here's the frame I need to implement: https://www.figma.com/design/abc123/MyDesign?node-id=42-100
-Build the React component using our existing component library.
-```
-
-Claude Code calls `get_code_connect` to look up which components map to the Figma frame's contents, reads the variable collections for token values, and then writes implementation code using your actual component names and prop signatures — not guesses from a screenshot.
-
-**Reverse direction: generating a Figma design**
-
-`generate_figma_design` works the other way — Claude Code creates a Figma frame from a description or existing code. This tool is Claude Code-only (not available in other MCP clients) and requires the same remote MCP server.
-
-**Code Connect prerequisite**
-
-The `get_code_connect` tool only returns useful data if you've set up Figma Code Connect for your component library. Without it, Claude Code still gets component structure and design tokens, but won't know which React (or Vue, or Swift) component each Figma component maps to.
-
-**Sources:** [Figma MCP server guide](https://github.com/figma/mcp-server-guide), [Figma: Claude Code for designers](https://www.figma.com/resource-library/claude-code-for-designers/), [Figma MCP server help article](https://help.figma.com/hc/en-us/articles/35281186390679), [builder.io: Claude Code + Figma MCP](https://www.builder.io/blog/claude-code-figma-mcp-server)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Design</category>
-      <category>Design-to-Code</category>
-      <category>Building AI Products</category>
-    </item>
-
-      <item>
-      <title><![CDATA[Your Recurring Claude Code Check Only Runs When You Remember to Type It — `/loop <interval>` Reschedules Any Prompt Inside a Session, Cloud Routines Survive the Terminal]]></title>
-      <link>https://code.claude.com/docs/en/scheduled-tasks</link>
-      <guid isPermaLink="false">2026-11-20-06-claude-code-loop-interval-recurring-task-cloud-routines</guid>
-      <pubDate>Fri, 20 Nov 2026 20:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[/loop 30m "check for PR review comments" re-runs a prompt on a schedule inside a live Claude Code session; cloud routines at claude.ai/code/routines run on a cron expression even after the terminal closes.]]></description>
-      <content:encoded><![CDATA[**`/loop 30m "summarize new PR review comments and flag blockers"` re-runs a prompt on a schedule inside a live Claude Code session; cloud routines at `claude.ai/code/routines` run on a cron expression even after the terminal closes.**
-
-Recurring checks — polling a CI endpoint, triaging new issues every 30 minutes, running a test sweep after every file change — stop requiring you to trigger them manually once you wire them into `/loop` or a cloud routine.
-
-**In-session scheduling with `/loop`**
-
-Inside a running Claude Code session, type:
-
-```
-/loop 15m run the test suite and show me any new failures since last time
-/loop 1h summarize all file changes I've made and flag anything that looks incomplete
-/loop */10 * * * * check if any background agent has posted a result and summarize it
-```
-
-The interval can be a duration (`5m`, `30m`, `2h`) or a 5-field cron expression. Claude re-runs the prompt on that schedule without further input.
-
-**Limits:**
-- Session tasks die when the terminal closes or the session ends — they're conversation-scoped.
-- Up to 50 scheduled tasks per session.
-- Timing uses your local timezone, not UTC — `0 9 * * *` fires at 9am local. If you work across time zones, verify the offset before setting nightly tasks.
-
-**Durable scheduling with cloud routines**
-
-For tasks that must outlive the terminal — a nightly code quality review, a daily standup summary, a monitor that runs while you sleep — use cloud routines at `claude.ai/code/routines`. Routines run on a cron expression regardless of whether a terminal is open, and their history is visible from the web and mobile Claude apps.
-
-The same session context (project directory, CLAUDE.md, allowed tools) applies. Per the docs, MCP servers and plugin configs aren't restored automatically — include them in the routine's prompt or as flags on the launch command.
-
-**Limit:** Cloud routines require a Claude.ai account with Claude Code on the web (Pro, Max, Team, or Enterprise). They don't apply to pure API key access, and sessions that run via `claude -p` are not restored.
-
-**Sources:** [Claude Code scheduled tasks docs](https://code.claude.com/docs/en/scheduled-tasks), [Claude Code routines docs](https://code.claude.com/docs/en/routines.md), [DEV: closing the automation gap in Claude Code](https://dev.to/dortort/closing-the-automation-gap-in-claude-code-5492), [BetterStack: Claude Code /loop guide](https://betterstack.com/community/guides/ai/claude-code-loop/)
-]]></content:encoded>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-    </item>
-
+      
+      
       
           
       
