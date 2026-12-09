@@ -10,7 +10,149 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 08 Dec 2026 20:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 09 Dec 2026 04:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Scripts Still Call the Cloud API While Your GPU Sits Idle — `vllm serve` Starts an OpenAI-Compatible Server in One Command]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-09-01-vllm-serve-openai-compatible-server-gpu-local-inference</link>
+    <guid isPermaLink="false">2026-12-09-01-vllm-serve-openai-compatible-server-gpu-local-inference</guid>
+    <pubDate>Wed, 09 Dec 2026 04:02:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Self-Hosting</category>
+    <category>LLM</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[vllm serve starts an OpenAI-compatible API server on your GPU in one command; point the OpenAI Python client at localhost:8000/v1 to run any HuggingFace model in your agent.]]></description>
+    <content:encoded><![CDATA[**Run any HuggingFace model as an OpenAI-compatible inference server in one terminal command — then point your existing agent code at `localhost:8000/v1` with no changes to the client.**
+
+**What you'll be able to do after this:** Deploy any Hugging Face model (or fine-tune) as a local OpenAI-compatible API server, then drop it into existing agent code by swapping one environment variable.
+
+- `vllm serve <model>` launches `/v1/completions`, `/v1/chat/completions`, and `/v1/embeddings` on port 8000 — the same endpoints the OpenAI Python client expects, so no client-side rewrite.
+- `--enable-prefix-caching` turns on server-side KV cache reuse across requests: a system prompt shared by hundreds of calls is computed once instead of on every request.
+- `--gpu-memory-utilization` (default `0.90`) caps how much VRAM vLLM reserves; lower it if you need to share the GPU with other processes.
+
+### Start a server
+
+```bash
+pip install vllm
+
+vllm serve Qwen/Qwen2.5-7B-Instruct   --api-key mysecret   --host 0.0.0.0   --port 8000   --enable-prefix-caching
+```
+
+The model downloads from Hugging Face on first run (set `HF_HUB_CACHE` to control where). Remove `--api-key` to skip auth during local dev.
+
+### Point your agent at it — zero other changes
+
+```python
+from openai import OpenAI
+
+client = OpenAI(
+    base_url="http://localhost:8000/v1",
+    api_key="mysecret",         # must match --api-key above
+)
+response = client.chat.completions.create(
+    model="Qwen/Qwen2.5-7B-Instruct",  # must match what vllm serve loaded
+    messages=[{"role": "user", "content": "Hello"}]
+)
+```
+
+If your existing code reads `OPENAI_BASE_URL` and `OPENAI_API_KEY` from env, you can swap models without touching code at all.
+
+### Production variant (Docker + GPU)
+
+```bash
+docker run --gpus all -p 8000:8000   vllm/vllm-openai:latest   --model Qwen/Qwen2.5-7B-Instruct   --api-key mysecret
+```
+
+Add a reverse proxy (`nginx`) in front and a process supervisor (`systemd` or Docker restart policy) before exposing this beyond localhost.
+
+### Limits
+
+- A bare `vllm serve` has no auth and no process manager — in production, reverse proxy it and supervise the process.
+- **Multi-GPU** requires `--tensor-parallel-size N`; without it vLLM uses a single GPU regardless of how many are available.
+- Chat endpoints require a chat template bundled in the model's tokenizer config; without one, `/v1/chat/completions` returns an error. Check the model card.
+- GGUF format is primarily for CPU offload in vLLM; for GPU-first serving use safetensors format directly.
+- Large models need large VRAM: a 7B model at bf16 needs ~14 GB; with `--quantization awq` it drops to ~4–5 GB at a small quality cost.
+
+**Sources:** [vLLM OpenAI-compatible server — docs.vllm.ai](https://docs.vllm.ai/en/stable/serving/openai_compatible_server/) · [vLLM setup guide 2026 — dev.to](https://dev.to/jovan_chan_9500711396d4e6/vllm-setup-guide-2026-serve-any-llm-via-openai-api-549e) · [vLLM production setup 2026 (nginx + auth) — dev.to](https://dev.to/jovan_chan_9500711396d4e6/vllm-production-setup-2026-nginx-auth-multiple-models-4h50)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Anthropic Added Model Safeguards on December 8 Blocking Claude From Identifying New Cryptographic Vulnerabilities]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-09-02-anthropic-claude-cryptography-vulnerability-safeguard</link>
+    <guid isPermaLink="false">2026-12-09-02-anthropic-claude-cryptography-vulnerability-safeguard</guid>
+    <pubDate>Wed, 09 Dec 2026 04:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>News</category>
+    <category>Security</category>
+    <category>Best Practices</category>
+    <description><![CDATA[Anthropic announced hardcoded model safeguards on December 8 preventing Claude from finding new vulnerabilities in widely-used encryption; affects under 0.006% of Opus sessions per Anthropic.]]></description>
+    <content:encoded><![CDATA[**On December 8, Anthropic announced hardcoded safeguards that prevent Claude from being used to find new vulnerabilities in widely-deployed encryption — context for anyone routing security analysis workflows through Claude.**
+
+Anthropic published new hardcoded model behaviors that cause Claude to decline requests aimed at identifying novel weaknesses in widely-used cryptographic algorithms (RSA, TLS, the NIST post-quantum standards ML-KEM and ML-DSA). The announcement follows Anthropic's November 30 publication of four theoretical lattice cryptography papers, which credited an internal Claude model with helping find theoretical vulnerabilities in NIST PQC standards.
+
+Per Anthropic (via Bloomberg), the safeguards affect under 0.006% of Opus sessions. Anthropic also acknowledged the changes "might block some non-violative work" in legitimate cryptographic research.
+
+**What is and is not affected:** Claude still assists with security analysis, penetration testing against authorized targets, vulnerability assessment, CTF challenges, and cryptographic education. The restriction targets developing *new attack techniques* against *deployed* encryption — not explaining how existing attacks work or analyzing code for known vulnerability classes.
+
+**Why it matters:** If you route security research workflows or security tooling through Claude, review the current [usage policy](https://www.anthropic.com/legal/aup) before the safeguard generates an unexpected refusal in production.
+
+**Sources:** [Anthropic bans use of Claude to research vulnerabilities in widely used encryption — TechCrunch](https://techcrunch.com/2026/12/08/anthropic-bans-use-of-claude-to-research-vulnerabilities-in-widely-used-encryption/) · [Anthropic Bans Its Claude AI From Attempts to Break Cryptography — Bloomberg](https://www.bloomberg.com/news/articles/2026-12-08/anthropic-bans-its-claude-ai-from-attempts-to-break-cryptography) · [Anthropic Usage Policy — anthropic.com](https://www.anthropic.com/legal/aup)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Claude Code 2.1.340 Prompts Before Every mv in Accept-Edits Mode — Unattended Runs Need a Bash(mv *) Allow Rule Before Today]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-09-03-claude-code-2-1-340-mv-prompt-accept-edits-locked-effort-level</link>
+    <guid isPermaLink="false">2026-12-09-03-claude-code-2-1-340-mv-prompt-accept-edits-locked-effort-level</guid>
+    <pubDate>Wed, 09 Dec 2026 04:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <description><![CDATA[Claude Code 2.1.340 adds an mv confirmation prompt in accept-edits mode — unattended runs stall without a Bash(mv *) allow rule. Also adds lockedEffortLevel for org admins.]]></description>
+    <content:encoded><![CDATA[**Two changes in Claude Code 2.1.340 worth checking before your next scheduled run: `mv` now prompts in accept-edits mode (breaking for unattended jobs), and org admins can lock the effort level across the organization.**
+
+### mv now prompts — breaking change for unattended runs
+
+In accept-edits mode, Claude Code previously ran `mv` silently. As of 2.1.340, it pauses and asks "Move `old` → `new`? Allow once / Always allow / Deny" before every rename. If you run `/loop`, background agents, CI pipelines, or any scheduled task under accept-edits mode and your session uses `mv`, those runs will silently stall on the first rename until a human clicks "Allow."
+
+**Fix before your next run:**
+
+```bash
+# Option 1: add a targeted allow rule (project settings)
+claude config add allowedTools "Bash(mv *)"
+
+# Option 2: add it to .claude/settings.json under allowedTools
+# "allowedTools": ["Bash(mv *)", ...]
+```
+
+A narrower scope (`Bash(mv src/*:dst/*)`) restricts the allow to specific paths if you want less permissiveness.
+
+### lockedEffortLevel — new admin-managed setting
+
+Org admins can now pin the effort level for all users in an organization, preventing individual sessions from changing it:
+
+```bash
+# From the admin console, or via managed settings:
+claude config set lockedEffortLevel high
+```
+
+When set, the `/effort` command returns an error for users in scope. Useful for cost control (always `low`) or quality floors (always `high`) across a team. The setting can be scoped per project via the Admin Console.
+
+### Also in 2.1.339 (December 7)
+
+- Haiku 5.5 is now available in the `/model` picker for Amazon Bedrock, Google Vertex, and Microsoft Foundry users.
+- Remote Control, `/background`, and `/fork` are now supported in Code Mode (the experimental JavaScript-based execution mode). Tool calls in Code Mode still pass through your deny/ask rules and PreToolUse hooks.
+
+**Limits:** The mv prompt change also affects `cp` on paths that resolve to a rename — check whether your sessions use `cp` with conflicting paths. The `lockedEffortLevel` setting is enforced by the client binary, so it requires users to be on 2.1.340 or later.
+
+**Sources:** [Claude Code 2.1.340 adds an effort lock — aiagentnews.io](https://aiagentnews.io/stories/claude-code-v2-1-340-adds-an-effort-lock-and-changes-accept-edits-mode) · [Claude Code 2.1.340 — ai-tldr.dev](https://ai-tldr.dev/releases/anthropic-claude-code-2-1-340/) · [Claude Code 2.1.339 — freedom.tech](https://freedom.tech/posts/2026-12-07-claude-code-2-1-339/) · [Claude Code changelog — code.claude.com](https://code.claude.com/docs/en/changelog)]]></content:encoded>
+  </item>
+
+
 
   <item>
     <title>Your Validation Script Runs When You Remember to Run It — Wire It Into Claude Code as a Hook Instead</title>
@@ -6346,172 +6488,9 @@ model="anthropic/claude-sonnet-4-6:nitro"
       <media:thumbnail url="https://openrouter.ai/og.png"/>
     </item>
 
-      <item>
-      <title><![CDATA[Your Claude Code Subagents Can't Message Each Other — Agent Teams Enable the Peer-to-Peer Channel That Subagents Don't Have]]></title>
-      <link>https://code.claude.com/docs/en/agent-teams</link>
-      <guid isPermaLink="false">2026-11-21-06-claude-code-agent-teams-peer-to-peer-sibling-sessions</guid>
-      <pubDate>Sat, 21 Nov 2026 20:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Subagents report to a parent; agent teams let parallel Claude Code sessions message each other directly via ListAgents/SendMessage. Enable with CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 — but know the limits before you depend on them.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Agents</category>
-      <category>Best Practices</category>
-      <content:encoded><![CDATA[**Agent teams (`CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`) let parallel Claude Code sessions send messages to each other directly — a different architecture from subagents, which can only report up to a single orchestrator.**
-
-The fork/subagent pattern you already use is a hierarchy: one orchestrator spawns workers, workers report results back up, the orchestrator synthesizes. That's the right shape for most parallel work — independent tasks fanned out and collected. The gap it doesn't cover is when parallel investigators need to share a finding *mid-run* so that another agent can adjust its current approach. Subagents can't do that; they can only return at the end.
-
-Agent teams fill that gap. Each session in a team can call `ListAgents` to see its siblings and `SendMessage({to: "<name>", message: "..."})` to communicate. A code-review agent can tell a test-writing agent that module X has a bug before the test-writing agent finalizes its plan.
-
-**Enabling it:**
-
-```json
-// .claude/settings.json
-{
-  "env": {
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1"
-  }
-}
-```
-
-Or set it in your shell: `export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`
-
-**Two display modes:**
-
-- **In-process** (default): teammates run in the same terminal. Works everywhere, no extra setup.
-- **tmux**: teammates get their own split panes. Requires tmux; the official docs recommend iTerm2's native tmux integration (`tmux -CC`) on macOS for the smoothest experience.
-
-**When to use agent teams instead of subagents:**
-
-Use subagents (fork or fresh) when tasks are *independent* — each agent needs context from the parent but nothing from its siblings. Use agent teams when agents need to *coordinate mid-task*: parallel reviewers that catch each other's issues, two agents exploring different implementation paths where one's dead-end should stop the other early.
-
-For simple parallelism (fan out tasks → collect results), subagents are simpler and have fewer rough edges.
-
-**Real limits (don't skip these):**
-
-- **Session resumption breaks**: `/resume` and `/rewind` don't restore in-process teammates. If a session ends, teammates don't come back.
-- **Practical max is 2–3 agents**: at 4+ parallel agents, coordination overhead accumulates and there are reported crashes; one GitHub issue shows a 4-agent run where agents failed mid-task.
-- **Still experimental**: the docs list known limitations in task coordination and shutdown behavior. Orphaned tmux panes remain after teammates exit.
-- **Silent mode fallback**: in-process mode runs in `-p` (pipe mode), and agent teams silently disable in some scripted contexts.
-
-This is the right tool for a narrow set of patterns. For the overwhelming majority of parallel work, [fork/fresh subagents](https://code.claude.com/docs/en/sub-agents) — covered [here](https://cloudcodetree.com/ai-news/2026-11-21-03-claude-code-fork-vs-fresh-subagent-context-inheritance) — are simpler and more predictable.
-
-**Sources:** [Claude Code agent teams — official docs](https://code.claude.com/docs/en/agent-teams) · [Addy Osmani: Claude Code swarms in practice](https://addyosmani.com/blog/claude-code-agent-teams/) · [DEV: what the docs don't tell you](https://dev.to/mathieu_kessler_8712ec765/claude-code-agent-teams-what-the-docs-dont-tell-you-1iae) · [GitHub issue #23615 (4-agent crash report)](https://github.com/anthropics/claude-code/issues/23615)]]></content:encoded>
-    </item>
-
-      <item>
-      <title><![CDATA[Every RAG Tutorial Skips the Part Where You Get the Text Out of the PDF — Docling Parses Documents Into Structure-Aware Markdown Chunks]]></title>
-      <link>https://developers.llamaindex.ai/python/examples/data_connectors/doclingreaderdemo/</link>
-      <guid isPermaLink="false">2026-11-21-04-docling-rag-document-parsing-pdf-docx-llamaindex</guid>
-      <pubDate>Sat, 21 Nov 2026 12:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Most RAG tutorials assume clean text input. Docling converts PDFs, DOCX, and HTML into Markdown that preserves table rows and heading hierarchy — here's the LlamaIndex integration in 15 lines.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Developer Tools</category>
-      <content:encoded><![CDATA[**What you'll be able to do after this: load a messy enterprise PDF into LlamaIndex, preserve its table structure and heading hierarchy, and feed chunked nodes into a vector store — without writing any parsing logic yourself.**
-
-Most RAG tutorials start with `text = "Here is the document content..."`. Real documents are PDFs with two-column layouts, Word files with merged cells, and HTML with navigation wrapped around the article. A character-based chunker doesn't know the five words on the right column belong with the three on the left. Docling does.
-
-**Three things worth knowing:**
-
-1. **Docling converts PDFs, DOCX, PPTX, HTML, and images to structured Markdown or JSON**, preserving table rows, list items, and heading hierarchy that raw `pypdf` text extraction loses — the result is a Document model, not a flat string.
-2. **The LlamaIndex `DoclingReader` and `DoclingNodeParser` plug into any existing pipeline** — swap your `SimpleDirectoryReader` for `DoclingReader` and chunks immediately carry metadata like heading path, page number, and a table flag.
-3. **For plain digital PDFs it parses in seconds with no GPU**; for scanned or complex-layout PDFs, Docling uses its vision-language layout model — first run downloads ~300 MB of models.
-
-**Walk-through:**
-
-```bash
-pip install docling llama-index-readers-docling llama-index-node-parser-docling
-```
-
-```python
-from llama_index.readers.docling import DoclingReader
-from llama_index.node_parser.docling import DoclingNodeParser
-from llama_index.core import VectorStoreIndex
-
-# Load a PDF — returns Docling Document objects, not raw strings
-reader = DoclingReader()
-docs = reader.load_data(file_path="annual_report.pdf")
-
-# Parse into LlamaIndex TextNodes with structural metadata
-parser = DoclingNodeParser()
-nodes = parser.get_nodes_from_documents(docs)
-
-# Build your index — nodes are already chunked with context
-index = VectorStoreIndex(nodes)
-```
-
-Each node's `metadata` carries `dl_meta.heading_path` (the section this chunk lives under) and `dl_meta.doc_items[].label` (whether it's a paragraph, table cell, list item). Pass those to your vector store and you can filter by section at retrieval time.
-
-**Limit:** Docling's default pipeline runs locally — on a first run it downloads ~300 MB of models. For large-volume production ingestion, [Docling Serve](https://github.com/DS4SD/docling-serve) (self-hosted REST API) is a better fit. If your documents are simple digital PDFs with no tables, `pypdf` with less overhead may be enough; Docling's value compounds with complex, mixed-format document libraries.
-
-**Sources:** [LlamaIndex Docling Reader demo](https://developers.llamaindex.ai/python/examples/data_connectors/doclingreaderdemo/) · [IBM Docling RAG guide](https://ibm.com/granite/docs/use-cases/docling-rag) · [Docling GitHub](https://github.com/DS4SD/docling) · [Docling technical report (arXiv 2501.17887)](https://arxiv.org/abs/2501.17887)]]></content:encoded>
-    </item>
-
-      <item>
-      <title><![CDATA[Your Claude Code Session Has No Guard Against Pushing to Main or Dropping a Table — A PreToolUse Hook Blocks Those Commands Before They Run]]></title>
-      <link>https://code.claude.com/docs/en/hooks-guide</link>
-      <guid isPermaLink="false">2026-11-21-05-claude-code-pretooluse-hook-block-dangerous-bash-git-push-main</guid>
-      <pubDate>Sat, 21 Nov 2026 12:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Claude Code's PreToolUse hook fires before a tool runs; exit code 2 blocks it and sends the reason back to Claude. Here's the guard pattern for git push to main, database drops, and other irreversible commands.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <content:encoded><![CDATA[**Claude Code's `PreToolUse` hook fires before a tool runs; exit code `2` blocks the tool and sends your hook's stdout back to Claude as the reason — here's the guard pattern for `git push` to main, database drops, and other commands you'd regret.**
-
-This is distinct from the [Stop hook](https://code.claude.com/docs/en/claude-code/hooks), which gates session end. `PreToolUse` fires on individual tool calls — before the command executes, not after.
-
-**Wire it up in `.claude/settings.json`:**
-
-```json
-{
-  "hooks": {
-    "PreToolUse": [
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {"type": "command", "command": "bash .claude/hooks/guard-dangerous.sh"}
-        ]
-      }
-    ]
-  }
-}
-```
-
-**The guard script:**
-
-```bash
-#!/usr/bin/env bash
-# .claude/hooks/guard-dangerous.sh  (chmod +x this file)
-INPUT=$(cat)
-CMD=$(echo "$INPUT" | python3 -c "
-import sys, json
-d = json.load(sys.stdin)
-print(d.get('tool_input', {}).get('command', ''))
-")
-
-if echo "$CMD" | grep -qE \
-  'git push.*(main|master)|git reset --hard|DROP TABLE|rm -rf /|git push --force'; then
-  echo "Guard: blocked '${CMD:0:120}' — matches a protected pattern."
-  echo "Use a feature branch, or state explicitly why this is safe."
-  exit 2
-fi
-```
-
-The hook receives JSON on stdin; `tool_input.command` is the bash command Claude is about to run. Exit `2` returns your message to Claude; exit `1` logs an error but lets the call through; exit `0` is a clean pass.
-
-**Keep it fast.** Every `PreToolUse` hook adds latency to every matching tool call. No network calls, no slow validation — keep the script under 100 ms. If you need a heavier check (linting a file before it's edited), use a `PostToolUse` hook instead.
-
-**What this does and doesn't do.** This is a friction layer, not a security boundary. Claude can work around a pattern-match by rephrasing the command. `dangerouslyDisableSandbox` bypasses `PreToolUse` in some execution environments. For genuine safety requirements, enforce them in CI — the hook is fast feedback in the development loop, not a substitute for server-side protection.
-
-**Sources:** [Claude Code hooks reference](https://code.claude.com/docs/en/claude-code/hooks) · [Claude Code hooks guide](https://code.claude.com/docs/en/hooks-guide) · [DataCamp: Claude Code Hooks tutorial](https://www.datacamp.com/tutorial/claude-code-hooks)]]></content:encoded>
-    </item>
-
+      
+      
+      
       
       
       
