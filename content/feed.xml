@@ -10,7 +10,155 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 09 Dec 2026 12:03:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 09 Dec 2026 20:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Claude API Code Parses JSON Strings by Hand After Every Call — `output_config.format` Guarantees a Schema-Valid JSON Object Natively, No Library Required]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-09-07-output-config-format-json-schema-native-structured-output</link>
+    <guid isPermaLink="false">2026-12-09-07-output-config-format-json-schema-native-structured-output</guid>
+    <pubDate>Wed, 09 Dec 2026 20:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Agents</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Pass `output_config.format` with a JSON Schema and Claude returns a schema-valid JSON object every time — no Instructor library or beta header required; known schema limitations apply.]]></description>
+    <content:encoded><![CDATA[**Pass `output_config.format` with a JSON Schema and the Anthropic API guarantees a schema-valid JSON object — no third-party library, no manual `json.loads`, no beta header.**
+
+The [Instructor library](https://cloudcodetree.com/ai-news/2026-12-02-07-instructor-anthropic-pydantic-structured-output-validated-python-objects) wraps Pydantic + tool_choice to get structured output. It's the right tool for complex schemas and automatic validation retries. But if you're already on the Anthropic SDK and want structured JSON without an extra dependency, `output_config.format` does it natively and is now GA.
+
+**The request shape:**
+
+```python
+import anthropic, json
+
+client = anthropic.Anthropic()
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "summary":    {"type": "string"},
+        "sentiment":  {"type": "string", "enum": ["positive", "negative", "neutral"]},
+        "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+    },
+    "required": ["summary", "sentiment", "confidence"]
+}
+
+response = client.messages.create(
+    model="claude-sonnet-5-5",
+    max_tokens=512,
+    output_config={
+        "format": {
+            "type": "json_schema",
+            "json_schema": SCHEMA
+        }
+    },
+    messages=[{"role": "user", "content": "Review: 'The build runs in 2 seconds now.'"}]
+)
+
+data = json.loads(response.content[0].text)
+# data is guaranteed to match SCHEMA
+```
+
+No beta header needed. The older `output_format` path required `structured-outputs-2025-11-13`; `output_config.format` is the stable replacement.
+
+**Three places Instructor still wins:**
+1. Automatic retry on validation failure — `output_config.format` doesn't retry; Claude returns an error if it can't satisfy the schema.
+2. Nested Pydantic models — Instructor generates the JSON Schema from your class definition, including custom validators and field descriptions.
+3. Streaming with partial validation.
+
+**Known limits — read these before shipping:**
+- JSON Schema support is partial: `$ref`, `allOf`, and `if/then/else` aren't supported.
+- AWS Bedrock's `bedrock-mantle` endpoint rejects `output_config.format` with a 400; use the Instructor workaround on Bedrock.
+- Schema validation is at the API level: `minLength` and `pattern` constraints may pass validation while Claude still produces edge-case outputs on unusual inputs — test on a real sample of your inputs before treating the guarantee as absolute.
+
+**When to pick each path:**
+- Native `output_config.format`: simple schemas, no extra dependencies, Anthropic API only.
+- Instructor: complex Pydantic models, automatic retry, multi-provider codebase, Bedrock.
+
+**Sources:** [Structured outputs — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Structured outputs on the Claude Developer Platform — claude.com/blog](https://claude.com/blog/structured-outputs-on-the-claude-developer-platform) · [Vercel AI Gateway: structured outputs — vercel.com/docs](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-messages-api/structured-outputs) · [AWS Bedrock structured output — docs.aws.amazon.com](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Tool Handler Throws an Exception When Something Goes Wrong — Set `is_error: true` on the Result Instead and Let Claude Reason About the Failure]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-09-06-is-error-tool-result-agent-loop-recovery</link>
+    <guid isPermaLink="false">2026-12-09-06-is-error-tool-result-agent-loop-recovery</guid>
+    <pubDate>Wed, 09 Dec 2026 20:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Agents</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Set `is_error: true` on a tool_result block instead of raising an exception — the agent loop stays alive and Claude can retry with different arguments or take an alternative path.]]></description>
+    <content:encoded><![CDATA[**When a tool fails, return the error as an `is_error: true` tool_result block — the agent loop keeps running and Claude reads the failure message and decides whether to retry, use a fallback, or tell the user.**
+
+**What you'll be able to do after this:** build agent tool loops where failures become data Claude can reason about, rather than exceptions that crash your harness.
+
+**Three takeaways:**
+1. `is_error: true` on a `tool_result` keeps the loop alive — Claude reads the content field and can call the same tool with corrected arguments, try a different tool, or surface the error gracefully.
+2. An uncaught exception from a tool handler stops the loop — your harness crashes instead of Claude recovering.
+3. You still need a turn-count guard on your side — without `max_iterations`, a persistent failure can keep the loop going as Claude repeatedly tries and fails.
+
+**The pattern:**
+
+```python
+def run_tool(tool_use_block) -> dict:
+    """Execute a tool call and return a tool_result block."""
+    try:
+        output = dispatch(tool_use_block.name, tool_use_block.input)
+        return {
+            "type": "tool_result",
+            "tool_use_id": tool_use_block.id,
+            "content": str(output)
+        }
+    except FileNotFoundError as e:
+        return {
+            "type": "tool_result",
+            "tool_use_id": tool_use_block.id,
+            "is_error": True,
+            "content": f"File not found: {e}. Check the path or upload the file first."
+        }
+    except PermissionError as e:
+        return {
+            "type": "tool_result",
+            "tool_use_id": tool_use_block.id,
+            "is_error": True,
+            "content": f"Permission denied: {e}. Try a path under /tmp instead."
+        }
+```
+
+Claude reads the `content` string when `is_error: true` — make it specific. "File not found: /data/logs.csv" gives Claude enough to suggest `/data/logs.csv.gz` or ask the user. A generic "tool failed" leaves it without a path forward.
+
+**Add a turn-count guard:**
+
+```python
+MAX_TURNS = 10
+messages = [{"role": "user", "content": user_message}]
+
+for _ in range(MAX_TURNS):
+    response = client.messages.create(model=MODEL, tools=TOOLS, messages=messages)
+    if response.stop_reason == "end_turn":
+        break
+    if response.stop_reason == "tool_use":
+        tool_results = [run_tool(b) for b in response.content if b.type == "tool_use"]
+        messages.append({"role": "assistant", "content": response.content})
+        messages.append({"role": "user", "content": tool_results})
+else:
+    raise RuntimeError("Agent loop hit max turns without resolving")
+```
+
+**When NOT to use `is_error`:** an empty result is not a failure. A database query that returns zero rows, a search that finds nothing — those are valid outputs. Reserve `is_error` for genuine exceptions: missing files, network errors, permission denials. Flagging an empty result as an error pushes Claude to retry when retrying won't help.
+
+**Limit:** `is_error` tells Claude the tool failed but doesn't specify whether the failure is transient or permanent. Claude can't distinguish "rate limited, try again" from "that file will never exist" — both arrive as `is_error: true`. Add an error type or retry hint in the content string if that distinction matters for your loop.
+
+**Sources:** [Handle tool calls — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls) · [Build a tool-using agent — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent) · [Designing tool errors for agents (independent analysis) — dev.to](https://dev.to/tridaai/designing-tool-errors-for-agents-43h3)
+]]></content:encoded>
+  </item>
+
+
 
   <item>
     <title><![CDATA[Run Two or Three Claude Code Sessions on the Same Repo in Parallel — `git worktree add` Gives Each Its Own Working Tree]]></title>
@@ -6367,104 +6515,8 @@ Independent benchmarks (Decrypt) place gpt-6.2-astra second behind Claude Fable 
 ]]></content:encoded>
     </item>
 
-      <item>
-      <title><![CDATA[Your Claude Design Handoff Bundle Names Tokens Claude Code Has Never Seen — `/design-sync` Is the Step That Makes Them Match]]></title>
-      <link>https://claude.com/blog/claude-design-stays-on-brand-for-daily-work</link>
-      <guid isPermaLink="false">2026-11-22-04-design-sync-token-names-codebase-handoff-claude-code</guid>
-      <pubDate>Sun, 22 Nov 2026 12:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Run `/design-sync` in Claude Code before exporting a handoff bundle — it uploads your existing design system into Claude Design so the bundle's token names already match your codebase.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Design</category>
-      <category>Claude Design</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Run `/design-sync` in Claude Code before exporting a handoff bundle — it uploads your existing design system into Claude Design so the bundle's token names already match your codebase.**
-
-When Claude Design exports a handoff bundle, it packages a component structure, layout hierarchy, and a list of design token names. Claude Code reads that token list and builds with those names — `var(--color-brand-primary)`, `spacing-4`, whatever the design file uses. If those names already exist in your codebase, you get clean variable references. If they don't — because you built the design from scratch inside Claude Design — Claude Code generates a new parallel token set that conflicts with or sits alongside the one you've already built.
-
-`/design-sync` closes that gap, and it needs to run before the export.
-
-**Run it from Claude Code:**
-
-```bash
-/design-sync
-```
-
-The command reads your existing design system from the working directory — `tokens.css`, your Tailwind config, component files — and uploads it into the linked Claude Design project. After that, when you create or adjust layouts in Claude Design, it uses your actual token names. The handoff bundle it generates then refers to `var(--color-brand-primary)` exactly as your codebase already defines it, so Claude Code implements against variables that already exist.
-
-**What to verify before syncing:**
-
-- Token names are consistent throughout — mixing `--color-primary` and `--clr-primary` in the same file produces confusion in both directions
-- Component files are in discoverable paths, not buried in undocumented subdirectories
-- If `/design-sync` doesn't appear in your command list, run `/update` to refresh skills — it may not appear in older sessions (reported by multiple practitioners)
-
-**The limit to know:** Sync is not live. Rename a token after syncing — say, `--color-primary` becomes `--color-brand-primary` — and the design file keeps the old name until you re-sync. Build the habit of re-syncing after any token rename or design system restructure, before your next handoff export.
-
-One independent reviewer (The New Stack, reviewing Claude Design's June 2026 update) noted that design operations draw from the same usage pool as other Claude work — so frequent re-syncs on a large design system are worth factoring into your planning.
-
-**Sources:** [Claude Design stays on brand for daily work (claude.com/blog)](https://claude.com/blog/claude-design-stays-on-brand-for-daily-work) · [Anthropic ships major Claude Design overhaul — VentureBeat](https://venturebeat.com/technology/anthropic-ships-major-claude-design-overhaul-with-design-system-imports-code-round-trips-and-a-fix-for-its-token-burning-problem) · [The New Stack: Claude Design overhaul coverage](https://thenewstack.io/anthropic-claude-design-overhaul/)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your Unattended Claude Code Agent Still Prompts for Approval When an Edge-Case Tool Call Isn't on Your List — `--dangerously-skip-permissions` Inside a Container Gives True Zero-Prompt Operation]]></title>
-      <link>https://code.claude.com/docs/en/sandbox-environments</link>
-      <guid isPermaLink="false">2026-11-22-03-claude-code-bypasspermissions-sandbox-container-unattended-ci</guid>
-      <pubDate>Sun, 22 Nov 2026 04:05:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[`--allowedTools` scopes permissions but still prompts for unlisted tool calls. `--dangerously-skip-permissions` removes all prompts — safely only inside an isolated container where the container itself is the blast-radius boundary.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**`--dangerously-skip-permissions` removes all approval prompts from Claude Code. The safety comes from the container around it, not the flag — and that distinction is what makes it usable in automated pipelines.**
-
-Your headless agent hits a prompt, hangs, and your CI job times out. You add `--allowedTools "Bash,Read,Write,Edit"` and it mostly works — until the agent calls `WebFetch` to verify a URL, or `ListMcpResourcesTool` on a server you forgot to scope. Each unlisted tool is either a hang (if the prompt is interactive) or a denied tool call (if `denyInsteadOfPrompting` is set), and both outcomes break the run in ways that are hard to debug after the fact.
-
-The root issue is that an allowlist can't anticipate every tool a capable agent reaches for. `--dangerously-skip-permissions` (or its equivalent permission mode `bypassPermissions`) bypasses the approval layer entirely — no prompts, no denies, every tool call runs.
-
-**Why this is safe inside a container but not outside**
-
-The flag does not sandbox anything. It does not restrict network access, revoke credentials, or limit what Claude Code can read. What makes it safe to use is what you put around it: an isolated container or VM with:
-- Only the environment variables the task needs (not your full CI token set)
-- A firewall or network policy that blocks unapproved egress
-- A clean checkout, not your workstation with `~/.aws` and `~/.npmrc` mounted in
-
-Anthropic's own dev container (`github.com/trailofbits/claude-code-devcontainer`) ships a firewall that blocks unapproved outbound connections, which is why the flag is usable in that image. Without that boundary, you're giving the agent your full machine's network and credential access.
-
-**Running it:**
-
-```bash
-# Docker one-liner: clean container, project mounted read/write, no other creds
-# Use your base image of choice (Node LTS works; check the official sandbox docs
-# for the Anthropic-maintained devcontainer image)
-docker run --rm \
-  -v $(pwd):/workspace \
-  -w /workspace \
-  -e ANTHROPIC_API_KEY=$ANTHROPIC_API_KEY \
-  node:22 \
-  bash -c "npm install -g @anthropic-ai/claude-code && \
-           claude --dangerously-skip-permissions --print \
-                  'Run the test suite and fix any failures.'"
-```
-
-Replace the unbounded network with a custom bridge that permits only `api.anthropic.com` and your project's services — that's the firewall step that makes this defensible. Docker's own Claude Code sandbox doc (`docs.docker.com/ai/sandboxes/agents/claude-code/`) ships a pre-wired version if you want a ready-made starting point.
-
-**What to pass in and what to keep out**
-
-A common mistake is running the container with the full CI environment forwarded in. If your pipeline exports `AWS_ACCESS_KEY_ID`, `GITHUB_TOKEN`, and `DATABASE_URL`, those are visible to anything the agent runs. Pass only what the specific task needs. For a test-and-fix agent, that's usually just `ANTHROPIC_API_KEY`.
-
-**One thing `denyInsteadOfPrompting` still adds**
-
-Even with `bypassPermissions`, keeping `denyInsteadOfPrompting: true` in your project settings is worthwhile: it documents intent and blocks any tool the agent shouldn't have if you later run the same session interactively rather than in bypass mode.
-
-**Sources:** [Claude Code sandbox environments — code.claude.com](https://code.claude.com/docs/en/sandbox-environments) · [Trail of Bits dev container — github.com](https://github.com/trailofbits/claude-code-devcontainer) · [Run dangerously-skip-permissions safely with Docker — DEV Community](https://dev.to/trekhleb/run-claude-codes-dangerously-skip-permissions-safely-with-docker-514d) · [Sandboxing strategies for CI/CD — DEV Community](https://dev.to/claude_code_security/claude-code-in-cicd-sandboxing-strategies-that-actually-contain-the-blast-radius-150j)
-]]></content:encoded>
-      <media:content url="https://code.claude.com/images/sandbox-environments-og.png" medium="image"/>
-      <media:thumbnail url="https://code.claude.com/images/sandbox-environments-og.png"/>
-    </item>
-
+      
+      
       
       
       
