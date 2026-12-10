@@ -10,7 +10,128 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 10 Dec 2026 04:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 10 Dec 2026 12:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your CI Scripts Treat Claude Code as an Interactive Tool — The `-p` Flag Runs It Non-Interactively in Any Shell Script or Pipeline]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-10-05-claude-code-print-headless-ci-scripting</link>
+    <guid isPermaLink="false">2026-12-10-05-claude-code-print-headless-ci-scripting</guid>
+    <pubDate>Thu, 10 Dec 2026 12:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[`claude -p 'task'` runs Claude Code without an interactive session, prints the result to stdout, and exits — usable from shell scripts, Makefiles, and CI pipelines without approvals.]]></description>
+    <content:encoded><![CDATA[**`claude -p "task"` runs Claude Code without a terminal: one task in, result to stdout, exits with code 0 on success — usable in any shell script, Makefile, or CI step without an approver on the other end.**
+
+Claude Code's default interactive mode pauses for human approval of tool calls. The [`-p` flag](https://code.claude.com/docs/en/headless) (or `--print`) bypasses all of that — it runs one task and exits. This is what makes Claude Code composable with existing automation.
+
+**A code review step in a CI pipeline:**
+
+```bash
+CHANGED=$(git diff --name-only HEAD~1 HEAD | tr '\n' ' ')
+claude -p "Review these changed files for correctness and security issues: ${CHANGED}" \
+    --allowedTools "Read,Bash" \
+    --max-turns 10 \
+    --output-format json \
+    > review-output.json
+```
+
+**Three things to know before using it in CI:**
+
+1. **Pre-grant permissions** — there is no one to approve prompts. Pass `--allowedTools "Read,Bash"` to whitelist the tools the task needs, or `--permission-mode acceptEdits` to auto-accept file edits. Any tool call outside the allowlist causes the task to fail mid-run.
+
+2. **`--output-format json`** wraps the result in a machine-parseable object with status and cost metadata. For simple shell scripting, `--output-format text` is simpler. `stream-json` streams incrementally as the task runs.
+
+3. **`--max-turns N`** caps how many agentic turns the task may take. Set a conservative limit (e.g., `--max-turns 15`) and treat a runaway task as a failure — costs accumulate per turn, and an open-ended task in CI has no natural stopping point.
+
+**What doesn't work in headless mode:** tasks that need file attachments mid-run, interactive clarification, or human approval of a blocked tool call. If your `.claude/settings.json` deny rules block a tool the task needs, the task fails at that point — test your permission configuration in an interactive session first.
+
+**Auth:** interactive OAuth doesn't work in headless mode. Set `ANTHROPIC_API_KEY` in the CI environment before running.
+
+**Sources:** [Claude Code headless mode — code.claude.com](https://code.claude.com/docs/en/headless) · [CLI reference — code.claude.com](https://code.claude.com/docs/en/cli-reference) · [Headless mode in CI/CD — dev.to](https://dev.to/rajeshroyal/headless-mode-unleash-ai-in-your-cicd-pipeline-1imm)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Dense Retriever Ignores Document Structure — Add Payload Metadata at Ingest and Filter Before Similarity Runs]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-10-04-qdrant-metadata-filtering-rag-payload-index-pre-filter</link>
+    <guid isPermaLink="false">2026-12-10-04-qdrant-metadata-filtering-rag-payload-index-pre-filter</guid>
+    <pubDate>Thu, 10 Dec 2026 12:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>RAG</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Store metadata alongside chunks at ingest time, then filter by payload at query time — Qdrant pre-filters before similarity scoring so retrieval budget isn't wasted on the wrong document set.]]></description>
+    <content:encoded><![CDATA[**Store metadata alongside vectors at ingest time and pass filter conditions with your query — the retriever narrows the candidate set before computing similarity so you don't retrieve semantically similar but structurally wrong documents.**
+
+**What you'll be able to do after this:** scope any vector query to a specific author, time range, document type, or language — by adding a payload filter at query time, without touching your embeddings or chunking strategy.
+
+**Three takeaways:**
+1. **Metadata lives in the payload** — Qdrant stores arbitrary JSON alongside each vector point; any field can become a filter condition at query time.
+2. **Index the fields you filter on** — without a payload index, filtering scans the entire collection; with one, it's O(log n).
+3. **Pre-filtering beats post-filtering** — Qdrant evaluates filter conditions before scoring similarity so the returned `limit` reflects your actual constraint, not a subset of a larger scan you then discard.
+
+**At ingest time — store structured metadata with each chunk:**
+
+```python
+from qdrant_client import QdrantClient
+from qdrant_client.models import PointStruct, Distance, VectorParams
+
+client = QdrantClient(":memory:")
+
+client.create_collection(
+    collection_name="docs",
+    vectors_config=VectorParams(size=768, distance=Distance.COSINE),
+)
+
+# Index the fields you plan to filter on (once, after creating the collection)
+client.create_payload_index("docs", "source", "keyword")
+client.create_payload_index("docs", "doc_type", "keyword")
+client.create_payload_index("docs", "year", "integer")
+
+client.upsert(
+    collection_name="docs",
+    points=[
+        PointStruct(
+            id=1,
+            vector=[0.1, 0.2, ...],  # your embedding
+            payload={"source": "api-reference", "doc_type": "guide", "year": 2026},
+        ),
+        PointStruct(
+            id=2,
+            vector=[0.3, 0.1, ...],
+            payload={"source": "changelog", "doc_type": "release-notes", "year": 2025},
+        ),
+    ],
+)
+```
+
+**At query time — filter before similarity runs:**
+
+```python
+from qdrant_client.models import Filter, FieldCondition, MatchValue, Range
+
+results = client.search(
+    collection_name="docs",
+    query_vector=[0.15, 0.25, ...],
+    query_filter=Filter(
+        must=[
+            FieldCondition(key="source", match=MatchValue(value="api-reference")),
+            FieldCondition(key="year", range=Range(gte=2026)),
+        ]
+    ),
+    limit=5,
+)
+```
+
+**Where filtering breaks down:** an overly restrictive filter (matching very few points) leaves the similarity scorer with nothing to rank — results come back empty or thin. The fix is to widen the filter or switch from `must` to `should`. Retroactively adding a metadata field requires re-uploading payloads and re-indexing the new field; re-embedding is not needed but re-indexing is.
+
+**Sources:** [Qdrant payload filtering guide — qdrant.tech](https://qdrant.tech/documentation/search-patterns/vector-search-filtering/) · [Pre-filter vs post-filter in vector search — redis.io](https://redis.io/blog/metadata-filtering-vector-search-precision) · [Qdrant RAG tutorial 2026 — markaicode.com](https://markaicode.com/tutorial/qdrant-ai-agent-tutorial/)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Root CLAUDE.md Applies to Every File in the Repo — Put Per-Service Rules in Subdirectory Files That Load Only When Claude Touches That Code]]></title>
@@ -6395,86 +6516,8 @@ Paste this at the start of every session, before any design prompt. Outputs that
 ]]></content:encoded>
     </item>
 
-      <item>
-      <title><![CDATA[Your Multi-Step Claude Code Jobs Wait for Each Agent to Finish Before Starting the Next — Workflow Scripts Fan Out in Parallel and Pipeline Results Through Stages]]></title>
-      <link>https://code.claude.com/docs</link>
-      <guid isPermaLink="false">2026-11-23-03-claude-code-workflow-script-api-agent-parallel-pipeline-orchestration</guid>
-      <pubDate>Mon, 23 Nov 2026 04:07:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[The Workflow tool runs a typed JS script that orchestrates subagents deterministically — agent(), parallel(), and pipeline() primitives, with stage progress, resume from failure, and cached replay.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Agents</category>
-      <content:encoded><![CDATA[**For jobs that touch multiple independent files, run a review across N dimensions, or need a fan-out + verification pass, the Workflow tool runs a typed JavaScript script that orchestrates subagents deterministically — with phase progress, resume from failure, and cached replay.**
-
-Agent teams let subagents message each other. Workflows are different: you write the orchestration in JavaScript, fan out as many `agent()` calls as you need, and the harness runs them in parallel. The script is deterministic — same inputs, same execution graph. That makes failures debuggable and expensive parts reusable via cache.
-
-**Three primitives:**
-
-```javascript
-export const meta = {
-  name: "review-pr",
-  description: "Review a PR across three dimensions",
-  phases: [{ title: "Review" }, { title: "Verify" }],
-}
-
-// agent(): one subagent — returns text, or JSON if you pass schema:
-// parallel(): all items run concurrently, waits for all to complete
-// pipeline(): streaming — item 0 hits stage 2 while item 1 is still in stage 1
-
-const DIMENSIONS = ["security", "performance", "correctness"]
-
-const reviews = await parallel(
-  DIMENSIONS.map(dim => () =>
-    agent(`Review the diff for ${dim} issues`, {
-      label: `review:${dim}`,
-      phase: "Review",
-      schema: FINDINGS_SCHEMA,
-    })
-  )
-)
-
-const verified = await pipeline(
-  reviews.flat(),
-  r => agent(`Verify this finding: ${r.title}`, { phase: "Verify" })
-)
-return { confirmed: verified.filter(v => v.isReal) }
-```
-
-**To run it:** include "workflow" or "ultracode" in your request, or ask Claude to "use a workflow." Live phase progress appears in `/workflows`.
-
-**To resume after a failure:** pass `resumeFromRunId: "wf_..."` on the next invocation. Completed `agent()` calls replay from cache; only the failed call and those after it re-run. This is the main reason to prefer `pipeline()` over `parallel()` for large jobs — intermediate results cache between stages.
-
-**What it won't do:** Each `agent()` call starts with zero context, so prompts must be self-contained — a subagent in one call cannot read what another wrote unless you pass the content explicitly. Each agent also draws from your session's token budget, so a 20-agent workflow is a large spend. The harness guideline is to keep scripts under 10 agents for routine work; go larger only when the task explicitly needs it.
-
-**Sources:** [Claude Code docs — code.claude.com](https://code.claude.com/docs) · [Dynamic workflows announcement — InfoQ](https://www.infoq.com/news/2026/06/dynamic-workflows-claude-code/) · [Claude Code Workflows: Deterministic orchestration — alexop.dev](https://alexop.dev/posts/claude-code-workflows-deterministic-orchestration/)
-]]></content:encoded>
-    </item>
-
-      <item>
-      <title><![CDATA[Claude Code's Opus 4.8 Fast Mode Is Off November 30 — Check Your Config Now If Your Automation Relies on It]]></title>
-      <link>https://code.claude.com/docs/en/changelog</link>
-      <guid isPermaLink="false">2026-11-23-02-claude-code-opus-48-fast-mode-november-30-deadline-auto-continue</guid>
-      <pubDate>Mon, 23 Nov 2026 04:06:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Opus 4.8 fast mode is removed November 30 — check .claude/settings.json and env vars now. Claude Code also now auto-continues sessions when usage limits reset; turn it off in /config if you prefer manual control.]]></description>
-      <category>AI</category>
-      <category>News</category>
-      <category>Claude Code</category>
-      <category>Developer Tools</category>
-      <content:encoded><![CDATA[**Two Claude Code changes from the November changelog to act on before the month ends.**
-
-**Fast mode for Opus 4.8 is removed on November 30.** If you have it enabled in `.claude/settings.json` or via environment variables, CI runs and background agents using Opus 4.8 will get a different completion profile after that date. Fable 5.2 is the comparable-cost option for high-throughput coding tasks; Sonnet 5.5 covers most general-purpose use. Check your settings now — a silent behavioral change on December 1 is worse than a planned migration this week.
-
-**Auto-continue on usage limit reset is now a CLI default.** When a claude.ai usage limit hits, Claude Code now waits for the reset and resumes automatically rather than dropping the session. Turn it off in `/config` → "Continue automatically at usage limit" if you prefer manual control. Known gaps: it does not cover weekly caps, and a machine that sleeps through the reset window needs a manual Enter before the session continues.
-
-**Why it matters:** Fast mode configs buried in CI settings files are easy to forget until they break. The auto-continue default changes what "unattended" means — worth knowing if you're watching a job remotely or running overnight sessions.
-
-**Sources:** [Claude Code changelog — code.claude.com](https://code.claude.com/docs/en/changelog) · [Claude Code auto-continue coverage — devx.com](https://www.devx.com/daily-news/claude-code-adds-automatic-usage-resumption/) · [Auto-continue usage limit guide — memorylake.ai](https://www.memorylake.ai/en/blogs/claude-code-continue-at-usage-limit)
-]]></content:encoded>
-    </item>
-
+      
+      
       
       
       
