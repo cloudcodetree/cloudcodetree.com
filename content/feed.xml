@@ -10,7 +10,142 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 09 Dec 2026 20:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 10 Dec 2026 04:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Root CLAUDE.md Applies to Every File in the Repo — Put Per-Service Rules in Subdirectory Files That Load Only When Claude Touches That Code]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-10-03-claude-md-subdirectory-lazy-load-monorepo-per-service-context</link>
+    <guid isPermaLink="false">2026-12-10-03-claude-md-subdirectory-lazy-load-monorepo-per-service-context</guid>
+    <pubDate>Thu, 10 Dec 2026 04:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Claude Code loads subdirectory CLAUDE.md files on demand when it first reads files in that directory. Split global rules from per-service context in a monorepo using this.]]></description>
+    <content:encoded><![CDATA[**Root CLAUDE.md loads at session start and applies globally. Subdirectory CLAUDE.md files load on demand when Claude first reads a file from that directory — use this split in a monorepo.**
+
+Claude Code's official docs describe the loading order: files in the working directory and all parent directories load at session start; a file at `apps/api/CLAUDE.md` loads only when Claude first reads or edits a file inside `apps/api/`. This lazy-loading behavior has a practical structure implication for monorepos.
+
+**Structure that works:**
+```
+repo/
+├── CLAUDE.md           # loads at start — architecture decisions, naming, security rules
+├── apps/
+│   ├── api/
+│   │   └── CLAUDE.md  # loads when Claude first touches api/ — DB conventions, error codes, auth patterns
+│   └── web/
+│       └── CLAUDE.md  # loads when Claude first touches web/ — component patterns, state management
+└── packages/
+    └── ui/
+        └── CLAUDE.md  # loads when Claude works in this shared package — prop conventions, accessibility notes
+```
+
+**What to put where:**
+- Root: things every session needs — the architecture record, the testing standard, the import path convention, what not to do (security rules, files to avoid)
+- Subdirectory: things only relevant when working in that service — query patterns, the specific error type the API uses, which state manager `web/` uses, what the `ui/` package's design token format looks like
+
+**What this doesn't do.** A fresh subagent opening a session at the repo root but only reading `apps/api/` files will load the root CLAUDE.md and the api/ one — but if the same subagent never touches `apps/web/`, that file stays out of context. This is usually correct. When you deliberately need cross-service context in a subagent, name the subdirectory files in the agent prompt: "read CLAUDE.md and apps/api/CLAUDE.md before touching any files."
+
+**Practical limit:** Anthropic's docs suggest keeping each file under ~200 lines. Claude treats CLAUDE.md as context, not enforced rules, so phrasing matters: "always use parameterized queries" outperforms "note: parameterized queries are preferred." Files that grow past 200 lines see degraded instruction adherence.
+
+**Sources:** [Claude Code memory and CLAUDE.md — code.claude.com](https://code.claude.com/docs/en/memory) · [Large codebases — code.claude.com](https://code.claude.com/docs/en/large-codebases) · [Claude Code monorepo guide 2026 — DEV Community](https://dev.to/claudeguide/claude-code-monorepo-guide-claudemd-cost-control-2026-4i7m)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Anthropic Introduces Claude Mythos 5.2 — a Restricted Top Tier Alongside the Generally Available Fable 5.2]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-10-02-claude-mythos-5-2-restricted-tier-fable-5-2-api-routing</link>
+    <guid isPermaLink="false">2026-12-10-02-claude-mythos-5-2-restricted-tier-fable-5-2-api-routing</guid>
+    <pubDate>Thu, 10 Dec 2026 04:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>News</category>
+    <category>LLM</category>
+    <category>Developer Tools</category>
+    <description><![CDATA[Anthropic released Mythos 5.2 (Dec 9) for vetted orgs in Cyber and Life Sciences programs; Fable 5.2 remains broadly available. What changes for API builders choosing models.]]></description>
+    <content:encoded><![CDATA[**Anthropic released Claude Mythos 5.2 on December 9 — available only to vetted organizations; Claude Fable 5.2 is the high-performance option for everyone else.**
+
+Mythos 5.2 is Anthropic's top-capability tier, restricted to organizations in its [Cyber Verification Program](https://anthropic.com/claude/mythos) and Life Sciences Verification Program. Anthropic lists pricing at $8 per million input tokens and $40 per million output tokens — those figures are from Anthropic and have not been independently audited. Fable 5.2 is available to Claude Pro, Max, Team, Enterprise subscribers, and via the API; it's the model currently ranking first in independent coding-agent benchmarks, ahead of gpt-6.2-astra per [Decrypt's November evaluation](https://decrypt.co/383488/openai-gpt-6-2-astra-challenges-anthropic-price-but-not-every-benchmark).
+
+For builders choosing models: if your organization doesn't qualify for a Verification Program, the API picture hasn't changed — Fable 5.2 for high-performance coding tasks, Sonnet 5.5 for general-purpose work, Haiku 5.5 for fast or cheap calls. Mythos 5.2 is not a drop-in upgrade for most API users; it's a separate gated tier.
+
+**Limit to know:** Mythos 5.2 access requires Anthropic approval and there is no self-serve path. The gap between Fable 5.2 and Mythos 5.2 on most engineering workloads hasn't been characterized in independent benchmarks yet — wait for a system card or a third-party evaluation before using vendor claims as a comparison baseline.
+
+**Why it matters:** Nothing changes in your model routing config for the common case. If you're on the API waitlist or evaluating high-end models for agentic workflows, Mythos 5.2 is now the ceiling — but access is controlled, so plan around Fable 5.2 until approval lands.
+
+**Sources:** [Claude Mythos 5.2 — anthropic.com](https://anthropic.com/claude/mythos) · [Anthropic introduces Claude Fable 5.2, Mythos 5.2 — SD Times](https://sdtimes.com/ai/anthropic-introduces-claude-fable-5-2-mythos-5-2/) · [gpt-6.2-astra vs Fable 5.2 — Decrypt](https://decrypt.co/383488/openai-gpt-6-2-astra-challenges-anthropic-price-but-not-every-benchmark)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Team Already Runs Postgres — pgvector Turns It Into a Vector Database With Two SQL Commands]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-10-01-pgvector-supabase-python-semantic-search-postgres</link>
+    <guid isPermaLink="false">2026-12-10-01-pgvector-supabase-python-semantic-search-postgres</guid>
+    <pubDate>Thu, 10 Dec 2026 04:02:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Vectors</category>
+    <category>RAG</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[pgvector adds semantic search to your existing Postgres database. Enable the extension, create an HNSW index, and query with the vecs Python client — no separate vector store needed.]]></description>
+    <content:encoded><![CDATA[**pgvector adds HNSW-indexed semantic search to any Postgres table. Enable the extension and query embeddings with SQL — no separate vector database, no new infra to run.**
+
+**What you'll be able to do after this:** store and query vector embeddings directly in Postgres using pgvector, build a semantic-search pipeline in Python using Supabase's `vecs` client, and create an HNSW index so queries stay fast as your document count grows.
+
+Three takeaways:
+- pgvector adds an `HNSW` or `IVFFlat` index to any Postgres column of type `vector(N)`; approximate nearest-neighbor search runs as a SQL `<=>` operator
+- Supabase's official `vecs` Python client wraps collection management, upsert, and query without raw SQL for the common path
+- Similarity queries must go through a Postgres function called via RPC; PostgREST doesn't expose pgvector's `<=>` operator directly — this is the most common trip-up when building an API layer on top
+
+**Enable the extension.** On Supabase: Dashboard → Database → Extensions → search "vector" → enable. Or via SQL:
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+```
+
+**Create a table.** Pick your dimension at table creation — it cannot change without recreating the index and the data:
+```sql
+CREATE TABLE documents (
+  id        uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  content   text,
+  embedding vector(1536)  -- must match your embedding model's output dimension
+);
+```
+
+**Add an HNSW index** (recommended over IVFFlat; faster queries; dimension limit is 2000):
+```sql
+CREATE INDEX ON documents USING hnsw (embedding vector_cosine_ops);
+```
+
+**Insert and query from Python using `vecs`:**
+```python
+import vecs, os
+
+client = vecs.create_client(os.environ["SUPABASE_DB_URL"])
+docs = client.get_or_create_collection("documents", dimension=1536)
+
+# Upsert: (id, embedding_list, metadata_dict)
+docs.upsert([
+    ("doc-1", embed("My document text goes here"), {"source": "readme"}),
+])
+docs.create_index(measure=vecs.IndexMeasure.cosine_distance)
+
+results = docs.query(
+    data=embed("What does this codebase do?"),
+    limit=5,
+    include_value=True,
+)
+```
+
+**When to reach for psycopg3 instead.** The `vecs` client targets unstructured vector workloads. If your application runs relational queries on the same connection — joins, transactions, `WHERE` clauses on structured columns — use psycopg3 with the `pgvector-python` package. It registers the `vector` type natively and works with SQLAlchemy and asyncpg. `vecs` abstracts away that lower-level access, which is convenient until you need it.
+
+**Limit to know:** Dimension is irrevocable once you've built the index — changing it means recreating the table. Prototype with 384-dim (sentence-transformers/MiniLM-L6) or 1536-dim (OpenAI/Anthropic API defaults) and pin it to your embedding model's actual output size before creating the index.
+
+**Sources:** [Supabase pgvector docs](https://supabase.com/docs/guides/database/extensions/pgvector) · [AI semantic search guide — supabase.com](https://supabase.com/docs/guides/ai/semantic-search) · [vecs Python client](https://supabase.com/docs/guides/ai/vecs-python-client) · [pgvector with psycopg3 — DEV Community](https://dev.to/geekyfox90/how-to-use-pgvector-with-python-a-complete-guide-808)
+]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Claude API Code Parses JSON Strings by Hand After Every Call — `output_config.format` Guarantees a Schema-Valid JSON Object Natively, No Library Required]]></title>
@@ -6340,181 +6475,9 @@ return { confirmed: verified.filter(v => v.isReal) }
 ]]></content:encoded>
     </item>
 
-      <item>
-      <title><![CDATA[Your Vector Search Ignores the Date and Source Fields You Stored — LangChain's SelfQueryRetriever Parses Natural-Language Constraints Into Pre-Filters Before Similarity Search Runs]]></title>
-      <link>https://python.langchain.com/docs/how_to/self_query/</link>
-      <guid isPermaLink="false">2026-11-23-01-langchain-self-query-retriever-metadata-filter-rag</guid>
-      <pubDate>Mon, 23 Nov 2026 04:05:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Vector similarity ignores date ranges, source filters, and categories. LangChain's SelfQueryRetriever uses an LLM to parse natural-language constraints into structured pre-filters before similarity search runs.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Best Practices</category>
-      <content:encoded><![CDATA[**If your RAG retriever returns results from the wrong time period or wrong source, the problem is not the embeddings — vector similarity has no way to honor "from last week" or "from the blog" unless you filter first. SelfQueryRetriever uses an LLM to infer the filter from the user's question before the search runs.**
-
-**What you will be able to do after this:** Build a retriever that narrows the search space by structured metadata (date, source, category, author) before vector similarity runs — so "Python tutorials from the last two weeks" retrieves the right documents even when older ones have higher embedding similarity.
-
-**Three takeaways:**
-- Dense search ranks by cosine distance alone. A document from two years ago on the same topic outscores a fresh one unless you filter by date before searching.
-- SelfQueryRetriever adds one LLM call per query to generate the filter. That call adds latency and cost — if your filters are predictable, passing `search_kwargs={"filter": {...}}` directly is cheaper and more reliable.
-- Filter syntax differs by vector store: Chroma uses `$gte`, `$lte`, `$eq`, `$contains`; Pinecone uses `$gt`, `$lt`; FAISS does not support metadata filtering natively. Test on your store before relying on this in production.
-
-**Walk-through:**
-
-```python
-from langchain.retrievers.self_query.base import SelfQueryRetriever
-from langchain.chains.query_constructor.base import AttributeInfo
-from langchain_chroma import Chroma
-from langchain_anthropic import ChatAnthropic
-
-# 1. Documents must carry metadata at ingest time
-from langchain_core.documents import Document
-docs = [
-    Document(
-        page_content="How to use pgvector for RAG",
-        metadata={"source": "blog", "date": "2026-11-15", "category": "rag"}
-    ),
-    # ...
-]
-vectorstore = Chroma.from_documents(docs, embedding_function)
-
-# 2. Describe each metadata field to the retriever
-metadata_field_info = [
-    AttributeInfo(
-        name="source",
-        description="Where the document came from: 'blog', 'docs', or 'github'",
-        type="string",
-    ),
-    AttributeInfo(
-        name="date",
-        description="Publication date in YYYY-MM-DD format",
-        type="string",
-    ),
-    AttributeInfo(
-        name="category",
-        description="Topic area: 'python', 'typescript', 'rag'",
-        type="string",
-    ),
-]
-
-# 3. Build the retriever — LLM parses the question into a filter
-retriever = SelfQueryRetriever.from_llm(
-    llm=ChatAnthropic(model="claude-sonnet-4-6"),
-    vectorstore=vectorstore,
-    document_contents="Technical tutorials and blog posts",
-    metadata_field_info=metadata_field_info,
-    verbose=True,  # log the generated filter during development
-)
-
-# 4. Query naturally
-docs = retriever.invoke("RAG tutorials from the last two weeks")
-# LangChain generates: {"date": {"$gte": "2026-11-09"}, "category": "rag"}
-# That filter runs against metadata before similarity search
-```
-
-**What to watch for:** The LLM-generated filter must match your metadata keys exactly — a mismatch silently returns no results rather than raising an error. Log with `verbose=True` during development to confirm the generated filter. For Chroma specifically, the `$gte` date comparison works only if dates are stored as ISO strings in consistent format; mixed formats produce incorrect ordering.
-
-**Sources:** [LangChain: How to do self-querying retrieval — python.langchain.com](https://python.langchain.com/docs/how_to/self_query/) · [MongoDB self-querying tutorial — mongodb.com/docs](https://www.mongodb.com/docs/atlas/ai-integrations/langchain/self-query-retrieval/) · [Advanced RAG techniques Part 7 — medium.com/@roberto.g.infante](https://medium.com/@roberto.g.infante/advanced-rag-techniques-with-langchain-part-7-843ecd3199f0)
-]]></content:encoded>
-    </item>
-
-      <item>
-      <title><![CDATA[Your RAG Index Has No Idea When Source Documents Change — LangChain's Indexing API Tracks Hashes and Removes Stale Chunks]]></title>
-      <link>https://python.langchain.com/docs/how_to/indexing</link>
-      <guid isPermaLink="false">2026-11-22-06-langchain-index-api-sqlrecordmanager-rag-knowledge-base-incremental</guid>
-      <pubDate>Sun, 22 Nov 2026 20:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[LangChain's indexing API with SQLRecordManager tracks document content hashes. Run index() with cleanup="full" to skip unchanged files and purge stale chunks when source docs are deleted.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Your RAG index silently serves stale chunks the moment a source document changes — LangChain's `SQLRecordManager` tracks content hashes so re-runs skip what's unchanged and delete what's gone.**
-
-**What you'll be able to do after this:** keep a knowledge base in sync with a changing source directory — handling edits, new files, and deletions — without re-embedding everything from scratch.
-
-**Three takeaways:**
-- `index()` with a record manager hashes every document chunk; unchanged hashes are skipped, changed ones are re-embedded and re-indexed
-- `cleanup="full"` deletes orphaned vector store chunks when source documents are removed — without it, deleted files stay in retrieval results indefinitely
-- The record manager's SQLite state file must survive process restarts — commit it or put it in a durable path, or every run re-embeds everything
-
-**Walk-through:**
-
-```bash
-pip install langchain langchain-openai langchain-community chromadb
-```
-
-```python
-from langchain.indexes import SQLRecordManager, index
-from langchain_openai import OpenAIEmbeddings
-from langchain_community.vectorstores import Chroma
-from langchain_community.document_loaders import DirectoryLoader
-
-# 1. Record manager — run create_schema() once
-namespace = "chroma/my_docs"
-record_manager = SQLRecordManager(
-    namespace, db_url="sqlite:///record_manager_cache.sql"
-)
-record_manager.create_schema()
-
-# 2. Vector store
-vectorstore = Chroma(
-    embedding_function=OpenAIEmbeddings(),
-    persist_directory="./chroma_db"
-)
-
-# 3. Load all source docs each time
-loader = DirectoryLoader("./docs", glob="**/*.md")
-docs = loader.load()
-
-# 4. Incremental index — idempotent, handles adds/edits/deletes
-result = index(
-    docs,
-    record_manager,
-    vectorstore,
-    cleanup="full",         # remove chunks from deleted source docs
-    source_id_key="source", # group chunks by origin file path
-)
-print(result)
-# {'num_added': 2, 'num_updated': 0, 'num_skipped': 10, 'num_deleted': 1}
-```
-
-**Two limits to plan around:**
-- `cleanup="full"` runs *after* all documents are indexed, so there is a brief window where old and new chunks coexist — schedule indexing runs at low-traffic times if that matters
-- With Chroma on SQLite there is a known bug where stale chunks survive deletion; enabling WAL mode on the SQLite connection (`isolation_level=None`) mitigates it, but test on your store before relying on deletion in production
-
-**Sources:** [LangChain indexing how-to](https://python.langchain.com/docs/how_to/indexing) · [LangChain blog: syncing data sources to vector stores](https://www.langchain.com/blog/syncing-data-sources-to-vector-stores) · [DEV Community: incremental updates — keeping the knowledge base fresh](https://dev.to/wonderlab/rag-series-19-incremental-updates-keeping-the-knowledge-base-fresh-596c)
-]]></content:encoded>
-    </item>
-
-      <item>
-      <title><![CDATA[gpt-6.2-astra and gpt-6.2-sol Are in the API — OpenAI Claims 20% Astra Price Cut; Independent Evals Rank Astra Second on Coding]]></title>
-      <link>https://openai.com/index/introducing-gpt-6-2-astra-sol</link>
-      <guid isPermaLink="false">2026-11-22-05-openai-gpt-6-2-astra-sol-api-pricing-coding-evals</guid>
-      <pubDate>Sun, 22 Nov 2026 20:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[OpenAI shipped gpt-6.2-astra and gpt-6.2-sol Nov 17. Per OpenAI: Astra at $8/$40 per million tokens (20% cut); Sol holds $2/$10. Independent evals rank Astra second behind Fable 5.2 on coding-agent tasks.]]></description>
-      <category>AI</category>
-      <category>News</category>
-      <category>LLM</category>
-      <category>Developer Tools</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**OpenAI released gpt-6.2-astra and gpt-6.2-sol into ChatGPT Work, Codex, and the developer API on November 17. Per OpenAI's announcement: Astra at $8/M input / $40/M output (20% below gpt-6-astra per OpenAI), Sol at $2/M input / $10/M output (unchanged from gpt-6.1-sol per OpenAI). Both include an Ultrafast option.**
-
-OpenAI says the models finish demanding tasks with fewer output tokens, though that claim is unindependently verified. gpt-6.1-astra was cancelled before release seven weeks ago; this is the first 6.2 family to ship.
-
-Independent benchmarks (Decrypt) place gpt-6.2-astra second behind Claude Fable 5.2 on coding-agent performance, with no measurable improvement on those tasks relative to gpt-6-astra.
-
-**Limit to know:** both models launch with tighter safeguards for high-risk cybersecurity requests than predecessors — if your app routes into that domain, review the updated usage policies before switching models.
-
-**Why it matters:** Astra's pricing cut is worth re-running your latency/cost calculations. If you're routing between providers via OpenRouter or the Anthropic SDK's fallback config, gpt-6.2-astra is now the comparison point — but independent coding-agent benchmarks haven't closed the gap with Fable 5.2, so measure on your own workloads before switching.
-
-**Sources:** [openai.com/index/introducing-gpt-6-2-astra-sol](https://openai.com/index/introducing-gpt-6-2-astra-sol) · [Decrypt: Astra vs Claude Fable 5.2](https://decrypt.co/383488/openai-gpt-6-2-astra-challenges-anthropic-price-but-not-every-benchmark) · [ghacks.net](https://www.ghacks.net/2026/11/18/openai-releases-gpt-6-2-astra-and-sol-with-lower-api-prices-and-ultrafast-for-pro-200/)
-]]></content:encoded>
-    </item>
-
+      
+      
+      
       
       
       
