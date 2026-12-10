@@ -10,7 +10,113 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 10 Dec 2026 12:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 10 Dec 2026 20:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Unattended Claude Code Session Stalls on a Permission Prompt — `denyInsteadOfPrompting: true` Keeps It Running]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-10-06-claude-code-deny-instead-of-prompting-unattended-sessions</link>
+    <guid isPermaLink="false">2026-12-10-06-claude-code-deny-instead-of-prompting-unattended-sessions</guid>
+    <pubDate>Thu, 10 Dec 2026 20:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Set permissions.denyInsteadOfPrompting: true in your user settings; any tool call that would have prompted for approval is denied instead, so the turn continues rather than blocking indefinitely.]]></description>
+    <content:encoded><![CDATA[**`permissions.denyInsteadOfPrompting: true` in your user settings makes any tool call that would wait for approval fail fast instead — the turn continues and the session doesn't stall.**
+
+An unattended Claude Code session — a CI step, a nightly `/loop`, a background subagent — will pause indefinitely on the first unapproved tool call. The session looks alive: it isn't crashed, it's just waiting for a human who isn't there.
+
+[Claude Code 2.1.319](https://claude.com/changelog/claude-code-deny-instead-of-prompting) added `permissions.denyInsteadOfPrompting`. Set it in your user settings (not project settings — repos can't override it):
+
+```json
+// ~/.claude/settings.json
+{
+  "permissions": {
+    "denyInsteadOfPrompting": true
+  }
+}
+```
+
+**What it does:** a tool call that would have paused for approval is denied. Claude receives the denial like any other tool error, reasons about it, and continues the turn. The session never blocks.
+
+**Combine it with an allow list**, or the tools you actually need will be denied too:
+
+```json
+{
+  "permissions": {
+    "denyInsteadOfPrompting": true,
+    "allow": [
+      "Bash(git *)",
+      "Read",
+      "Edit"
+    ]
+  }
+}
+```
+
+**Side effects to know:**
+
+- With the flag on, Claude loses its question tool and plan mode tools — it cannot ask clarifying questions mid-turn. That is the right trade for unattended work, but it is the wrong setting for exploratory sessions where you want the dialog.
+- MCP [elicitation](https://modelcontextprotocol.io/docs/concepts/elicitation) requests are cancelled unless a hook answers them.
+- Scope: applies to terminal sessions, subagents, and teammates. Each context obeys the setting of the user who started it.
+
+**When to use it:** CI steps where `--allowedTools` already covers what the agent needs; scheduled `/loop` tasks; any session where stalling is worse than a failed tool call. Leave it off for interactive work where you want Claude to ask before doing something unexpected.
+
+**Sources:** [Official changelog — claude.com](https://claude.com/changelog/claude-code-deny-instead-of-prompting) · [Claude Code 2.1.319 breakdown — dev.classmethod.jp](https://dev.classmethod.jp/en/articles/20261108-cc-updates-v2-1-319/) · [Permissions docs — code.claude.com](https://code.claude.com/docs/en/permissions)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your vLLM Server Uses One Full Model Pass Per Token — Add a Draft Model to Speed Up Low-Concurrency Inference]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-10-07-vllm-speculative-decoding-draft-model-low-latency-inference</link>
+    <guid isPermaLink="false">2026-12-10-07-vllm-speculative-decoding-draft-model-low-latency-inference</guid>
+    <pubDate>Thu, 10 Dec 2026 20:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Self-Hosting</category>
+    <category>LLM</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Speculative decoding pairs a small draft model with your target: the draft proposes N tokens in parallel, the target verifies them in one pass. Total latency drops at low concurrency with no code changes.]]></description>
+    <content:encoded><![CDATA[**Speculative decoding runs a small draft model to propose N tokens in parallel, then verifies them all in one target model pass — same output quality, lower latency at low request concurrency.**
+
+**What you'll be able to do after this:** configure vLLM to use speculative decoding and reduce generation latency for local agent dev and tooling workloads.
+
+**Three things to know before you start:**
+
+- **Draft model must share the tokenizer.** A smaller variant from the same family works (Llama 3.2-1B draft → Llama 3.1-8B target); mismatched vocabularies don't. Download them from the same model family on HuggingFace.
+- **Watch the acceptance rate.** When the draft's proposals are frequently wrong, the target overrides them and you pay for two model passes with no speedup. If the acceptance rate falls below ~0.5, disable speculation for that workload. The vLLM server exposes the metric in its `/metrics` endpoint.
+- **Low concurrency only.** At high request concurrency the GPU is fully utilized and speculation adds overhead. Independent benchmarks (DigitalOcean, July 2026) show up to 2.8× on summarization at single-request load, dropping to 1.4–1.8× on mixed workloads. AMD tested Llama-3.1 70B with a 1B draft and reported up to 2.3× on MI300X hardware. Treat those as upper bounds — your workload will differ.
+
+**Running it:**
+
+```bash
+pip install vllm
+
+# Llama-3.1-8B target with Llama-3.2-1B draft, 5 speculative tokens per pass
+vllm serve meta-llama/Llama-3.1-8B-Instruct \
+  --speculative-model meta-llama/Llama-3.2-1B-Instruct \
+  --num-speculative-tokens 5 \
+  --port 8000
+```
+
+The server exposes the same OpenAI-compatible `/v1/chat/completions` endpoint as a plain `vllm serve`. Your agent code doesn't change.
+
+**Eagle3 — no separate draft download:**
+
+Eagle3 attaches a lightweight draft head to the target model's own hidden states. It avoids downloading a second model and can outperform draft-model speculation on some architectures:
+
+```bash
+vllm serve meta-llama/Meta-Llama-3.1-8B-Instruct \
+  --speculative-model [eagle]meta-llama/Meta-Llama-3.1-8B-Instruct-Eagle3 \
+  --num-speculative-tokens 5
+```
+
+For full configuration options (acceptance threshold, ngram fallback, suffix decoding), see the [vLLM SpeculativeConfig reference](https://docs.vllm.ai/en/latest/api/vllm/config/speculative/).
+
+**Sources:** [vLLM SpeculativeConfig reference — docs.vllm.ai](https://docs.vllm.ai/en/latest/api/vllm/config/speculative/) · [Speculative decoding deep dive notebook — AMD ROCm](https://rocm.docs.amd.com/projects/ai-developer-hub/en/latest/notebooks/inference/speculative_decoding_deep_dive.html) · [vLLM speculative decoding configuration guide — DigitalOcean](https://digitalocean.com/community/tutorials/speculative-decoding-vllm-configuration-guide)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your CI Scripts Treat Claude Code as an Interactive Tool — The `-p` Flag Runs It Non-Interactively in Any Shell Script or Pipeline]]></title>
@@ -6421,101 +6527,8 @@ ollama run llama3.1-8b
 The pattern that survives vendor removal: "pull any GGUF from a hosted registry with one command by specifying the quantization as a tag."]]></content:encoded>
       </item>
 
-      <item>
-      <title><![CDATA[Claude Design Outputs React — Here's the Workflow When Your Stack Is Svelte, Vue, or Tailwind]]></title>
-      <link>https://support.claude.com/en/articles/14604416-get-started-with-claude-design</link>
-      <guid isPermaLink="false">2026-11-23-06-claude-design-non-react-codebase-artboard-export-claude-code</guid>
-      <pubDate>Mon, 23 Nov 2026 12:07:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Claude Design's component sync is React-only. For Svelte, Vue, or plain Tailwind codebases, the working pattern is: build the visual design in Claude Design, export a standalone artboard as HTML, then give Claude Code the HTML to implement in your actual stack.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Design</category>
-      <category>Claude Design</category>
-      <category>Design-to-Code</category>
-      <content:encoded><![CDATA[Claude Design's design-to-code sync works by bundling components as React — that's the mechanism behind the one-click "Add to code" flow. If your project is Svelte, Vue, Tailwind/plain HTML, or anything non-React, that button produces code you can't use directly.
-
-The working pattern for non-React stacks is two steps: treat Claude Design as a visual specification tool, then hand the output to Claude Code for implementation.
-
-**Step 1: Build the design in Claude Design**
-
-Design the component or screen in Claude Design exactly as you would for any project. Use your brand spec document (pasted at session start) to keep colors, type, and spacing consistent. Don't worry about the generated React code — you're using Claude Design as a visual canvas, not a code generator.
-
-When the artboard looks right, export it: **Share → Export → Standalone HTML**. This gives you a self-contained HTML file with inline CSS — no React dependency, no build step required.
-
-**Step 2: Implement in your stack with Claude Code**
-
-Open Claude Code, attach the exported HTML file, and use a prompt like:
-
-```
-Attached is a Claude Design artboard export (standalone HTML). Implement this component in [Svelte / Vue 3 / vanilla HTML+Tailwind]. Match the visual design exactly: colors, spacing, typography, hover states. Use our existing token names where they correspond — primary is `--color-primary`, etc. Do not use React.
-```
-
-Claude Code reads the HTML's inline styles and structure, then produces idiomatic code for your actual stack. The result needs a review pass, but the visual fidelity is high because you're giving it exact pixel values and computed styles, not a screenshot or a written description.
-
-**What this workflow doesn't give you:**
-
-- **No live sync.** Changes to the artboard don't propagate to your codebase; each iteration is a fresh export and a new Claude Code prompt.
-- **No design token awareness.** Claude Design doesn't read your token file. If your Svelte component uses `$primary` and the artboard used `#1a56db`, the translation requires an explicit instruction in the prompt.
-- **Component hierarchy isn't preserved.** The exported HTML is a flat, computed render. Nested component structure has to be inferred or instructed in the Claude Code prompt.
-
-The pattern is worth it for initial implementation — it closes the visual gap faster than describing a design from scratch. Use it for the first pass; iterate in code after.]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Claude Design Resets Its Visual Context Every Session — A Brand Spec Document Anchors Outputs to Your Tokens Instead of AI Defaults]]></title>
-      <link>https://support.claude.com/en/articles/claude-design</link>
-      <guid isPermaLink="false">2026-11-23-04-claude-design-brand-spec-document-consistent-output-across-sessions</guid>
-      <pubDate>Mon, 23 Nov 2026 04:08:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Claude Design has no session memory. A one-page brand spec document pasted at session start anchors hex values, fonts, border radii, and component rules so outputs match your design system instead of AI defaults.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Design</category>
-      <category>Claude Design</category>
-      <content:encoded><![CDATA[**Without a brand spec, every Claude Design session starts from AI defaults: a generic sans-serif, blue-ish primary, and rounded "AI aesthetic." A one-page reference pasted at session start anchors outputs to your actual tokens.**
-
-Claude Design has no persistent memory between sessions. The design system you established last week is gone unless you explicitly bring it in. The simplest fix is a brand spec document — a text file that describes your design decisions precisely enough that Claude Design can follow them without seeing your codebase.
-
-**What to put in the spec:**
-
-```markdown
-# Brand Spec — [Project Name]
-
-## Colors
-Primary: #1a56db (CTAs and active states only)
-Surface: #f8fafc (page background), #ffffff (card background)
-On-primary text: #ffffff
-Danger: #e02424
-Text primary: #111827, secondary: #6b7280
-
-## Typography
-Font: Inter (web), system-ui (fallback) — never Arial or generic sans-serif
-Heading: weight 600, tracking -0.02em
-Body: weight 400, 1.6 line-height
-
-## Components
-Buttons: rounded-lg (8px radius), no drop shadows, padding 10px 20px
-Cards: rounded-xl (12px), border 1px #e5e7eb, no gradient backgrounds
-
-## Anti-patterns
-No glassmorphism, gradient fills, or decorative patterns
-No default blue (#3b82f6) — use our primary (#1a56db)
-No "AI aesthetic" gradients on hero sections
-```
-
-Paste this at the start of every session, before any design prompt. Outputs that deviate can be corrected by citing the specific spec rule.
-
-**Two limits to plan around:** The spec is manually maintained — if your codebase tokens change, update the spec separately. Claude Design still can't read your actual token file; it's working from your text description. When the spec drifts from the code, generated output drifts too.
-
-**Where to store it:** Keep it as `docs/brand-spec.md` in your repo. Claude Code can read it and pass the content when it invokes a design session — or reference it from your CLAUDE.md so any session can find it without being told.
-
-**Why it matters for the handoff:** A brand spec reduces the gap between what Claude Design generates and what Claude Code implements. Without one, every imported component needs manual token substitution. With one, the first draft is usually close enough that Claude Code's corrections are small and predictable.
-
-**Sources:** [Claude Design overview — support.claude.com](https://support.claude.com/en/articles/claude-design) · [Claude Design produces AI slop unless you tell it not to — The Adpharm](https://www.theadpharm.com/insights/claude-design-without-the-ai-slop-look) · [Build a Design System in Claude Design — Mindstudio](https://www.mindstudio.ai/blog/build-design-system-claude-design-no-ai-aesthetics)
-]]></content:encoded>
-    </item>
-
+      
+      
       
       
       
