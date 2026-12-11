@@ -10,7 +10,148 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Fri, 11 Dec 2026 12:15:00 +0000</lastBuildDate>
+    <lastBuildDate>Fri, 11 Dec 2026 20:13:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Subagents Inherit Every Tool the Parent Has — Define a .claude/agents/<name>.md to Scope a Sub-Specialist to Read+Grep and a Focused System Prompt]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-11-07-claude-code-custom-agent-definition-scoped-tools-system-prompt</link>
+    <guid isPermaLink="false">2026-12-11-07-claude-code-custom-agent-definition-scoped-tools-system-prompt</guid>
+    <pubDate>Fri, 11 Dec 2026 20:13:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[A .claude/agents/<name>.md file with YAML frontmatter caps a subagent's tool access and adds a domain-specific system prompt — define once, spawn by type name from the orchestrator.]]></description>
+    <content:encoded><![CDATA[**Subagents inherit all parent tools by default — a `.claude/agents/<name>.md` file scopes a sub-specialist to Read+Grep and a domain-specific system prompt.**
+
+A code-review subagent does not need Bash. A doc-search agent does not need Write. When a subagent inherits the full parent tool set, every spawned agent is a full-power session — which makes failures harder to predict, permissions harder to audit, and the system harder to reason about.
+
+Custom agent definitions let you define sub-specialists once and reuse them across tasks. The orchestrator spawns them by type name; each runs with its own tool scope and system prompt.
+
+## Define the agent
+
+Create `.claude/agents/security-reviewer.md`:
+
+```yaml
+---
+description: "Reviews code for security vulnerabilities — injection, auth, secrets exposure, insecure defaults. Use for security-sensitive files and PR reviews."
+tools: Read, Grep
+model: claude-sonnet-4-6
+---
+You are a security reviewer with read-only access to the codebase.
+
+For each code path you review, report:
+1. The exact file and line range
+2. The vulnerability class (OWASP category or equivalent)
+3. A concrete exploit scenario
+4. A minimal fix with an example
+
+Report only what can be exploited. Skip style, performance, and architecture.
+```
+
+The agent now appears in the orchestrator's typeahead. Spawn it from the main session with:
+
+```
+Spawn the security-reviewer agent to review src/auth/ and report findings.
+```
+
+## What the frontmatter controls
+
+- **`tools`** — the tool allowlist for this agent. Omit to inherit all parent tools (the default, and usually wrong for specialists).
+- **`model`** — pin to control costs; omit to inherit the parent session's model.
+- **`description`** — shown in `/agents` listings and used by Claude Code to auto-trigger the agent when it decides to delegate.
+- **`disallowedTools`** — block specific tools from an otherwise broad allowlist.
+
+## Two locations
+
+| Path | Scope |
+|---|---|
+| `.claude/agents/<name>.md` | Project-level; commit it to the repo; available to everyone |
+| `~/.claude/agents/<name>.md` | Personal; applies across all projects |
+
+Project definition wins when both share a name.
+
+**Limits to know:** The `tools` field controls which tool *types* the agent can call, not which files it can read — a Read-scoped agent can still read any path its task description points it at. For path restrictions, add a PreToolUse hook that blocks reads outside a target directory. Also, `model: inherit` (the default) means subagent costs accumulate at the parent's model tier — always set an explicit model for high-volume specialists.
+
+**Sources:** [Subagents — code.claude.com](https://code.claude.com/docs/en/sub-agents) · [Build custom subagents in Claude Code — MindStudio blog](https://www.mindstudio.ai/blog/build-custom-sub-agents-claude-code-yaml) · [How and when to use subagents in Claude Code — claude.com/blog](https://claude.com/blog/subagents-in-claude-code)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your RAG Pipeline Re-Embeds Every Document on Each Build — LangChain's SQLRecordManager Hashes Each Chunk and Skips the Rest]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-11-06-langchain-sqlrecordmanager-index-incremental-rag-sync-delete</link>
+    <guid isPermaLink="false">2026-12-11-06-langchain-sqlrecordmanager-index-incremental-rag-sync-delete</guid>
+    <pubDate>Fri, 11 Dec 2026 20:12:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>RAG</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[LangChain's SQLRecordManager hashes every chunk at write time — on re-runs it skips unchanged content, re-embeds changed chunks, and prunes vectors from deleted source documents.]]></description>
+    <content:encoded><![CDATA[**Your RAG pipeline re-embeds everything on each run — LangChain's `SQLRecordManager` tracks what changed and skips the rest.**
+
+**What you'll be able to do after this:** keep a RAG knowledge base in sync with its source documents automatically — skipping unchanged chunks on re-runs, re-embedding changed ones, and pruning vectors whose source was deleted.
+
+**Three things to take away:**
+
+- `SQLRecordManager` stores a content hash and source path for every chunk it writes; subsequent runs skip any chunk whose hash matches.
+- The `cleanup` mode determines what happens to orphaned chunks: `"incremental"` only prunes from sources processed in the current batch; `"full"` removes all chunks whose source no longer appears.
+- Each document must have a `source` metadata field — without it the record manager cannot correlate chunks back to their origin and cleanup silently does nothing.
+
+## The common problem
+
+The standard load → split → embed → upsert pipeline runs fine the first time. On re-runs it embeds every document again — including the 90% that hasn't changed. When a document is deleted, its old chunks stay in the store and keep retrieving. LangChain's `index()` function fixes both problems.
+
+## Minimal working example
+
+```python
+from langchain_classic.indexes import SQLRecordManager, index
+from langchain_openai import OpenAIEmbeddings
+from langchain_chroma import Chroma
+from langchain_community.document_loaders import DirectoryLoader
+from langchain.text_splitter import RecursiveCharacterTextSplitter
+
+embedding = OpenAIEmbeddings()
+vectorstore = Chroma(embedding_function=embedding, persist_directory="./chroma_db")
+
+record_manager = SQLRecordManager(
+    namespace="chroma/docs",   # one namespace per collection
+    db_url="sqlite:///record_manager.db",
+)
+record_manager.create_schema()   # run once; idempotent
+
+loader = DirectoryLoader("./docs", glob="**/*.md")
+splitter = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=200)
+docs = splitter.split_documents(loader.load())
+
+result = index(
+    docs,
+    record_manager,
+    vectorstore,
+    cleanup="full",         # prune orphaned chunks from deleted files
+    source_id_key="source", # DirectoryLoader sets this to the file path
+)
+# {'num_added': 4, 'num_updated': 1, 'num_skipped': 51, 'num_deleted': 2}
+```
+
+Run this script on a schedule (cron, CI step, or a scheduled Claude Code `/loop`). After the first run, only changed and new files trigger embed calls.
+
+## Cleanup mode reference
+
+| Mode | Skips unchanged | Prunes deleted | Notes |
+|---|---|---|---|
+| `None` | ✗ | ✗ | Use for a one-off initial load |
+| `"incremental"` | ✓ | Only from sources in this batch | Safe for streaming; misses deletions from unprocessed sources |
+| `"full"` | ✓ | All orphaned chunks | Best for a scheduled full re-sync |
+
+**Start with `"full"` for a periodic sync.** Use `"incremental"` only when you process a subset of sources on each run and are willing to leave orphaned chunks from unprocessed batches.
+
+**Limits:** The default SQLite backend is not safe for concurrent indexing workers — point `db_url` to a shared Postgres instance for multi-process setups. The `"full"` cleanup pass runs after all batches finish, so a crash mid-run leaves orphaned chunks until the next successful run. And do not pre-populate the vector store outside the indexing API — the record manager will not know about content inserted directly, and will re-add it on the next run, creating duplicates.
+
+**Sources:** [How to index data to keep vectorstore in sync — python.langchain.com](https://python.langchain.com/docs/how_to/indexing) · [Syncing data sources to vector stores — langchain.com/blog](https://www.langchain.com/blog/syncing-data-sources-to-vector-stores) · [Detecting RAG index drift: deleted docs, stale chunks — Oracle Developer Blog](https://blogs.oracle.com/developers/how-to-detect-rag-index-drift-deleted-docs-stale-chunks-and-duplicate-embeddings)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your MCP Server Works in Dev Because stdio Forks a Process — Use HTTP Transport When You Want It Running on a Shared Server or Independently of Your Client]]></title>
@@ -6487,93 +6628,8 @@ response = client.messages.create(
 **Sources:** [Prompt caching — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Prompt caching in production: patterns that cut API costs — dev.to](https://dev.to/akram_bakhouche/prompt-caching-in-production-the-4-patterns-that-cut-my-anthropic-bill-and-when-not-to-bother-1h5e)]]></content:encoded>
       </item>
 
-      <item>
-      <title><![CDATA[Every Claude Code Design Implementation Reinvents Your Component API — A Design Section in CLAUDE.md Ends That]]></title>
-      <link>https://code.claude.com/docs/en/memory</link>
-      <guid isPermaLink="false">2026-11-24-04-claude-md-design-system-section-component-api-token-names-implementation</guid>
-      <pubDate>Tue, 24 Nov 2026 04:07:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Add a design system block to CLAUDE.md listing your component paths, token file location, and icon set — Claude Code reads it before touching a file and stops re-inventing what already exists in your codebase.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Design</category>
-      <category>Claude Design</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Add a "Design system" block to CLAUDE.md listing your component names, token file, and naming conventions — Claude Code reads project memory before touching a file and stops re-inventing the library you already built.**
-
-When Claude Code implements a design from a handoff bundle or a description, it defaults to whatever feels standard — a bare `<Button>` where you have `<PrimaryButton variant="cta">`, or hardcoded hex values where you have CSS custom properties. The fix is a standing design system section in CLAUDE.md that every session inherits.
-
-```markdown
-## Design system
-
-Component library: `src/components/ui/`
-Token file: `src/styles/tokens.css`
-  — CSS custom properties: --color-primary, --color-surface, --color-text-muted,
-    --spacing-4, --radius-md
-Icon set: Heroicons v2 (`@heroicons/react/24/solid` or `/24/outline`)
-
-When implementing any UI:
-1. Use existing components from `src/components/ui/` before writing new ones
-2. Reference CSS custom properties from tokens.css — never hardcode hex values
-3. For layout use Tailwind classes; for brand color use the custom properties above
-4. If a component doesn't exist and needs creating, put it in `src/components/ui/`
-   with a named export, following the naming pattern already there
-```
-
-**What this changes in practice:** With this section present, the first draft of any design implementation uses `--color-primary` instead of `#1a56db`, your existing `<Card>` instead of a new `div` with the same styles, and your icon set rather than whatever appeared in Claude Code's training. Corrections shrink from layout-level to detail-level.
-
-**Pair it with per-task context:** When handing off a Claude Design bundle, add `Implement using the components and tokens in CLAUDE.md` to the prompt. Claude Code reads both the bundle structure and the project brief together.
-
-**The limit to plan around:** CLAUDE.md is manually maintained. Rename a token or move a component directory and the file falls out of sync — Claude Code will continue generating the old path until you update the entry. If you use `/design-sync` to push your design system into Claude Design, update CLAUDE.md in the same commit that changes the token names, so both sides stay aligned.
-
-This is the complement to the per-session brand spec in Claude Design (which anchors Claude Design's output to your tokens). CLAUDE.md anchors Claude Code's implementation to the components that already exist.
-
-**Sources:** [CLAUDE.md project memory — code.claude.com](https://code.claude.com/docs/en/memory) · [Bridging Claude Design and Claude Code — DEV Community](https://dev.to/hrekov/bridging-claude-design-and-claude-code-3jbk) · [Claude Design to Claude Code workflow — flowpoint.ai](https://flowpoint.ai/blog/claude-design-to-claude-code)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Code Review Runs Generic Rules on Every PR Until You Add a REVIEW.md — Here's What to Put in It]]></title>
-      <link>https://code.claude.com/docs/en/code-review</link>
-      <guid isPermaLink="false">2026-11-24-02-review-md-claude-code-review-project-rules-custom-codebase</guid>
-      <pubDate>Tue, 24 Nov 2026 04:06:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Claude Code Review looks for REVIEW.md at your repo root before it starts. If the file exists, those rules augment its default behavior — give it your actual codebase conventions, not generic ones.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <content:encoded><![CDATA[**Claude Code Review checks for a `REVIEW.md` at your repo root before it runs. Without one, it applies generic rules. With one, it applies yours.**
-
-The file is plain Markdown. Write it like instructions for a thorough reviewer who knows nothing about your team's conventions:
-
-```markdown
-# Review rules
-
-- This codebase uses Prisma. Flag any raw SQL or manual query construction.
-- Database migrations live in `prisma/migrations/`. A PR that edits schema.prisma
-  without a new migration file is incomplete.
-- All React components must import types from `@/types/` — no inline `any`.
-- Price formatting must use `lib/currency.ts`. Do not call `Intl.NumberFormat` directly.
-- Never approve a commit that removes a test without an inline comment explaining why.
-- API routes under `app/api/` must validate request bodies with Zod before accessing them.
-```
-
-The structure that works:
-
-1. **Scope constraints** — which files or patterns Code Review should focus on
-2. **Known failure modes** — the bugs your team actually ships (not hypothetical ones)
-3. **Conventions a linter can't catch** — file ownership, library choices, naming patterns
-4. **Never-approve rules** — your absolute lines for security, data, or test coverage
-
-**Where to find what belongs in this file:** Your last five rejected PRs. The patterns that keep appearing in your code reviews as human comments. Anything your linter flags but doesn't block.
-
-**The limit:** REVIEW.md rules are additive — they extend Code Review's defaults, not replace them. There is no mechanism to disable a built-in rule you disagree with. If a default rule is noisy for your codebase (say, it flags a pattern you use deliberately), the only current mitigation is noting the exception in REVIEW.md so Claude Code treats it as intentional.
-
-Also worth knowing: Code Review runs as a neutral GitHub check, so it can't block a merge on its own — it surfaces findings for human review. What REVIEW.md does is make those findings relevant to your actual codebase, not a generic one.
-
-**Sources:** [Claude Code Review — code.claude.com](https://code.claude.com/docs/en/code-review) · [Set up Code Review — support.claude.com](https://support.claude.com/en/articles/14233555-set-up-code-review-for-claude-code) · [Automated PR review in GitHub Actions — DEV Community](https://dev.to/whoffagents/github-actions-claude-code-automated-pr-review-on-every-commit-510p)]]></content:encoded>
-      </item>
-
+      
+      
       
       
       
