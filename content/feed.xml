@@ -10,7 +10,178 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Fri, 11 Dec 2026 20:13:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 12 Dec 2026 04:07:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Claude Design Bundle Tells Claude Code What to Build, Not What to Modify — Add a Target-File Section or It Creates a New Component Beside the One You're Redesigning]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-12-04-claude-design-reverse-handoff-modify-existing-component-not-rewrite</link>
+    <guid isPermaLink="false">2026-12-12-04-claude-design-reverse-handoff-modify-existing-component-not-rewrite</guid>
+    <pubDate>Sat, 12 Dec 2026 04:07:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Design</category>
+    <category>Claude Design</category>
+    <category>Design-to-Code</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[A Claude Design bundle describes what to build, not which existing file to change — add a target-file section to the README or Claude Code creates a new component alongside the one you're redesigning.]]></description>
+    <content:encoded><![CDATA[**A Claude Design bundle describes what to build, not which file to modify — add an explicit target-file section to the README before handing off or Claude Code ships a new component alongside the one you're redesigning.**
+
+The reverse round-trip — using Claude Design to explore a visual refresh of an existing component, then bringing the result back to Claude Code — breaks at a predictable point: the bundle's README has no concept of "existing codebase." Claude Code reads it as an instruction to implement, so without explicit scope it creates `ButtonRedesigned.tsx` or `Button_v2.tsx` next to your original. Your `src/components/Button.tsx` is untouched.
+
+## Add a Target section to the bundle README before handing off
+
+```
+## Target
+File: src/components/Button.tsx — modify in place, do not create a new file.
+
+## Props contract — preserve exactly
+variant: 'primary' | 'secondary' | 'ghost'
+size: 'sm' | 'md' | 'lg'
+disabled: boolean
+onClick: () => void
+children: ReactNode
+
+## Scope
+Change: visual treatment only (colors, border-radius, padding, shadow, typography)
+Do not change: prop API, internal state machine, aria-* attributes, existing test selectors
+```
+
+Then start your Claude Code session with an explicit constraint:
+
+```
+Apply the visual redesign from ./handoff/README.md to src/components/Button.tsx without changing the prop API, test selectors, or accessibility attributes.
+```
+
+Review the diff before merging: the signal it went right is style-only changes in one file, no new files created, no `aria-*` removals.
+
+## The limit
+
+This scope constraint works only when the redesign is visual. If the new design adds an icon slot, splits a component into two, or requires new internal state, the README annotation is not enough — you need a full component spec with the new prop API before Claude Code can implement it safely. Claude Design has no awareness of your existing prop signatures; the README is the only channel for that context.
+
+**Sources:** [DEV.to: Bridging Claude Design and Claude Code](https://dev.to/hrekov/bridging-claude-design-and-claude-code-3jbk) · [Claude Design → PR — orchestkit.vercel.app](https://orchestkit.vercel.app/docs/cookbook/claude-design-handoff) · [What's in the Claude Design handoff bundle — cloudcodetree.com](https://cloudcodetree.com/ai-news/2026-11-29-05-claude-design-handoff-bundle-contents-handoff-md-claude-code)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Push Team-Wide Deny Rules and Hooks to Every Claude Code Session from the Admin Console — No Per-Developer Config Needed]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-12-03-claude-code-server-managed-settings-hooks-deny-rules-admin-console</link>
+    <guid isPermaLink="false">2026-12-12-03-claude-code-server-managed-settings-hooks-deny-rules-admin-console</guid>
+    <pubDate>Sat, 12 Dec 2026 04:06:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Claude Code Enterprise/Team orgs can push deny rules and validation hooks from the Admin Console — one change reaches every signed-in developer's session at the next sign-in.]]></description>
+    <content:encoded><![CDATA[**Push consistent deny rules and validation hooks to your whole engineering team from the Claude Code Admin Console — one change reaches every signed-in developer's session, no per-developer config file needed.**
+
+Every team eventually has a hook they want everywhere: the validation script that runs after a file edit, the deny rule that blocks `git push --force`, the secret scanner that pre-flight checks commits. Currently these live in `~/.claude/settings.json` or `.claude/settings.json` in a project — which means they exist only on machines where someone set them up. A new developer, a new laptop, a container spin-up: hooks absent, rules silent.
+
+Server-managed settings let an Org Owner push a JSON config from **claude.ai → Admin Console → Claude Code → Settings**. Any developer who signs in with a Team or Enterprise account pulls it automatically at session start. This follows the same shareable-config pattern that tools like [ESLint's shared configs](https://eslint.org/docs/latest/use/configure/configuration-files#sharing-configurations) use — without a package-publishing step.
+
+## Example config
+
+The managed settings use the same `settings.json` schema:
+
+```json
+{
+  "denyTools": [
+    "Bash(git push --force*)",
+    "Bash(rm -rf*)"
+  ],
+  "hooks": {
+    "PostToolUse": [{
+      "matcher": "Write|Edit",
+      "hooks": [{
+        "type": "command",
+        "command": "node /shared/scripts/validate-schema.mjs"
+      }]
+    }]
+  }
+}
+```
+
+Add `"allowManagedHooksOnly": true` to block developer-local hooks and enforce only the managed set.
+
+## Limits
+
+- Requires Team or Enterprise — not on Pro
+- Hook scripts must exist on each developer's machine; there is no central script hosting, so distribute them through onboarding scripts or a shared dotfiles repo
+- Settings files on disk (`~/.claude/settings.json`) take precedence over console settings — remove them or use `allowManagedHooksOnly` to prevent silent conflicts
+- Settings propagate at sign-in, not in real time — a developer mid-session won't see changes until their next sign-in
+
+**Sources:** [Server-managed settings — code.claude.com](https://code.claude.com/docs/en/server-managed-settings) · [Admin setup — code.claude.com](https://code.claude.com/docs/en/admin-setup)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Claude Duet Out of Preview (Dec 10) and Can Start Claude Code Sessions; GPT-6.3 Astra in the API (Dec 11); OpenAI Self-Serve Fine-Tuning Closes Dec 15]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-12-02-claude-duet-exits-preview-gpt63-astra-api-openai-finetune-dec15</link>
+    <guid isPermaLink="false">2026-12-12-02-claude-duet-exits-preview-gpt63-astra-api-openai-finetune-dec15</guid>
+    <pubDate>Sat, 12 Dec 2026 04:05:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>News</category>
+    <category>Agents</category>
+    <category>LLM</category>
+    <category>Developer Tools</category>
+    <description><![CDATA[Claude Duet goes live Dec 10 with Claude Code spawn capability; GPT-6.3 Astra hits the API Dec 11 at same price with Persistent Mode; OpenAI self-serve fine-tuning closes Dec 15.]]></description>
+    <content:encoded><![CDATA[**Claude Duet exits preview and can spawn Claude Code sessions (Dec 10); GPT-6.3 Astra is in the API at the same price with a Persistent Mode beta (Dec 11); OpenAI self-serve fine-tuning deadline is Dec 15.**
+
+**Claude Duet (Dec 10).** Anthropic's proactive work agent is out of research preview and available to Pro, Max, Ultra, and Team accounts in 150+ countries. The engineering-relevant capability: Duet can observe your active work session and initiate Claude Code sessions autonomously — the first first-party move toward multi-agent coordination where a conversational agent spawns a coding agent. Limit: Duet's access to your active window is broader than Claude Code's file scope; review what it can observe before enabling it in environments with sensitive documents open alongside your editor.
+
+**GPT-6.3 Astra (Dec 11).** OpenAI released GPT-6.3 Astra to the API and ChatGPT. Per OpenAI: same price as GPT-6.2 ($8/M input, $40/M output); 25% faster serving (vendor figures, not independently measured); 24-hour Persistent Mode in beta (context persists across API calls within a 24h window). Limit: Persistent Mode is a beta — the 24h window is a session boundary to design around, not a substitute for explicit memory management in production agents.
+
+**OpenAI fine-tuning deadline (Dec 15).** New self-serve fine-tuning jobs can no longer be created after December 15, 2026 per OpenAI's deprecations page. Existing fine-tuned models continue serving until their base model is deprecated. If you have training jobs to submit: three days left.
+
+**Why it matters:** Duet's Claude Code spawn capability is the item to track — it's the first sign that multi-agent coordination (a conversation agent delegating to a coding agent) is becoming infrastructure rather than DIY. GPT-6.3 Persistent Mode is worth evaluating for multi-turn API workflows where you currently manage context manually.
+
+**Sources:** [Claude Duet exits preview — SiliconAngle](https://siliconangle.com/2026/12/10/anthropics-claude-duet-ai-agent-for-work-leaves-research-preview-and-drops-its-waitlist/) · [GPT-6.3 Astra — OpenAI Community](https://community.openai.com/t/introducing-gpt-6-3-astra-with-stronger-coding-native-audio-and-video-understanding-and-persistent-mode/1429732) · [OpenAI fine-tuning deprecations — developers.openai.com](https://developers.openai.com/api/docs/deprecations)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Filter the MTEB Leaderboard to the Retrieval Subset Before Picking an Embedding Model — the Aggregate Score Mixes 7 Task Types and Hides Poor RAG Performance]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-12-01-mteb-retrieval-subset-ndcg10-embedding-model-rag-not-average-score</link>
+    <guid isPermaLink="false">2026-12-12-01-mteb-retrieval-subset-ndcg10-embedding-model-rag-not-average-score</guid>
+    <pubDate>Sat, 12 Dec 2026 04:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Embeddings</category>
+    <category>RAG</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Filter MTEB to the Retrieval task type and sort by nDCG@10 — the aggregate score averages 7 task types and can rank a poor retrieval model above a better one for RAG use cases.]]></description>
+    <content:encoded><![CDATA[**What you'll be able to do after this:** pick an embedding model for a RAG pipeline based on actual retrieval performance (nDCG@10 on retrieval tasks), not a leaderboard position inflated by unrelated task types.
+
+The [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard) is the standard reference for comparing embedding models — but its default "MTEB score" is an average across 7 task types: classification, clustering, pair classification, reranking, retrieval, sentence similarity (STS), and summarization. A model that dominates STS or classification can outscore a better retrieval model in the default view. The numbers don't lie; they just answer a different question than the one you're asking.
+
+## Three things to know before you use the leaderboard
+
+- **nDCG@10 on the Retrieval subset is what your `.similarity_search()` call actually measures.** It tracks whether the most relevant passages land in the top 10 results — the metric that maps directly to recall and answer quality in a RAG pipeline.
+- **HuggingFace launched RTEB** (Retrieval Text Embedding Benchmark, 2025) as a retrieval-only leaderboard with private test sets to slow overfitting. Its [NeurIPS 2026 results](https://neurips.cc/virtual/2026/poster/139103) show that even retrieval-specialist models only hit 0.48 nDCG@10 on agentic code-retrieval tasks — no model has "solved" retrieval for all domains.
+- **Rankings shift when you filter.** The [AACL 2026 reliability audit](https://aclanthology.org/2026.aacl-short.28.pdf) found substantial rank inversions between MTEB aggregate and real-world retrieval — models that look equivalent overall can differ by 10+ points on retrieval-only tasks.
+
+## Walk-through: picking an embedding model for a new RAG pipeline
+
+1. Open [https://huggingface.co/spaces/mteb/leaderboard](https://huggingface.co/spaces/mteb/leaderboard)
+2. Set **Task → Retrieval**; rankings reshuffle immediately — note which high-aggregate models drop
+3. Sort by **nDCG@10**; for a multilingual corpus, enable the multilingual toggle (English-only models fall off significantly)
+4. For self-hosting: filter by model size that fits your GPU budget; `BGE-M3` (MIT license) handles dense + sparse + multi-vector retrieval from one model; `Qwen3-Embedding-8B` (Apache 2.0) leads on English retrieval nDCG@10
+5. Shortlist 2–3 candidates; run a domain smoke test on 200+ (query, passage, relevance) triples from your own corpus:
+   ```bash
+   pip install mteb sentence-transformers
+   # run your shortlist on BEIR datasets or a custom retrieval task
+   python -m mteb run -m BAAI/bge-m3 -t NFCorpus
+   ```
+
+**The limit:** The retrieval subset itself can be gamed once models train on its test sets. RTEB's private test pool addresses this, but its research shows rank inversions persist — a model that leads the leaderboard may still underperform for code-search or domain-specific retrieval. Run your own domain eval before committing a model in production.
+
+**Sources:** [Introducing RTEB — Hugging Face blog](https://huggingface.co/blog/rteb) · [Why MTEB Leaderboards Lie About RAG Performance — DEV.to](https://dev.to/saaswithalex/embedding-models-why-leaderboards-lie-about-rag-performance-2465) · [Choose Embedding Model for RAG 2026 — Zilliz](https://www.zilliz.com/blog/choose-embedding-model-rag-2026)
+]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Subagents Inherit Every Tool the Parent Has — Define a .claude/agents/<name>.md to Scope a Sub-Specialist to Read+Grep and a Focused System Prompt]]></title>
@@ -6415,219 +6586,10 @@ Claude Code writes a JSON payload to the hook's stdin. The key fields for file t
 **Sources:** [Claude Code hooks docs](https://code.claude.com/docs/en/hooks) · [Hook stdin schema (pablolion.github.io)](https://pablolion.github.io/claude-hookwatch/reference/hook-stdin-schema.html) · [Claude Code Hooks as Automated Quality Gates (Understanding Data)](https://understandingdata.com/posts/claude-code-hooks-quality-gates/)]]></content:encoded>
       </item>
 
-      <item>
-      <title><![CDATA[vLLM v0.34.0 Removes Model Runner V1 and Changes Default Block Size — Three Breaking Changes to Check Before Upgrading; GitHub Copilot Retires 6 Models Dec 14]]></title>
-      <link>https://github.com/vllm-project/vllm/releases/tag/v0.34.0</link>
-      <guid isPermaLink="false">2026-11-25-01-vllm-v034-model-runner-v1-removed-block-size-copilot-dec14</guid>
-      <pubDate>Wed, 25 Nov 2026 04:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[vLLM v0.34.0 (Nov 16) drops V1 runner, sets default block size to 64, requires huggingface_hub 2.0+. GitHub Copilot retires Claude Fable 5 and five others on December 14.]]></description>
-      <category>AI</category>
-      <category>News</category>
-      <category>LLM</category>
-      <category>Developer Tools</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**vLLM v0.34.0 (November 16) silently breaks three common configurations. GitHub Copilot retires Claude Fable 5 and five other models December 14.**
-
-Two breaking-change deadlines this week.
-
-## vLLM v0.34.0 (November 16)
-
-If you serve models with vLLM, three changes in v0.34.0 will break existing setups without startup warnings:
-
-- **Model Runner V1 removed.** The flag `VLLM_USE_V2_MODEL_RUNNER=0` now fails at startup. Custom logits processors written against the V1 API need to be migrated to the V2 sampler module. The vLLM team published a [Model Runner V2 migration guide](https://vllm.ai/blog/2026-03-24-mrv2) in March.
-- **Default block size: 16 → 64.** The KV cache now sizes from actually-free GPU memory after warmup (extensible KV cache is on by default). If you sized memory budgets assuming the old 16-block default, benchmark memory usage before promoting. Use `--no-enable-extensible-kv-cache` to restore the previous static-allocation behavior during testing.
-- **huggingface_hub ≥ 2.0.0 required.** Existing environments with older releases will fail on import.
-- ROCm 7.2 images are discontinued; AMD users need ROCm 10.0.
-
-**Limit worth flagging:** extensible KV cache sizing is no longer static — if your GPU has variable free memory across restarts (from other processes), cache capacity will vary between runs. Worth testing for consistency in production environments.
-
-## GitHub Copilot model retirements — December 14
-
-GitHub is removing six models from all Copilot experiences on December 14. Per the GitHub changelog:
-
-| Retiring model | Suggested replacement |
-|---|---|
-| Claude Fable 5 | Claude Fable 5.2 |
-| Claude Haiku 4.5 | Claude Haiku 5.5 |
-| Gemini 3.8 Flash | Gemini 4 Flash |
-| Gemini 4 Argon | Gemini 4 Pro |
-| Grok 4.6 | Grok 5 |
-| Kimi K3 | TBA |
-
-If you pin model names in Copilot policies, CI scripts, or in GitHub Actions workflows that call the Copilot API, test against the replacements before December 7.
-
-**Why it matters:** A vLLM upgrade that changes KV cache behavior or fails at startup is expensive to debug in production. The Copilot retirements affect any team that pins model IDs by name in automation — a silent fallback to a default model on December 14 is a behavior change, not an error.
-
-**Sources:** [vLLM v0.34.0 release notes summary (ai-tldr.dev)](https://ai-tldr.dev/releases/vllm-v0-34-0/) · [vLLM Model Runner V2 blog](https://vllm.ai/blog/2026-03-24-mrv2) · [GitHub Copilot model deprecation changelog](https://github.blog/changelog/2026-11-13-upcoming-deprecation-of-selected-github-copilot-models-in-december)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your Dense Retriever Misses Keywords Your Users Type Exactly — `EnsembleRetriever` Combines BM25 and Vector Search With Reciprocal Rank Fusion to Cover Both Gaps]]></title>
-      <link>https://python.langchain.com/docs/how_to/ensemble_retriever/</link>
-      <guid isPermaLink="false">2026-11-25-03-hybrid-search-bm25-ensembleretriever-rrf-langchain</guid>
-      <pubDate>Wed, 25 Nov 2026 04:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[LangChain's EnsembleRetriever merges a BM25 keyword retriever with a dense vector retriever using Reciprocal Rank Fusion. Install rank_bm25, combine four objects, beat either retriever alone on mixed queries.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**What you'll be able to do after this:** build a hybrid retriever that ranks keyword-heavy queries and semantic queries well, without choosing between them.
-
-- BM25 catches exact keywords that semantic search misses; dense vectors catch synonyms and paraphrases that BM25 misses — combining them raises recall on both query types simultaneously.
-- Reciprocal Rank Fusion (RRF) merges the two ranked lists without requiring you to reconcile incompatible similarity scores from different spaces.
-- `EnsembleRetriever` applies RRF by default with four lines of setup; adjust the `weights` parameter based on your query distribution and validate with RAGAS or DeepEval.
-
-Dense vector search handles paraphrases and meaning-based queries well but misses exact-match signals — a user asking for "RFC 7807" or a specific function name won't get great results from embedding similarity alone. BM25 (keyword search) handles exact matches and term frequency well but misses synonyms and reformulations. Hybrid search at query time combines both and re-ranks using Reciprocal Rank Fusion (RRF), which typically outperforms either retriever alone on mixed query types.
-
-LangChain's `EnsembleRetriever` runs both retrievers in parallel and merges the results with RRF by default. Official docs at [python.langchain.com/docs/how_to/ensemble_retriever/](https://python.langchain.com/docs/how_to/ensemble_retriever/).
-
-**Install:**
-```bash
-pip install rank_bm25 langchain-community langchain-huggingface
-```
-
-**Code:**
-```python
-from langchain_community.retrievers import BM25Retriever
-from langchain.retrievers import EnsembleRetriever
-from langchain_community.vectorstores import FAISS
-from langchain_huggingface import HuggingFaceEmbeddings
-
-docs = [...]  # your Document list
-
-bm25_retriever = BM25Retriever.from_documents(docs)
-bm25_retriever.k = 4
-
-embeddings = HuggingFaceEmbeddings(model_name="BAAI/bge-base-en-v1.5")
-faiss_store = FAISS.from_documents(docs, embeddings)
-dense_retriever = faiss_store.as_retriever(search_kwargs={"k": 4})
-
-# EnsembleRetriever merges results with RRF
-# weights control contribution strength, not a threshold
-hybrid = EnsembleRetriever(
-    retrievers=[bm25_retriever, dense_retriever],
-    weights=[0.5, 0.5]
-)
-
-results = hybrid.invoke("your query here")
-```
-
-**What RRF does:** each retriever returns its own ranked list. RRF scores each document as `1 / (rank + k)` from each list (k=60 is the standard default), then sums the scores. A document that ranks 2nd in BM25 and 3rd in vector search scores higher than one that ranks 1st in only one list — rewarding breadth of evidence across retrieval methods.
-
-**When to adjust weights:** 0.5/0.5 is a reasonable starting point. In highly technical corpora with exact identifiers (API names, error codes, function signatures), lean BM25 (0.6–0.7). For conversational queries and paraphrases, lean dense (0.3/0.7). Measure the difference on your actual queries with RAGAS or DeepEval rather than guessing.
-
-**Key limits:**
-- BM25 is a bag-of-words method — it has no sense of "near" or "related"; misspellings and morphological variants miss.
-- Hybrid search requires the full document set in memory for BM25 (via `rank_bm25`). For large corpora, consider a vector database that supports native hybrid search (Qdrant, Weaviate, Elasticsearch) instead of maintaining a separate in-memory BM25 index.
-- `EnsembleRetriever`'s default RRF uses k=60; at very small corpora (under ~100 documents) this parameter matters more and may benefit from tuning.
-- BM25 import path: use `langchain_community.retrievers.BM25Retriever` (not `langchain.retrievers`), which requires `langchain-community` installed separately.
-
-**Sources:** [LangChain EnsembleRetriever docs](https://python.langchain.com/docs/how_to/ensemble_retriever/) · [LanceDB: Hybrid Search combining BM25 and semantic search with LangChain](https://lancedb.substack.com/p/hybrid-search-combining-bm25-and) · [LangChain Open Tutorial: EnsembleRetriever](https://langchain-opentutorial.gitbook.io/langchain-opentutorial/10-retriever/03-ensembleretriever)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your 100-Package Monorepo Loads Every CLAUDE.md Into Context — `claudeMdExcludes` Keeps the Packages You Never Touch Out of Scope]]></title>
-      <link>https://code.claude.com/docs/en/large-codebases</link>
-      <guid isPermaLink="false">2026-11-24-06-claude-code-claudemdexcludes-worktree-sparsepaths-monorepo</guid>
-      <pubDate>Tue, 24 Nov 2026 20:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[claudeMdExcludes skips CLAUDE.md files for packages you never touch; worktree.sparsePaths sparse-checks out only relevant directories on session start. Both are committable settings that cut context noise in large monorepos.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**`claudeMdExcludes` in `.claude/settings.json` strips CLAUDE.md files for packages you never touch; `worktree.sparsePaths` sparse-checks out only relevant directories when a subagent starts a worktree.**
-
-In a monorepo with 50+ packages, every Claude Code session discovers and loads CLAUDE.md files from subdirectories as it reads files in them. A backend session touching `apps/api` may still load configuration from `packages/mobile` and `tools/legacy-*` as Claude explores the codebase — noise from code you never want it near.
-
-`claudeMdExcludes` cuts this. Add it to `.claude/settings.json`:
-
-```json
-{
-  "claudeMdExcludes": [
-    "**/packages/legacy-*/**",
-    "**/tools/vendor-scripts/**",
-    "**/apps/mobile/**"
-  ]
-}
-```
-
-Matching CLAUDE.md files are silently skipped. Patterns follow gitignore-style glob rules. The setting is array-mergeable across scopes: a project-level list sets the team baseline; individual developers add local overrides in `~/.claude/settings.json` without overwriting the project defaults. Managed policy CLAUDE.md files (org-level) cannot be excluded.
-
-**What it won't do.** `claudeMdExcludes` only skips CLAUDE.md configuration files — not source files. Claude can still read and edit any file in an excluded package; it won't load that package's configuration. For true source-file exclusion, add deny rules under `permissions.denyList`. The root-level CLAUDE.md always loads regardless; this setting only affects subdirectory files.
-
-For worktree sessions, `worktree.sparsePaths` pairs with this. When Claude creates a worktree via the Agent tool's `isolation: "worktree"` parameter, git checks out the whole repo by default — a 10 GB monorepo writes all packages. `worktree.sparsePaths` uses git sparse-checkout to write only the directories you list:
-
-```json
-{
-  "worktree": {
-    "sparsePaths": [
-      "apps/api",
-      "packages/shared",
-      "packages/database"
-    ]
-  }
-}
-```
-
-Root-level files (`.claude/`, `package.json`, lockfiles) always come through regardless. This cuts worktree creation from minutes to seconds on large repos.
-
-**Setup for a 100-package monorepo:**
-1. Commit a project `.claude/settings.json` with `claudeMdExcludes` covering legacy, vendored, and unrelated platform packages.
-2. Add `worktree.sparsePaths` with the packages each working team touches. List entries merge across scopes, so individuals can add paths in local settings without affecting teammates.
-3. Keep the root CLAUDE.md focused on cross-cutting conventions — per-package CLAUDE.md files carry the specialized rules, and they load only when Claude works in that directory.
-
-**Sources:** [Large codebases — code.claude.com](https://code.claude.com/docs/en/large-codebases) · [GitHub issue #4904: File filtering configuration request](https://github.com/anthropics/claude-code/issues/4904) · [Large projects guide — claude-code-handbook](https://joeyyu23.github.io/claude-code-handbook/en/book2-advanced/18-large-projects)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your Background Agent Re-Pays Full Input Tokens on Every Turn When Gaps Exceed 5 Minutes — Set "ttl": "1h" on the System Prompt Block]]></title>
-      <link>https://platform.claude.com/docs/en/build-with-claude/prompt-caching</link>
-      <guid isPermaLink="false">2026-11-24-05-prompt-cache-ttl-background-agents-one-hour</guid>
-      <pubDate>Tue, 24 Nov 2026 12:12:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[The default 5-minute prompt cache TTL expires between turns in agents waiting on CI jobs or human review. Set "ttl": "1h" on the system prompt block to stay warm for an hour at 2x write cost.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Agents</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Background agents with inter-turn gaps over 5 minutes silently lose their prompt cache hits — the system prompt re-charges on every turn, paying full input token cost.**
-
-Claude's prompt cache has two TTLs: 5-minute (the default) and 1-hour (opt-in, 2× cache write cost). An interactive chat session almost never hits the 5-minute ceiling. A background agent waiting for a CI pipeline to finish, a human reviewer to sign off, or a batch job to complete often does.
-
-```python
-# default: cache expires 5 minutes after last write
-system = [{"type": "text", "text": your_system_prompt}]
-
-# 1-hour TTL: stays warm across long inter-turn pauses
-system = [
-    {
-        "type": "text",
-        "text": your_system_prompt,     # e.g. 10k tokens of project context
-        "cache_control": {"type": "ephemeral", "ttl": "1h"}
-    }
-]
-response = client.messages.create(
-    model="claude-sonnet-5-5",
-    system=system,
-    messages=messages
-)
-```
-
-**When the 1-hour TTL pays off:** The cache write costs 2× the base input token price. For a 10,000-token system prompt, the break-even is two cache reads per hour. Any agent that runs three or more turns in a session — waiting 10 minutes between each — saves 90% on system prompt tokens from turn two onward. If your agent runs fewer than two turns per hour on average, the 5-minute default stays cheaper.
-
-**Spot a TTL miss:** Check `cache_creation_input_tokens` in the usage block on each turn. If you see a creation charge every turn when you expected hits, the cache expired between turns — the signal to switch to the 1-hour TTL.
-
-**Limit:** The 1-hour TTL only helps when the system prompt stays constant across turns. A system prompt that includes a live timestamp, session ID, or other dynamic context changes every turn regardless of TTL — no TTL prevents that re-write. Keep dynamic values in the `messages` array, not in the cached system block. The 1-hour option is also unavailable on some older Bedrock regions; check the platform docs for regional availability.
-
-**Sources:** [Prompt caching — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) · [Prompt caching in production: patterns that cut API costs — dev.to](https://dev.to/akram_bakhouche/prompt-caching-in-production-the-4-patterns-that-cut-my-anthropic-bill-and-when-not-to-bother-1h5e)]]></content:encoded>
-      </item>
-
+      
+      
+      
+      
       
       
       
