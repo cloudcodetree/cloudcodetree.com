@@ -10,7 +10,129 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 12 Dec 2026 04:07:00 +0000</lastBuildDate>
+    <lastBuildDate>Sat, 12 Dec 2026 12:04:00 +0000</lastBuildDate>
+
+  <item>
+    <title><![CDATA[Your Parallel Subagents Race to Modify the Same Files — Add `isolation: worktree` to the Agent Definition File and Each Run Gets Its Own Branch]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-12-05-subagent-isolation-worktree-frontmatter-git-branch-per-run</link>
+    <guid isPermaLink="false">2026-12-12-05-subagent-isolation-worktree-frontmatter-git-branch-per-run</guid>
+    <pubDate>Sat, 12 Dec 2026 12:04:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Agents</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Add `isolation: worktree` to your .claude/agents/<name>.md frontmatter and Claude Code creates a temporary git branch and working tree per subagent run — parallel agents cannot overwrite each other by construction.]]></description>
+    <content:encoded><![CDATA[**Add `isolation: worktree` to your `.claude/agents/<name>.md` frontmatter and Claude Code creates a temporary git branch and working tree for each subagent run — parallel agents cannot overwrite each other's changes by construction.**
+
+The [CLAUDE.md scope-rules pattern](https://cloudcodetree.com/ai-news/2026-12-10-02-claude-code-subagent-scope-rules-claudemd-prevent-ownership-overlap) works well for agents that respect their role instructions, but it is a constraint the agent can reason its way around when the task demands it. If a test-writer needs a utility function, it may still touch source files. Scope rules are guidance; filesystem isolation is a structural guarantee.
+
+Add a single field to any agent definition file:
+
+```yaml
+---
+name: test-writer
+description: Writes new tests for changed modules
+isolation: worktree
+---
+Your task is to ...
+```
+
+With `isolation: worktree` set, Claude Code:
+
+1. Creates a temporary git worktree branched off the current HEAD before the subagent starts
+2. Runs the entire subagent session inside that worktree
+3. Automatically cleans up the worktree if the agent makes no changes
+
+The agent sees a full copy of the repo but cannot write to the main working tree. Fan out three agents in parallel and each has its own branch — there is no shared filesystem state to race on.
+
+**What you do with the branch after the run:**
+
+The agent commits its changes to the worktree branch; you review and merge (or open a PR). When using `/batch`, this happens automatically per unit. For manual subagent spawns via the `Agent` tool in a workflow script, the result includes the worktree path and branch name.
+
+**When NOT to use it:**
+
+- Read-only reviewer agents should read the live working tree, not a worktree snapshot that may diverge mid-run. Leave `isolation` unset for review-only agents.
+- Agents that need to see each other's uncommitted output cannot use worktrees — the branches are independent checkouts. If Agent A must see Agent B's work before finishing, run them sequentially instead of isolating them.
+
+**Limit:** Each isolated run creates a branch. A 20-agent fan-out leaves 20 branches to review or merge. The plan-review step in `/batch` is the right gate: verify the decomposition scope before committing to that overhead.
+
+**Sources:** [Claude Code subagents — code.claude.com](https://code.claude.com/docs/en/subagents) · [Worktrees in Claude Code — code.claude.com](https://code.claude.com/docs/en/worktrees) · [Git worktrees in Claude Code agents — betterstack.com](https://betterstack.com/community/guides/ai/git-worktrees-claude/)]]></content:encoded>
+  </item>
+
+  <item>
+    <title><![CDATA[Your Agent Always Hits the Same OpenRouter Provider — Add `models[]` for Per-Model Fallback and `provider.sort` to Route by Price or Throughput]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-12-06-openrouter-models-array-provider-sort-price-fallback-python</link>
+    <guid isPermaLink="false">2026-12-12-06-openrouter-models-array-provider-sort-price-fallback-python</guid>
+    <pubDate>Sat, 12 Dec 2026 12:03:00 +0000</pubDate>
+    <dc:creator>Chris Harper</dc:creator>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>LLM</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[OpenRouter defaults to load-balanced provider selection. Two extra_body fields give you explicit control: provider.sort routes cheapest or fastest, models[] adds automatic per-model fallback on failure.]]></description>
+    <content:encoded><![CDATA[**What you'll be able to do after this:** configure OpenRouter to route calls to the cheapest or fastest available provider, with automatic fallback to a different model when the first fails.
+
+By default, OpenRouter picks a provider using its own load-balancing algorithm. That works until a provider rate-limits you or spikes in latency — at which point your agent stalls silently with no fallback. Two `extra_body` fields fix this.
+
+**Route by price — `provider.sort`**
+
+```python
+from openai import OpenAI
+import os
+
+client = OpenAI(
+    base_url="https://openrouter.ai/api/v1",
+    api_key=os.environ["OPENROUTER_API_KEY"],
+)
+
+response = client.chat.completions.create(
+    model="anthropic/claude-sonnet-4-5",
+    messages=[{"role": "user", "content": "summarize this doc"}],
+    extra_body={
+        "provider": {
+            "sort": "price"        # cheapest provider for this model
+            # "sort": "throughput"  # highest tokens/s
+            # "sort": "latency"     # lowest time-to-first-token
+        }
+    },
+)
+```
+
+Setting `sort` disables load balancing and routes to the single cheapest (or fastest) available provider. Per OpenRouter's documentation, this is deterministic: the same provider wins until it goes offline.
+
+**Add a fallback model — `models[]`**
+
+```python
+response = client.chat.completions.create(
+    model="anthropic/claude-sonnet-4-5",
+    messages=[{"role": "user", "content": "explain residual connections"}],
+    extra_body={
+        "models": [
+            "anthropic/claude-sonnet-4-5",
+            "openai/gpt-4o",
+            "meta-llama/llama-3.3-70b-instruct",
+        ]
+    },
+)
+```
+
+OpenRouter tries the first model; on any error (rate limit, downtime, context-length violation, content moderation) it moves to the next. The response includes an `x-openrouter-model` header so you can log which model was actually used.
+
+**`:nitro` and `:floor` shorthand**
+
+Appending `:nitro` to a model ID is shorthand for `sort: throughput` plus enabling priority-tier endpoints — per OpenRouter's own announcement, those bill at a separate rate, so `:nitro` can cost *more* than the base model price. `:floor` is the opposite: `sort: price` plus flex-tier endpoints, which accept lower-priority requests and may queue during peak load.
+
+**Limits to know before committing:**
+
+- Fallback triggers on **error only** — not on response quality. If the primary model returns a hallucinated answer, `models[]` does not help; you still need output validation in your own code.
+- Combining `sort` and `models[]` in the same request is not documented as supported — test against the OpenRouter playground before shipping, because it may silently ignore one field.
+- Both fields are `extra_body` extensions. Code that strips `extra_body` falls back to default load-balanced routing without warning.
+
+**Sources:** [Provider routing — openrouter.ai/docs](https://openrouter.ai/docs/features/provider-routing) · [Model fallbacks — openrouter.ai/docs](https://openrouter.ai/docs/guides/routing/model-fallbacks.md) · [OpenRouter API tutorial — datacamp.com](https://www.datacamp.com/tutorial/openrouter)]]></content:encoded>
+  </item>
 
   <item>
     <title><![CDATA[Your Claude Design Bundle Tells Claude Code What to Build, Not What to Modify — Add a Target-File Section or It Creates a New Component Beside the One You're Redesigning]]></title>
@@ -6485,107 +6607,8 @@ Omit `"type": "http"` and Claude Code treats the entry as a stdio config and nev
 **Sources:** [Claude Code MCP docs — code.claude.com](https://code.claude.com/docs/en/mcp) · [Remote MCP support in Claude Code — claude.com/blog](https://claude.com/blog/claude-code-remote-mcp) · [Claude Code OAuth deep dive — dev.to](https://dev.to/emblemai/claude-code-oauth-deep-dive-how-emblemais-mcp-server-handles-auth-e29)]]></content:encoded>
       </item>
 
-      <item>
-      <title><![CDATA[Your Existing Component Has State, Props, and Variants You'd Have to Reconstruct — Pull the Design System Into Claude Design First So Redesigns Start From Reality]]></title>
-      <link>https://claude.com/blog/claude-design-stays-on-brand-for-daily-work</link>
-      <guid isPermaLink="false">2026-11-25-04-design-sync-code-to-claude-design-reverse-round-trip</guid>
-      <pubDate>Wed, 25 Nov 2026 04:06:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Run /design-sync in Claude Code before opening Claude Design and your redesign canvas starts from your actual components, tokens, and variants — not the tool's placeholder defaults.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Design</category>
-      <category>Claude Design</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Run `/design-sync` in a Claude Code session before opening Claude Design, and your redesign canvas starts from your actual components, tokens, and variants — not the tool's placeholder defaults.**
-
-The more common workflow is Claude Design → Claude Code: sketch something in the design tool, export it, integrate it. The reverse direction is less discussed but often more useful: you have a component in production and you want to explore redesign options before committing implementation time.
-
-The problem without `/design-sync` is that Claude Design doesn't know about your design system. It generates something that works visually but uses generic default typography, placeholder spacing, and made-up color values — none of which match your tokens. You end up spending a cleanup pass in Claude Code after every iteration.
-
-**The workflow:**
-
-1. In a Claude Code session in your repo, run:
-   ```
-   /design-sync
-   ```
-   This reads your design system from the codebase (tokens, component definitions, Tailwind config, MUI theme, or CSS custom properties) and pushes them to Claude Design.
-
-2. Open Claude Design. Your tokens and component variants now appear as the starting context.
-
-3. Describe the redesign — layout changes, information hierarchy, mobile/desktop behavior. Claude Design now generates from your palette and your spacing scale, not generic defaults.
-
-4. Export the redesign. Claude Code receives the export and applies it to the specific component, with existing props, state handling, and test coverage preserved.
-
-**What gets lost in the reverse direction** (the limitation to plan for): the component's behavioral complexity doesn't transfer. Event handlers, complex state machines, and async data patterns don't appear in the design surface. The exported layout is accurate; the logic is not. Plan for Claude Code to reconcile the new layout against the existing component implementation, not paste-replace it.
-
-**When to skip it and stay in Claude Code:** if the change is purely behavioral (swapping a sort order, changing an API call), or if it's a one-line style change (a color swap, a padding bump), the round-trip overhead isn't worth it. The design tool earns its overhead when you're deciding among three different layout directions and want to see them all before writing any code.
-
-**Sources:** [Anthropic: Claude Design now stays on brand for daily work](https://claude.com/blog/claude-design-stays-on-brand-for-daily-work) · [VentureBeat: Anthropic ships Claude Design overhaul with code round-trips](https://venturebeat.com/technology/anthropic-ships-major-claude-design-overhaul-with-design-system-imports-code-round-trips-and-a-fix-for-its-token-burning-problem) · [Practitioner review: Claude Design tested on a real project](https://ice-ice-bear.github.io/posts/2026-04-22-claude-design/)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your Claude Code Agent Writes Files Without Running Anything After — a PostToolUse Hook Lints and Formats Automatically on Every Edit]]></title>
-      <link>https://code.claude.com/docs/en/hooks</link>
-      <guid isPermaLink="false">2026-11-25-02-claude-code-posttooluse-hook-auto-lint-format-after-edit</guid>
-      <pubDate>Wed, 25 Nov 2026 04:05:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[PostToolUse fires after every Edit or Write tool call. A shell hook runs your formatter on the changed file and surfaces lint failures back to Claude without blocking the tool call.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**PostToolUse fires after every Edit or Write tool call. A shell hook runs your formatter on the changed file and surfaces lint failures back to Claude without blocking the tool call.**
-
-Claude Code's hook system has three events: `PreToolUse` (fires before, can block), `Stop` (fires at session end, can block with exit 2), and `PostToolUse` (fires after every matching tool call, can't block but its stdout returns to Claude's context). PostToolUse is the right place for per-edit feedback loops — format, lint, run the file's affected tests.
-
-**Wire it in `.claude/settings.json`:**
-
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash .claude/hooks/post-edit.sh"
-          }
-        ]
-      }
-    ]
-  }
-}
-```
-
-**`.claude/hooks/post-edit.sh`:**
-
-```bash
-#!/bin/bash
-# Claude Code writes tool context as JSON to stdin
-FILE=$(cat | jq -r '.tool_input.file_path // empty')
-[ -z "$FILE" ] || [ ! -f "$FILE" ] && exit 0
-
-# Format in place (suppress output — just apply)
-npx prettier --write "$FILE" > /dev/null 2>&1 || true
-
-# Lint and report failures — stdout goes back to Claude's context
-npx eslint "$FILE" --format compact --no-error-on-unmatched-pattern
-```
-
-Claude Code writes a JSON payload to the hook's stdin. The key fields for file tools are `tool_input.file_path` (the file being written) and `tool_name` (e.g., `Edit`). For Bash calls, the relevant field is `tool_input.command`. The payload also carries `tool_response` (the tool's result), `session_id`, and `cwd`.
-
-**Key difference from PreToolUse:** PreToolUse fires before the edit — the file doesn't have its new content yet. PostToolUse fires after, so the file is already written and lintable.
-
-**Key difference from the Stop hook:** Stop fires once at session end. PostToolUse fires after every Edit or Write in the session — it's for per-operation feedback, not a final gate.
-
-**Limits:** PostToolUse runs synchronously before Claude sees the next turn. A formatter that takes 300 ms on each call is noticeable across a long editing session. Keep the script fast: lint only the changed file, not the whole project. If you need a heavier check (a full test suite or type-check pass), put it in the Stop hook instead, where it runs once.
-
-**Sources:** [Claude Code hooks docs](https://code.claude.com/docs/en/hooks) · [Hook stdin schema (pablolion.github.io)](https://pablolion.github.io/claude-hookwatch/reference/hook-stdin-schema.html) · [Claude Code Hooks as Automated Quality Gates (Understanding Data)](https://understandingdata.com/posts/claude-code-hooks-quality-gates/)]]></content:encoded>
-      </item>
-
+      
+      
       
       
       
