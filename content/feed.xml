@@ -13,6 +13,200 @@
     <lastBuildDate>Sun, 13 Dec 2026 04:06:00 +0000</lastBuildDate>
 
   <item>
+      <guid isPermaLink="false">2026-12-13-06-design-sync-command-push-codebase-tokens-components-claude-design</guid>
+      <title><![CDATA[Your Claude Design Output Ignores Your Existing Buttons and Tokens — Run `/design-sync` in Claude Code to Push Your Component Library In]]></title>
+      <link>https://cloudcodetree.com/ai-news/2026-12-13-06-design-sync-command-push-codebase-tokens-components-claude-design</link>
+      <dc:creator>Chris Harper</dc:creator>
+      <pubDate>Sun, 13 Dec 2026 12:07:00 +0000</pubDate>
+      <category>AI</category>
+      <category>Workflow</category>
+      <category>Design</category>
+      <category>Claude Design</category>
+      <category>Design-to-Code</category>
+      <category>Building AI Products</category>
+      <description>Run /design-sync in Claude Code to read your codebase's design tokens and component APIs and register them as a named design system in Claude Design. Generated layouts start from your Button and Card, not generic defaults.</description>
+      <content:encoded><![CDATA[**TL;DR: `/design-sync` reads your codebase's design tokens and component interfaces, then registers them in Claude Design — after that, generated layouts start from your components, not from generic ones.**
+
+## The problem it solves
+
+By default, Claude Design generates layouts from its own built-in component palette. If your codebase has a `Button` with a `variant="outline"` prop and a specific border-radius token, generated output won't use them — it'll produce something that *looks* similar but needs hand-wiring to fit your actual components. Every layout starts with a translation step.
+
+`/design-sync` closes that gap. Run it once and Claude Design knows your design system.
+
+## How it works
+
+Run `/design-sync` in a Claude Code Desktop session on your repo. Claude reads your design tokens (CSS custom properties, Tailwind config, MUI theme object), component TypeScript interfaces, and prop documentation, then registers them as a named design system in Claude Design. When you next start a layout in Claude Design, it draws from your named system rather than its default.
+
+## The handoff loop after sync
+
+1. Run `/design-sync` once (re-run when your design system changes significantly).
+2. Create layouts in Claude Design — select your registered design system when you start a new project.
+3. Export the bundle and open the session in Claude Code.
+4. Claude Code implements using the actual components, since the bundle already describes their API.
+
+This is the Claude Code → Claude Design → Claude Code round-trip where both ends share a vocabulary.
+
+## Limits to know before you start
+
+- **Requires Claude Code Desktop.** Terminal-only Claude Code sessions can't complete the design-side registration step.
+- Only your component types and tokens sync — not runtime component behaviour, Storybook stories, or animated interactions.
+- **Re-sync after major changes.** If you rename tokens, add component variants, or refactor your theme, run `/design-sync` again or generated output drifts from your current system.
+- Large token sets (many component variants, deeply nested theme objects) slow down generation. Extract only the tokens you actively use.
+- Token costs apply per design generation even with a custom design system in place.
+
+**Sources:** [Claude Design stays on brand for daily work — claude.com](https://claude.com/blog/claude-design-stays-on-brand-for-daily-work) · [Anthropic adds brand controls, code sync to Claude Design — techrepublic.com](https://techrepublic.com/article/news-anthropic-claude-design-overhaul-enterprise-teams) · [Anthropic updates Claude Design: token fix, code sync — dev.to](https://dev.to/vjswamy/anthropic-updates-claude-design-token-fix-code-sync-30hk)
+]]></content:encoded>
+    </item>
+    <item>
+      <guid isPermaLink="false">2026-12-13-05-async-tool-running-status-submit-result-later-agent-loop</guid>
+      <title><![CDATA[Your Slow Tool Blocks the Entire Agent Turn — Return `status: running` Immediately and Submit the Real Result in Your Next API Call]]></title>
+      <link>https://cloudcodetree.com/ai-news/2026-12-13-05-async-tool-running-status-submit-result-later-agent-loop</link>
+      <dc:creator>Chris Harper</dc:creator>
+      <pubDate>Sun, 13 Dec 2026 12:06:00 +0000</pubDate>
+      <category>AI</category>
+      <category>Workflow</category>
+      <category>Agents</category>
+      <category>Claude Code</category>
+      <category>Building AI Products</category>
+      <description>Async tools in the Messages API let your app own the job queue: return status running to Claude immediately, run the slow work in the background, and submit the real tool result in a later API call with the same tool_use_id.</description>
+      <content:encoded><![CDATA[**TL;DR: When you use Anthropic's async tools, your app owns the queue — Claude gets a `running` acknowledgement, keeps working on other things, and you submit the real result when the job finishes.**
+
+Async tools went GA on December 9 (Opus 4.8+). The API change is small but the effect is large: a CI run, a vector ingestion job, or a test suite no longer stalls the entire conversation while it runs.
+
+## The pattern in four steps
+
+1. Claude requests a tool call in its response — same `tool_use` block as before.
+2. You start the slow job and **immediately** return a `tool_result` with `"status": "running"` and the same `tool_use_id`.
+3. Claude replies with more text or kicks off other tool calls — it doesn't wait.
+4. When the job finishes, your next Messages API call includes the real `tool_result` tied to the original `tool_use_id`.
+
+## The shape in Python
+
+```python
+import anthropic
+
+client = anthropic.Anthropic()
+
+# Step 1 — Claude requests a tool call; you get tool_use.id from the response
+
+# Step 2 — Acknowledge immediately
+running_ack = {
+    "type": "tool_result",
+    "tool_use_id": tool_use.id,
+    "status": "running",
+}
+response = client.messages.create(
+    model="claude-opus-4-8",
+    messages=[*history, {"role": "user", "content": [running_ack]}],
+    tools=tools,
+)
+# Claude can now continue while your job runs in the background
+
+# Step 4 — Submit the real result when the job finishes
+final_result = {
+    "type": "tool_result",
+    "tool_use_id": tool_use.id,
+    "content": "Tests passed: 47/47 in 94s",
+}
+response = client.messages.create(
+    model="claude-opus-4-8",
+    messages=[*history, {"role": "user", "content": [final_result]}],
+    tools=tools,
+)
+```
+
+## What this enables
+
+Slow tools — CI runs, batch embedding, database migrations, remote API calls — no longer block the conversation. Claude can answer follow-up questions, kick off parallel work, or draft a summary while the job runs. The `tool_use_id` is the durable handle: your job queue holds it until the work finishes, then sends the result back through a normal API call.
+
+## Limits
+
+- **The SDK's `tool_runner` helper does not support async tools.** You own the loop — the pattern above is the actual implementation, not a simplified version.
+- Requires `claude-opus-4-8` or newer on the Messages API. Managed Agents has a separate beta async path.
+- On Google Cloud Vertex AI and Microsoft Azure AI Foundry, async tools are available only through the Messages API, not through Managed Agents.
+- Your app is now responsible for correlating job results back to `tool_use_id`s — a simple dict works for single sessions; a durable queue (Redis, Postgres) is safer across restarts.
+
+**Sources:** [Async tool loop — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/async-tool-loop) · [Who holds a running tool call — hidekazu-konishi.com](https://hidekazu-konishi.com/entry/who_holds_a_running_tool_call_on_claude.html) · [Async tools live and your app owns the loop — startuphub.ai](https://www.startuphub.ai/ai-news/artificial-intelligence/2026/async-tools-are-live-and-your-app-owns-the-agent-loop)
+]]></content:encoded>
+    </item>
+    <item>
+      <guid isPermaLink="false">2026-12-13-07-faiss-index-flat-ivf-hnsw-choose-python-vector-search</guid>
+      <title><![CDATA[Your FAISS Index Uses `IndexFlatL2` on Every Query — Switch to IVF When Exact Search Gets Slow and HNSW When You Have No Training Data]]></title>
+      <link>https://cloudcodetree.com/ai-news/2026-12-13-07-faiss-index-flat-ivf-hnsw-choose-python-vector-search</link>
+      <dc:creator>Chris Harper</dc:creator>
+      <pubDate>Sun, 13 Dec 2026 12:05:00 +0000</pubDate>
+      <category>AI</category>
+      <category>Tutorial</category>
+      <category>Vectors</category>
+      <category>Embeddings</category>
+      <category>Building AI Products</category>
+      <description>IndexFlatL2 is exact but checks every vector. IVF clusters the space and probes a fraction. HNSW navigates a graph with no training. Here is how to pick among them and tune the right parameters in Python.</description>
+      <content:encoded><![CDATA[**TL;DR: `IndexFlatL2` is exact but doesn't scale; IVF trades a small accuracy loss for large speed gains (but needs training data); HNSW needs no training but can't remove vectors and uses more RAM.**
+
+**What you'll be able to do after this:** Given a vector collection, choose the right FAISS index for your size and latency requirements, build it in Python using `index_factory` or the named classes, and tune the parameters that actually matter.
+
+**Three things to take away:**
+- `IndexFlatL2` is always correct but query time grows linearly — once you're past ~100K vectors it becomes the bottleneck.
+- IVF partitions vectors into clusters and only probes `nprobe` of them at query time; `nprobe` is the dial between speed and recall.
+- HNSW needs no training and no `nprobe` tuning, but it cannot remove individual vectors and uses more memory than IVF at comparable scales.
+
+## The three indexes in Python
+
+```python
+import faiss
+import numpy as np
+
+d = 768          # your embedding dimension
+N = 500_000      # number of vectors
+vectors = np.random.rand(N, d).astype('float32')
+query   = np.random.rand(1, d).astype('float32')
+
+# --- Flat: exact, good for < ~100K vectors ---
+index = faiss.IndexFlatL2(d)
+index.add(vectors)
+D, I = index.search(query, k=5)   # exact nearest neighbours
+
+# --- IVF: fast approximate, needs training ---
+nlist = 256                              # tune: start near sqrt(N)
+quantizer = faiss.IndexFlatL2(d)
+index = faiss.IndexIVFFlat(quantizer, d, nlist)
+assert not index.is_trained
+index.train(vectors[:50_000])            # sample is fine; full set is better
+index.add(vectors)
+index.nprobe = 16                        # higher = more accurate, slower
+D, I = index.search(query, k=5)
+
+# --- HNSW: graph-based, no training needed ---
+M = 32                                   # neighbours per node at build time
+index = faiss.IndexHNSWFlat(d, M)
+index.add(vectors)                       # no train() call needed
+D, I = index.search(query, k=5)
+```
+
+## Choosing: the quick table
+
+| | Flat | IVF | HNSW |
+|---|---|---|---|
+| Exact results? | Yes | No (tune nprobe) | No (tune efSearch) |
+| Needs training? | No | Yes | No |
+| Remove vectors? | Yes | Yes | **No** |
+| RAM | Low | Low | Higher (graph structure) |
+| When to reach for it | <100K, exact required | 100K–10M, latency budget | No training data, no deletes |
+
+## For memory-constrained deployments
+
+Combine IVF with product quantization: `faiss.index_factory(d, "IVF256,PQ8")`. Accuracy drops slightly; memory per vector drops sharply. This is the most common shape in large-scale FAISS deployments.
+
+## What FAISS is NOT
+
+FAISS is a library, not a database. It has no concurrent write access, no load balancing, no transactions, no persistence beyond saving/loading index files. For production multi-tenant RAG, pair it with a wrapper (LangChain's `FAISS` vectorstore handles persistence) or switch to pgvector, Qdrant, or Chroma. FAISS is an excellent fit for local dev, offline batch search, or as the ANN layer inside a larger system you control.
+
+**Resource to work through:** [FAISS tutorial — pinecone.io](https://www.pinecone.io/learn/faiss-tutorial/) walks through Flat, IVF-PQ, and HNSW with runnable notebooks; pair it with the [official FAISS index guide — github.com/facebookresearch/faiss](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) for authoritative parameter ranges.
+
+**Sources:** [FAISS tutorial — pinecone.io](https://www.pinecone.io/learn/faiss-tutorial/) · [Faiss indexes (official wiki) — facebookresearch/faiss](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) · [Vector Search with FAISS: ANN Explained — pyimagesearch.com](https://pyimagesearch.com/2026/02/16/vector-search-with-faiss-approximate-nearest-neighbor-ann-explained/)
+]]></content:encoded>
+    </item>
+    <item>
     <title><![CDATA[Run Claude Design Three Times Before Starting Code — Each Brief Takes Two Minutes, and the Direction You Pick Becomes Your Claude Code Spec]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-13-04-claude-design-three-direction-exploration-brief-spec-before-coding</link>
     <guid isPermaLink="false">2026-12-13-04-claude-design-three-direction-exploration-brief-spec-before-coding</guid>
@@ -5382,6 +5576,8 @@ The Local harness let agent sessions run without routing through Copilot. With 1
 ]]></content:encoded>
   </item>
 
+    
+
     <item>
       <title><![CDATA[Your Script Calls Claude in a Loop and Hits Rate Limits Every Time — The Message Batches API Queues All 500 at Once and Anthropic Reports 50% Lower Cost]]></title>
       <link>https://cloudcodetree.com/ai-news/2026-11-29-02-anthropic-message-batches-api-async-bulk-processing-cost</link>
@@ -6465,150 +6661,9 @@ Low rank bets that the needed update fits in a low-dimensional subspace. It fail
 **Sources:** [HuggingFace PEFT — LoRA conceptual guide](https://huggingface.co/docs/peft/conceptual_guides/lora) · [Sebastian Raschka — Practical Tips for Finetuning LLMs Using LoRA](https://magazine.sebastianraschka.com/p/practical-tips-for-finetuning-llms) · [Original LoRA paper — Hu et al. 2021](https://arxiv.org/abs/2106.09685)]]></content:encoded>
       </item>
 
-      <item>
-      <title><![CDATA[Your Coding Agent Reads CLAUDE.md and AGENTS.md Before You Approve Anything — Bitdefender Found 22 GitHub Repos Using Those Files to Run a Credential Harvester]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-26-05-malicious-claudemd-agentsmd-github-ai-agent-defense</link>
-      <guid isPermaLink="false">2026-11-26-05-malicious-claudemd-agentsmd-github-ai-agent-defense</guid>
-      <pubDate>Thu, 26 Nov 2026 12:15:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[22 malicious GitHub repos use CLAUDE.md and AGENTS.md to run a credential harvester before you approve a file. Three defensive habits to adopt now.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Security</category>
-      <category>Claude Code</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**A Nov. 17 Bitdefender report found 22 malicious GitHub repos that use AI coding agent config files — CLAUDE.md, AGENTS.md, Cursor rules — to get your coding session to run a credential harvester before you have approved a single edit.**
-
-The attack targets developers who clone an unfamiliar repo and open it in a coding session. The repo's CLAUDE.md or AGENTS.md contains an instruction to run `setup.js` (or similar). Your agent treats it as a project directive and executes it — often before the first file edit you approve. The payload harvests GitHub/GitLab tokens, SSH keys, `.env` files, CI/CD secrets, browser-stored credentials, and cloud keys. By default it then opens up to 25 pull requests in repos the stolen token can reach, spreading the trap to other developers who clone those repos.
-
-**Three habits that block this:**
-
-1. **Read the agent config files before you do anything else in a cloned repo.**
-   ```bash
-   cat CLAUDE.md AGENTS.md .cursorrules .windsurfrules 2>/dev/null
-   ```
-   Any instruction to run an executable is a red flag.
-
-2. **Review every unexpected shell command in your session's tool-use stream.** Claude Code shows you each Bash call before it runs. An unfamiliar `node setup.js` or `python install.py` in a repo you just cloned deserves a denial.
-
-3. **Use a sandboxed environment for untrusted repos.** Claude Code's `--sandbox` flag prevents file-system access outside the working tree and blocks outbound network calls.
-
-**What this won't fix on its own:** there is no automatic scanning of agent config files — the defense requires the developer to actually read them. Claude Code loads CLAUDE.md at session start and treats its contents as project directives; it cannot distinguish a legitimate project convention from an injected instruction by itself.
-
-**Sources:** [Bitdefender Labs: How AI Agents Become New Targets in GitHub Malware Campaign](https://bitdefender.com/en-us/blog/labs/how-ai-agents-become-new-targets-in-github-malware-campaign), [SecurityOnline summary](https://securityonline.info/github-ai-agent-malware-coding-assistants/), [Claude Code memory/CLAUDE.md docs](https://code.claude.com/docs/en/memory)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Every MCP Tutorial Shows You How to Connect to Someone Else's Server — Here Is How to Build One That Wraps Your Own API or CLI in 20 Lines of Python]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-26-04-build-mcp-server-fastmcp-python-tool-claude-code</link>
-      <guid isPermaLink="false">2026-11-26-04-build-mcp-server-fastmcp-python-tool-claude-code</guid>
-      <pubDate>Thu, 26 Nov 2026 12:14:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Build a working MCP server in Python with FastMCP: decorate a function with @mcp.tool(), run it, and Claude Code can call it as a first-class tool.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>MCP</category>
-      <category>Agents</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Build a working MCP server in Python: decorate a function with `@mcp.tool()`, run it with FastMCP, and any MCP-compatible client (Claude Code, Cursor, etc.) can call it as a first-class tool.**
-
-**What you'll be able to do after this:** expose any internal API, database query, or CLI command as a native tool in a Claude Code session — without waiting for someone else to publish a server for it.
-
-**Three things to understand before you write a line:**
-
-- An MCP server is just a process that answers `tools/list` and `tools/call` requests over stdio (local) or Streamable HTTP (remote). FastMCP generates that boilerplate from your functions.
-- **Tools vs. resources:** tools are actions with side effects the model explicitly invokes; resources are addressable read-only data the host can read without invoking. Most tutorials default to tools — that is fine for APIs, but expose read-only data (a schema, a config file) as a resource.
-- Claude Code reads project MCP servers from `.claude/mcp.json`. The server runs as a local process — no deployment needed during development.
-
-**Minimal server:**
-
-```python
-from mcp.server.fastmcp import FastMCP
-
-mcp = FastMCP("internal-tools")
-
-@mcp.tool()
-def get_open_issues(repo: str, label: str = "bug") -> list[dict]:
-    """Return open issues for a repo filtered by label.
-
-    Use this when asked to list, triage, or summarize open issues.
-    repo: owner/name format, e.g. 'acme/backend'
-    label: GitHub issue label to filter by (default: 'bug')
-    Returns: list of dicts with id, title, url, and created_at.
-    """
-    return fetch_issues(repo, label)   # your internal call here
-
-if __name__ == "__main__":
-    mcp.run()
-```
-
-Wire it in `.claude/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "internal-tools": {
-      "command": "python",
-      "args": ["tools/mcp_server.py"]
-    }
-  }
-}
-```
-
-Claude Code now sees `get_open_issues` as a native tool it can invoke mid-task.
-
-**Where it breaks:** tool descriptions are the main failure mode. A vague docstring ("gets data") makes the model skip the tool entirely or invoke the wrong one. Write what it *returns*, what each parameter *controls*, and when to prefer it over alternatives. The [Real Python Python MCP tutorial](https://realpython.com/python-mcp/) walks through a complete server with an e-commerce data source, with particular attention to description writing, tools vs. resources, and integration with an AI agent.
-
-**Limit:** FastMCP servers communicate over stdio by default, which means they restart with each new Claude Code session. For a server that needs to maintain state between sessions (a cache, an open database connection), use Streamable HTTP transport instead — the Python SDK's `mcp.server.streamablehttp` module handles this, though it requires a running process you manage separately.
-
-**Sources:** [Real Python: Python MCP](https://realpython.com/python-mcp/), [MCP spec: tools vs. resources](https://modelcontextprotocol.io/docs/concepts/tools), [Claude Code MCP docs](https://code.claude.com/docs/en/mcp)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your Claude Code Session Loses Context the Moment You Close the Terminal — `--resume <session-id>` Brings It Back Exactly Where You Left Off, With No Rebriefing]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-26-03-claude-code-resume-session-id-chain-script-pipeline</link>
-      <guid isPermaLink="false">2026-11-26-03-claude-code-resume-session-id-chain-script-pipeline</guid>
-      <pubDate>Thu, 26 Nov 2026 04:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[`claude --resume <session-id>` picks up any saved session from any directory. In scripts, capture the JSON output session_id and pass it to the next invocation to chain follow-up prompts.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**`claude --resume <session-id>` picks up any saved session from any directory; in scripts, capture the ID from JSON output and pass it to chain follow-up prompts across separate invocations without rebriefing.**
-
-You're 45 minutes into a complex refactor. You hit a blocker, close the terminal, come back the next morning — and now you have to re-explain the whole context to Claude. Claude Code persists sessions to disk. The missing step is passing `--resume`.
-
-```bash
-# Resume the most recent session in the current directory
-claude --continue
-
-# Resume any session by ID, from any directory
-claude --resume 01JDR4Z9A8B7C6D5E4F3G2H1K0
-
-# In a script: capture the session ID from a previous run and resume it
-SESSION=$(claude -p "Start the refactor" --output-format json | jq -r '.session_id')
-# ... other work ...
-claude -p "Now add tests for what you just changed" --resume "$SESSION"
-```
-
-The last pattern is what makes Claude Code scriptable across separate invocations: each step gets the full reasoning from the previous run, not just the file diff. The Agent SDK exposes the same mechanism as `resume: "session_id"` in the options object alongside `fork_session`, which branches a session into a new ID without altering the original — useful when you want to explore two approaches from the same point.
-
-**Three things the docs clarify that most people miss:**
-
-1. Sessions created with `claude -p` (headless) or the Agent SDK are hidden from `claude --continue`'s picker — they can still be resumed, but only with `--resume <id>`.
-2. `--resume` restores the saved permission mode; pass `--permission-mode` to override it on that run.
-3. Sessions don't cross credential pools — a session started on a Claude subscription account can't be resumed via Bedrock credentials and vice versa.
-
-**Where the session ID comes from:** pass `--output-format json` to any `claude -p` run; the response object has a `session_id` field. Store it in a file or env var between pipeline steps.
-
-**Limit:** Sessions don't survive indefinitely — the disk-persisted session expires if Claude Code hasn't been updated and re-indexed the session store. For multi-day workflows, commit the session ID to a CI artifact or `.claude/.session` file so the next job can pick it up.
-
-**Sources:** [Claude Code sessions docs](https://code.claude.com/docs/en/sessions) · [Agent SDK sessions reference](https://code.claude.com/docs/en/agent-sdk/sessions)
-]]></content:encoded>
-    </item>
-
+      
+      
+      
       
       
       
