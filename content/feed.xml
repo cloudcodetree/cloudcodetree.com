@@ -10,7 +10,68 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 14 Dec 2026 12:12:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 20:06:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-14-08-claude-code-background-agents-worktree-isolation</guid>
+    <title><![CDATA[Your Background Claude Code Agents Share a Working Directory by Default — Enable Worktree Isolation and Each Gets Its Own Branch]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-14-08-claude-code-background-agents-worktree-isolation</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 14 Dec 2026 20:06:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Claude Code v2.1.198+ automatically isolates each background session in its own git worktree under .claude/worktrees/ — parallel agents work on separate branches and stop clobbering each other's changes.]]></description>
+    <content:encoded><![CDATA[**TL;DR: Claude Code v2.1.198+ automatically moves each background session into a separate git worktree so parallel agents write to separate branches — with one real limit: a worktree isolates files but not git-level write access.**
+
+When you run multiple agents in the background, they each get a copy of the working tree under `.claude/worktrees/<session-id>/`, branched from your default branch. Their file changes don't conflict mid-flight; the parent session merges, reviews, or discards each branch when it's done.
+
+**How to use it:**
+
+Background isolation is **on by default**. You can opt out in `.claude/settings.json`:
+```json
+{
+  "worktree": { "bgIsolation": "none" }
+}
+```
+
+For custom subagents, add `isolation: "worktree"` to the agent definition's frontmatter. If the agent makes no changes, the worktree is cleaned up automatically — the branch never shows up in `git branch -a` unless it committed something.
+
+From the CLI, `claude --bg --worktree` starts a background session in a worktree directly.
+
+**A real limit — this is not a security sandbox.**
+
+All worktrees in a git repo share the same `.git/` directory. That means a compromised or malicious agent running in a worktree can write to `.git/hooks/` and plant a hook that executes with your parent repo's permissions when you do a `git commit` or `git push` back in the main tree. File isolation? Yes. Trust boundary? No.
+
+Practical takeaway: worktree isolation is a great organizational tool for keeping parallel agents' changes separate until you decide what to merge. It's not a reason to trust code or tools you wouldn't otherwise trust.
+
+**Sources:** [Claude Code docs — Worktrees](https://code.claude.com/docs/en/worktrees), [Claude Code docs — Sub-agents](https://code.claude.com/docs/en/sub-agents), [Towards Data Science: AI Agents Need Their Own Desk — And Git Worktrees Give It](https://towardsdatascience.com/ai-agents-need-their-own-desk-and-git-worktrees-give-it-one/)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <guid isPermaLink="false">2026-12-14-07-auto-model-router-claude-enterprise-beta</guid>
+    <title><![CDATA[Claude Enterprise Launches Auto Model Routing in Beta — the Router Picks Haiku, Sonnet, or Opus Per Chat and the Logic Is a Black Box]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-14-07-auto-model-router-claude-enterprise-beta</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 14 Dec 2026 20:05:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>LLM</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Anthropic's public beta for Enterprise auto model routing launched Dec 14: an admin toggle routes each chat to Haiku 5.5, Sonnet 5.5, or Opus 5.5 by complexity — billing is at the selected model's rate.]]></description>
+    <content:encoded><![CDATA[**TL;DR: Enterprise admins can now enable automatic model routing per chat — complexity determines which model answers, billed at that model's standard rate, and the routing logic is undocumented and not tunable.**
+
+Anthropic moved the feature to public beta on December 14. When an org admin enables "Auto" in Claude Enterprise settings, the first message in each chat determines the model: simpler requests route to Haiku 5.5, most professional work to Sonnet 5.5, and complex coding or strategy tasks to Opus 5.5. Once a model is selected for a conversation, it stays there for the session — this preserves the prompt cache and avoids mid-conversation model switching.
+
+**What you can't control.** Anthropic hasn't published the routing classifier or thresholds, so you can't inspect which category your chats land in or adjust the boundaries. The feature applies to the unified Claude.ai chat interface only — Claude Code sessions are not affected and always use whatever model is configured explicitly.
+
+**Why it matters for engineers in Enterprise orgs:** if your workspace fields a wide range of request types — quick lookups alongside deep coding sessions — this can lower average cost without per-session model switching. The tradeoff is opacity: you don't know which model handled a security-sensitive or business-critical chat until you check the conversation's metadata.
+
+**Sources:** [Claude changelog](https://claude.com/changelog/auto-model-router-beta), [Dataconomy](https://dataconomy.com/2026/12/09/anthropic-tests-auto-router-for-claude-enterprise-chats/), [AI-TLDR](https://ai-tldr.dev/releases/anthropic-claude-enterprise-model-router/)
+]]></content:encoded>
+  </item>
 
   <item>
     <guid isPermaLink="false">2026-12-14-06-mcp-tool-poisoning-pretooluse-hook-audit-call-signatures</guid>
@@ -6463,116 +6524,8 @@ training_args = TrainingArguments(
 **Sources:** [Efficient training on a single GPU — HuggingFace docs](https://huggingface.co/docs/transformers/en/perf_train_gpu_one) · [Gradient accumulation in LLM fine-tuning — Sebastian Raschka](https://sebastianraschka.com/blog/2023/llm-grad-accumulation.html)]]></content:encoded>
       </item>
 
-      <item>
-      <title><![CDATA[Your Complex Sessions Use One Model for Planning and Execution — `opusplan` Routes Opus to Plan Mode, Sonnet to Everything Else]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-27-07-opusplan-model-per-task-plan-execute-claude-code</link>
-      <guid isPermaLink="false">2026-11-27-07-opusplan-model-per-task-plan-execute-claude-code</guid>
-      <pubDate>Thu, 27 Nov 2026 20:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[`opusplan` is a --model alias that runs Opus during Plan Mode for hard architectural decisions and switches to Sonnet for execution — set it once and stop paying Opus rates for the whole session.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**`opusplan` is a `--model` alias that routes planning to Opus and execution to Sonnet — you get stronger reasoning on the architectural decision without paying Opus rates for the whole session.**
-
-Default sessions run on Sonnet, which handles most tasks well. The place where Opus earns its cost is plan mode: reasoning through a multi-file refactor before touching any code, designing a data model, or unblocking a session that's been cycling. `opusplan` captures exactly that case.
-
-**To use it:**
-```bash
-# Start a session on opusplan
-claude --model opusplan
-
-# Or switch mid-session
-/model opusplan
-```
-
-Inside the session:
-- **Plan Mode** (Shift+Tab, or `claude --plan`) routes to `opus`.
-- Outside plan mode — writing files, running commands — routes to `sonnet`.
-
-**Pin the underlying models explicitly:**
-```bash
-export ANTHROPIC_DEFAULT_OPUS_MODEL="claude-opus-5-5"
-export ANTHROPIC_DEFAULT_SONNET_MODEL="claude-sonnet-4-6"
-```
-
-If you omit these, Claude Code resolves `opus` and `sonnet` to Anthropic's current defaults, which change when new model versions ship. Setting them prevents silent upgrades from changing behavior mid-project.
-
-**For fan-out work (spawning subagents):** `opusplan` doesn't apply to subagents. Set each subagent's model in its frontmatter:
-```yaml
-# .claude/agents/file-scanner.md
----
-model: haiku
----
-```
-
-**Limits:** Plan mode context caps around 200k tokens — a large plan can still fall back to Sonnet. The env-var resolution runs `ANTHROPIC_DEFAULT_OPUS_MODEL` → Claude Code's built-in alias → Anthropic's current default; a subagent's explicit `model:` frontmatter overrides all three. If the planning step isn't genuinely complex, Sonnet already handles it and `opusplan` adds no benefit.
-
-**Sources:** [Claude Code model configuration — official docs](https://code.claude.com/docs/en/model-config.md) · [opusplan in practice — mindstudio.ai](https://www.mindstudio.ai/blog/save-tokens-claude-code-opus-plan-mode) · [Model tiers and task routing — hackernoon](https://hackernoon.com/navigating-claude-code-models-tiers-and-effort)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your Claude Design Export Has Silent Layout Bugs at 375px — Serve It Locally Before Handing Off to Claude Code]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-27-08-claude-design-preflight-test-localhost-375px-layout-css</link>
-      <guid isPermaLink="false">2026-11-27-08-claude-design-preflight-test-localhost-375px-layout-css</guid>
-      <pubDate>Thu, 27 Nov 2026 20:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Serve your Claude Design standalone HTML export locally at 375px and check for horizontal overflow, broken font fallbacks, and mismatched color tokens before handing off to Claude Code.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Design</category>
-      <category>Claude Design</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Serve your Claude Design standalone HTML export at 375px in Chrome DevTools before passing it to Claude Code — it takes five minutes and surfaces layout failures, font issues, and color mismatches before they become code cleanup cycles.**
-
-**What you'll be able to do after this:**
-Run a preflight check on any Claude Design export that surfaces the three most common CSS issues before they reach implementation.
-
-**Three takeaways:**
-- Claude Design's standalone HTML export is a real browser document — Chrome DevTools at 375px shows exactly which responsive failures are hidden in the generated CSS.
-- Three things to test before every handoff: horizontal overflow, missing font fallbacks, and color values that don't exist in your token file.
-- The findings go into the handoff README as a "Known gaps" block — Claude Code reads it before writing any implementation code.
-
-**Walk-through:**
-
-```bash
-# 1. Export from Claude Design
-#    File → Export → Standalone HTML → save to your project dir
-
-# 2. Serve locally (no install needed)
-python3 -m http.server 8080 &
-open http://localhost:8080/your-export.html
-
-# 3. Open Chrome DevTools (Cmd+Opt+I on Mac, F12 on Windows)
-#    Toggle device toolbar → set width to 375px
-```
-
-Watch for three things:
-
-1. **Horizontal overflow.** A scrollbar at the bottom of the viewport means a flex or grid container has no wrap rule. Note which element in DevTools.
-
-2. **Font failure.** Network tab → Fonts. If a `fonts.googleapis.com` request is blocked (e.g. by a CSP header on your production server), all generated typography degrades to system font. Add a `font-display: swap` local fallback or move the import inline.
-
-3. **Mismatched color tokens.** Use the DevTools color picker on key elements. Any hex value that doesn't appear in your `tokens.css` or Tailwind config won't survive the design-system cleanup pass. List them now.
-
-Add what you find to the README before passing to Claude Code:
-
-```markdown
-## Known gaps — fix before or during porting
-- [ ] `.card-row` overflows at 375px: needs `flex-wrap: wrap`
-- [ ] Google Fonts import blocked by CSP — add local fallback for Inter
-- [ ] `#1a2b3c` not in token file — map to `var(--color-surface-muted)` or add token
-```
-
-Claude Code reads the README before touching any file. These become explicit implementation constraints rather than surprises on first run.
-
-**Limit:** Visual inspection catches layout and CSS issues. Interaction state completeness — hover transitions, multi-step loading sequences, error recovery — requires a separate state specification step (see the README interaction notes guide).
-
-**Sources:** [Using Claude Design for prototypes and UX — official Anthropic tutorial](https://claude.com/resources/tutorials/using-claude-design-for-prototypes-and-ux) · [Claude Design limitations independent review — eesel.ai](https://www.eesel.ai/blog/claude-design-review-2026)]]></content:encoded>
-      </item>
-
+      
+      
       
       
       
