@@ -10,7 +10,159 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sun, 13 Dec 2026 20:11:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 14 Dec 2026 04:05:00 +0000</lastBuildDate>
+
+  <item>
+    <guid isPermaLink="false">2026-12-14-04-claude-design-artifacts-projects-workflow-after-migration</guid>
+    <title><![CDATA[Claude Design Moved Into claude.ai Today — Update Your CLAUDE.md, /design-sync Commands, and Project Links]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-14-04-claude-design-artifacts-projects-workflow-after-migration</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 14 Dec 2026 04:05:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Design</category>
+    <category>Claude Design</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[The standalone claude.ai/design site closed today. Designs now live as Artifacts in claude.ai Projects — here is what breaks, what replaces it, and what to update in your CLAUDE.md.]]></description>
+    <content:encoded><![CDATA[**TL;DR: The standalone `claude.ai/design` closed today; designs now live as Artifacts in claude.ai Projects. Update your CLAUDE.md's design section, replace `/design-sync` and `/design-login` commands, and reference your migrated Design System via its Project.**
+
+The standalone `claude.ai/design` site closed on December 14, 2026. Claude Design itself continues — it moved into the main claude.ai interface. Here's what's different in your day-to-day workflow:
+
+**What stopped working today:**
+- `claude.ai/design` now redirects to claude.ai
+- `/design-sync` and `/design-login` commands in Claude Code no longer connect to the old standalone endpoint
+- Shared design project URLs from `claude.ai/design/…` are dead links
+
+**Where designs live now.**
+New designs are created as [Artifacts](https://claude.com/artifacts) inside claude.ai. When you start a design from Claude, it's saved as an Artifact, versioned and reachable from your Projects. Your Design System lives in a Project your organization can access.
+
+**Three things to update in your workflow.**
+
+1. **CLAUDE.md design section.** If you had `claude.ai/design` URLs or `/design-sync` commands here, replace them with the Project and Artifact URL where your Design System now lives. The handoff is: open the Design System Artifact in claude.ai → copy its URL → reference it in your CLAUDE.md's `## Design system` section.
+
+2. **Claude Code sessions.** Instead of running `/design-login` before design commands, open a Claude Code session inside the same claude.ai Project where your Design System lives. The design context is already available to that session.
+
+3. **Handoff flow.** `design → Claude Code` now means exporting from the Artifact (or its linked Project files) into your repo. The manual export step you relied on from the standalone site is the same flow — just accessed from the Artifact panel.
+
+**What didn't migrate.** Chat history from the standalone site was not carried over and was deleted at shutdown. Design explorations that existed only as chat context — not as exported components or committed files — are gone. This was the warning from [the Dec 5 post](https://cloudcodetree.com/ai-news/2026-12-05-03-claude-design-standalone-closes-december-14-export-migrate-before-deadline).
+
+**Limit.** The migration tool moved Design Systems automatically; individual standalone projects that weren't manually migrated before today's deadline are now deleted.
+
+**Sources:** [Claude Design — claude.com/design](https://claude.com/design) · [Migrate from standalone Claude Design — support.claude.com](https://support.claude.com/en/articles/17440474-migrate-from-standalone-claude-design-to-claude.md) · [Claude Design moves into Claude — aicodex.to](https://www.aicodex.to/articles/claude-design-moves-into-claude)]]></content:encoded>
+  </item>
+
+  <item>
+    <guid isPermaLink="false">2026-12-14-03-claude-mcp-add-web-remote-connector-paid-plans</guid>
+    <title><![CDATA[Your Remote MCP Server Isn't in Your Cloud Sessions — `claude mcp add --web` Registers It as a claude.ai Connector]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-14-03-claude-mcp-add-web-remote-connector-paid-plans</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 14 Dec 2026 04:04:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>MCP</category>
+    <category>Claude Code</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[claude mcp add --web registers a remote MCP server as a claude.ai connector so it shows up in cloud Sessions, the web app, and all paid-plan surfaces — not just local CLI runs.]]></description>
+    <content:encoded><![CDATA[**TL;DR: `claude mcp add --web <name> <url>` registers a remote MCP server as a first-class claude.ai connector — it then shows up in cloud Sessions, the web app, and every paid-plan surface, not just local CLI runs.**
+
+There are two ways a Claude Code session picks up an MCP server: a local `stdio` process (`claude mcp add <name> -- <command>`) or a remote server registered as a connector (`claude mcp add --web <name> <url>`). The first works only on the machine where the CLI runs. The second registers the server with claude.ai so it appears in cloud Sessions, the web app, and anywhere you open Claude on a paid plan.
+
+```bash
+# Register a remote MCP server as a claude.ai connector
+claude mcp add --web code-search https://mcp.example.com/sse
+
+# Confirm it appears in the connector list
+claude mcp list
+```
+
+**When to use it.** If your team runs a shared MCP server — a code-search index, an internal docs retriever, a Jira integration — `--web` is how every team member's Sessions pick it up without each person running a local process. The connector shows in the claude.ai interface alongside the built-in connectors.
+
+**What stays local.** Not every MCP server belongs in the cloud connector registry. A quick tool that reads local files you haven't pushed anywhere should stay as a local `stdio` server — routing those requests over the network adds latency and risk. Use `--web` for servers that are already deployed and that multiple sessions should share.
+
+**Limits:**
+- Requires a paid Claude plan (Pro, Max, Team, or Enterprise). The flag is not available on free accounts.
+- The remote server must accept SSE or HTTP transport; `stdio`-only servers cannot be registered this way.
+- `claude mcp remove <name>` for a `--web` connector removes it from **all** your sessions, not just the current CLI profile — broader scope than removing a local `stdio` server.
+
+**Sources:** [Claude Code MCP docs — code.claude.com](https://code.claude.com/docs/en/mcp) · [Claude Code changelog v2.1.335 — code.claude.com](https://code.claude.com/docs/en/changelog) · [MCP SSE transport — modelcontextprotocol.io](https://modelcontextprotocol.io/docs/concepts/transports)]]></content:encoded>
+  </item>
+
+  <item>
+    <guid isPermaLink="false">2026-12-14-02-claude-desktop-legacy-settings-sunset-december-17</guid>
+    <title><![CDATA[Claude Desktop Drops Four Legacy Settings at 12 PM PT December 17 — Check Your Config Before Then]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-14-02-claude-desktop-legacy-settings-sunset-december-17</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 14 Dec 2026 04:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Claude Desktop stops reading coworkTabEnabled, chatTabEnabled, chatAdvancedFileAnalysisEnabled, and sessionRetentionHold at noon PT December 17. Set desktopHome now to avoid a UI surprise.]]></description>
+    <content:encoded><![CDATA[**TL;DR: Four Claude Desktop settings — `coworkTabEnabled`, `chatTabEnabled`, `chatAdvancedFileAnalysisEnabled`, and `sessionRetentionHold` — stop being read at 12 PM PT on December 17. Set `desktopHome` now.**
+
+The Claude Desktop app stops reading four legacy settings at 12:00 PM PT on December 17, 2026:
+
+- **`coworkTabEnabled` / `chatTabEnabled` / `chatAdvancedFileAnalysisEnabled`** — tab-visibility toggles replaced by `desktopHome`. If you're currently running Code-only by setting `coworkTabEnabled: false`, the replacement is `desktopHome: "off"`. Without that update, the Cowork tab appears on December 17.
+- **`sessionRetentionHold`** — previously prevented session deletion; on December 17 that hold drops and sessions past the normal retention period are permanently deleted. Check any suspended long-running sessions before the 17th.
+
+The gateway shows startup warnings if any of the four are still set. Per the [Claude Desktop configuration changelog](https://claude.com/docs/cowork/claude-desktop-changelog), `desktopHome` now controls the startup tab: `"chat"`, `"cowork"`, `"code"`, or `"off"`. On version 5.1231.0 or later, an unset `desktopHome` reads as `"off"` until December 17 when Code is the only enabled tab — after that it defaults to the system default.
+
+**Limit.** Session deletion triggered by the removal of `sessionRetentionHold` is not reversible once it runs. Export or note any suspended sessions now, before December 17.
+
+**Why it matters:** If you manage Claude Desktop settings for a team through the managed-settings endpoint, verify the keys this week — silent removal of a tab toggle will surprise every user on December 17.
+
+**Sources:** [Claude Desktop configuration changelog — claude.com/docs](https://claude.com/docs/cowork/claude-desktop-changelog) · [Configuration reference — claude.com/docs](https://claude.com/docs/third-party/claude-desktop/configuration)]]></content:encoded>
+  </item>
+
+  <item>
+    <guid isPermaLink="false">2026-12-14-01-langchain-document-loaders-pdf-web-rag-ingest</guid>
+    <title><![CDATA[Your RAG Pipeline Assumes Documents Are Already Text — PyPDFLoader and WebBaseLoader Handle the Extraction Step Your Chunker Never Sees]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-14-01-langchain-document-loaders-pdf-web-rag-ingest</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 14 Dec 2026 04:02:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>RAG</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[LangChain's PyPDFLoader and WebBaseLoader extract raw text from PDFs and web pages before your splitter runs — skipping this step is why RAG pipelines silently lose source metadata.]]></description>
+    <content:encoded><![CDATA[**TL;DR: LangChain's document loaders extract raw text from PDFs and web pages before your chunker runs — without them you're passing plain strings instead of structured `Document` objects with source metadata.**
+
+**What you'll be able to do after this:** Load PDFs, web pages, and directory trees into your RAG pipeline using LangChain document loaders, so the same splitter and embedder code works regardless of the source format.
+
+Three things to take away:
+- `PyPDFLoader` loads a PDF and splits it by page; each page becomes a `Document` with `page_content` text and `metadata` (source path + page number) — that metadata survives through chunking and surfaces in retrieval results
+- `WebBaseLoader` fetches a URL and strips HTML tags to plain text; `RecursiveUrlLoader` does the same for a site tree up to a configurable depth
+- Both produce the same `Document` interface, so the splitter, embedder, and vector-store code you already have runs unchanged
+
+```python
+from langchain_community.document_loaders import PyPDFLoader, WebBaseLoader
+
+# One Document per page — metadata carries source + page number
+pages = PyPDFLoader("docs/spec.pdf").load()
+# pages[0].metadata -> {'source': 'docs/spec.pdf', 'page': 0}
+
+# Web page — HTML tags stripped to plain text
+docs = WebBaseLoader("https://docs.langchain.com/oss/python/").load()
+
+# Hand off to your existing splitter — works the same for both
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+splitter = RecursiveCharacterTextSplitter(chunk_size=512, chunk_overlap=64)
+chunks = splitter.split_documents(pages)
+```
+
+**Where to go next.** Lesson 2 of DeepLearning.AI's free [LangChain: Chat With Your Data](https://learn.deeplearning.ai/langchain-chat-with-your-data/lesson/2/document-loading) course covers document loading interactively — it's the fastest way to run this end-to-end. The [LangChain PDF QA tutorial](https://python.langchain.com/docs/tutorials/pdf_qa) in the official docs extends it to a full retrieval QA chain.
+
+**Limits to know:**
+- `PyPDFLoader` uses `pypdf` under the hood; scanned-only PDFs (image-based, no text layer) return empty strings. For those, use Unstructured or combine with Tesseract OCR.
+- `WebBaseLoader` calls `requests` + `BeautifulSoup` — it doesn't execute JavaScript, so heavily client-rendered pages return very little text. Use Playwright for those.
+- `RecursiveUrlLoader` can crawl thousands of pages quickly; set `max_depth` and `prevent_outside=True` to limit scope.
+- LangChain migrated document-loader imports to `langchain-community`; older tutorial import paths (`from langchain.document_loaders import`) raise `ImportError` unless you install the separate package.
+
+**Sources:** [LangChain: Chat With Your Data — learn.deeplearning.ai](https://learn.deeplearning.ai/langchain-chat-with-your-data/lesson/2/document-loading) · [Build a PDF ingestion and QA system — python.langchain.com](https://python.langchain.com/docs/tutorials/pdf_qa) · [PyPDFLoader docs — python.langchain.com](https://python.langchain.com/docs/integrations/document_loaders/pypdfloader)]]></content:encoded>
+  </item>
+
 
   <item>
     <guid isPermaLink="false">2026-12-13-08-claude-md-design-section-token-names-component-conventions</guid>
@@ -6386,282 +6538,10 @@ Anthropic confirmed the closure via an official support article. Claude Design i
 **Sources:** [Move from standalone Claude Design to Claude — support.claude.com](https://support.claude.com/en/articles/17440474-move-from-standalone-claude-design-to-claude) · [Claude Design is closing December 14 — Medium/Design Bootcamp](https://medium.com/design-bootcamp/claude-design-is-closing-on-december-14-here-is-what-designers-need-to-do-before-then-32af7182f773) · [Claude Design standalone site closes Dec 14 — adaptd.ai](https://adaptd.ai/updates/claude-design-standalone-closes-december/)]]></content:encoded>
       </item>
 
-      <item>
-      <title><![CDATA[Your Inference Code Is Locked to One Provider — Together AI Runs 200+ Open-Source Models on a Drop-in OpenAI-Compatible Endpoint]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-27-04-together-ai-serverless-inference-python-openai-compatible-llama-open-source</link>
-      <guid isPermaLink="false">2026-11-27-04-together-ai-serverless-inference-python-openai-compatible-llama-open-source</guid>
-      <pubDate>Thu, 27 Nov 2026 12:06:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Together AI's serverless inference is OpenAI-SDK-compatible: set base_url to https://api.together.ai/v1 and call Llama 3.3 70B, Qwen-2.5-72B, and 200+ open-source models with no GPUs to manage.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>LLM</category>
-      <category>Developer Tools</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Together AI's serverless inference is drop-in compatible with the OpenAI Python SDK: change `base_url` to `https://api.together.ai/v1` and you're calling Llama 3.3 70B, Qwen-2.5-72B, and others with no GPUs to manage.**
-
-**What you'll be able to do after this:** swap your inference provider in one environment variable, call 200+ hosted open-source LLMs serverlessly without touching your existing SDK code, and fall back to a different model by changing one string.
-
-- Together AI doesn't host proprietary models — no GPT, no Claude. It's the open-source tier: Llama, Qwen, Mistral, DeepSeek, Phi.
-- **Model IDs change.** Together deprecates old IDs when updated versions ship. Always check the [serverless catalog](https://docs.together.ai/docs/serverless/overview) rather than hardcoding an ID from a blog post.
-- Together Python SDK 3.0 (October 2026) has breaking changes from 2.x. If you have existing Together code, check the migration guide before upgrading.
-
-**Using the OpenAI-compatible endpoint (existing OpenAI code — change two lines):**
-
-```python
-import os
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="https://api.together.ai/v1",
-    api_key=os.environ["TOGETHER_API_KEY"],
-)
-
-response = client.chat.completions.create(
-    model="meta-llama/Llama-3.3-70B-Instruct-Turbo",
-    messages=[{"role": "user", "content": "Explain KV cache in one paragraph."}],
-)
-print(response.choices[0].message.content)
-```
-
-**Using the native Together SDK (SDK 3.0 pattern):**
-
-```python
-pip install together  # SDK 3.0+
-```
-
-```python
-from together import Together
-
-client = Together()  # reads TOGETHER_API_KEY from env
-
-response = client.chat.completions.create(
-    model="meta-llama/Llama-3.3-70B-Instruct-Turbo",
-    messages=[{"role": "user", "content": "Explain KV cache in one paragraph."}],
-)
-print(response.choices[0].message.content)
-```
-
-**When to use serverless vs. dedicated endpoints:** Serverless endpoints are shared and can queue at high concurrency. For consistent low-latency at production scale, Together offers dedicated deployments and reserved capacity. Serverless is the right starting point for prototyping and low-to-medium traffic; watch your p95 latency as volume grows and consider dedicated when it climbs.
-
-**Other limits:** Together AI reports per-token pricing on their pricing page, but those figures change — verify before budgeting. The Messages API (`POST /v1/messages`, OpenAI-compatible) and the Responses API (`POST /v1/responses`) are both available at the base URL; check which endpoint your SDK version targets.
-
-**Sources:** [Together AI serverless inference docs](https://docs.together.ai/docs/serverless/overview) · [Together Python SDK — GitHub](https://github.com/togethercomputer/together-py) · [Serverless inference with Together AI — debuggercafe.com](https://debuggercafe.com/serverless-inference-with-together-ai/)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Ship a SKILL.md With Your MCP Server So Users Get Workflows, Not Just Tools]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-27-03-skill-md-authoring-mcp-server-claude-code</link>
-      <guid isPermaLink="false">2026-11-27-03-skill-md-authoring-mcp-server-claude-code</guid>
-      <pubDate>Thu, 27 Nov 2026 04:05:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[With Skills over MCP in public beta, your MCP server can deliver workflow instructions Claude Code loads automatically. Here's the SKILL.md format and what makes a skill worth shipping.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Claude Code</category>
-      <category>MCP</category>
-      <content:encoded><![CDATA[Now that Skills over MCP is in public beta (Claude Code v2.1.331+), every MCP server can ship workflow procedures alongside its tools. When a user connects your server, Claude Code discovers and loads any `SKILL.md` files in the `skills/` directory — giving them documented procedures they can invoke with a slash command.
-
-Here's what that looks like from the server-author side.
-
-## Directory layout
-
-```
-my-mcp-server/
-├── src/
-│   └── index.ts       # your tools
-└── skills/
-    ├── deploy/
-    │   └── SKILL.md   # /deploy skill
-    └── rollback/
-        └── SKILL.md   # /rollback skill
-```
-
-Claude Code reads every `SKILL.md` under `skills/` when the server connects, registers each as a slash command under the server's namespace (e.g. `/my-mcp-server:deploy`), and injects the content when the user invokes it.
-
-## SKILL.md format
-
-```markdown
----
-name: deploy
-description: Deploy the current branch to the staging environment
----
-
-Deploy the current git branch to the staging Kubernetes cluster.
-
-## Steps
-
-1. Run `git status` and confirm the working tree is clean.
-2. Call `mcp__my-mcp-server__build` with `{target: "staging"}`.
-   Wait for the tool to return `{status: "ready"}` before continuing.
-3. Call `mcp__my-mcp-server__deploy` with `{env: "staging", branch: "<current-branch>"}`.
-4. Tail the deployment logs with `mcp__my-mcp-server__logs` until the health check passes.
-5. Report the deployed SHA and the staging URL.
-```
-
-The frontmatter `name` is required — it sets the slash-command suffix. `description` controls how the skill appears in `/skills` listings and informs triggering. The body is Markdown; Claude follows it step-by-step when invoked.
-
-## What makes a skill worth shipping
-
-**Good skills are procedure specifications, not documentation.** They tell Claude exactly which tools to call, in what order, and what to check. Avoid prose that describes what tools do in general — instead, give the concrete sequence for a specific workflow.
-
-Keep the SKILL.md body concise: Claude reserves only a small context slice for the full skill list, and a bloated SKILL.md will be truncated. Put reference material — config schemas, error codes, edge cases — in separate supporting files the skill loads only when needed.
-
-**Use your own tool names.** Skills are most useful when they wire together the specific tools your server provides. Generic bash steps that don't need MCP tools belong in a local `.claude/skills/` file, not in a server-distributed SKILL.md.
-
-**Test the trigger.** The `description` field drives automatic triggering — when Claude thinks a task matches, it loads the skill. Write the description as a natural phrase matching how users would describe the workflow, not a tag cloud.
-
-## Resources
-
-- [Anthropic skill best practices](https://platform.claude.com/docs/agents-and-tools/agent-skills/best-practices)
-- [Claude Code skills docs](https://code.claude.com/docs/en/skills)
-- [DEV: Claude Code Skill Authoring 2026](https://dev.to/dibi8/claude-code-skill-authoring-how-to-package-procedures-claude-loads-only-when-relevant-2026-4k0j)
-- [Sherlock: How to Write Skills for Claude Code and Cowork](https://sherlock.xyz/post/how-to-write-skills-for-claude-code-and-cowork)
-]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Claude Code v2.1.331 Adds Skills over MCP Beta and Brings Tasks to GA]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-27-02-skills-over-mcp-public-beta-mcp-tasks-ga-claude-code</link>
-      <guid isPermaLink="false">2026-11-27-02-skills-over-mcp-public-beta-mcp-tasks-ga-claude-code</guid>
-      <pubDate>Thu, 27 Nov 2026 04:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[MCP servers can now ship SKILL.md workflow instructions directly to Claude Code. Skills load automatically when users connect a server. Requires Claude Code v2.1.331+.]]></description>
-      <category>AI</category>
-      <category>News</category>
-      <category>Claude Code</category>
-      <category>MCP</category>
-      <category>Anthropic</category>
-      <content:encoded><![CDATA[Anthropic shipped two significant Claude Code updates on November 24–26: **Skills over MCP** entered public beta, and **MCP Tasks** reached general availability.
-
-## Skills over MCP
-
-When a user connects an MCP server that includes a `skills/` directory containing `SKILL.md` files, Claude Code now loads those instructions automatically and makes them available as slash commands. Tool authors can ship not just tools but also **workflow procedures** — step-by-step guides that Claude follows when invoked.
-
-Previously, skills only worked with locally authored `.claude/skills/` files or through Claude plugins. Skills over MCP extends this to any MCP server: install a server, get its tools *and* its documented workflows in a single step.
-
-**Requirements:** Claude Code v2.1.331+ (check with `claude --version`). Skills over MCP is currently in public beta — feedback via the [Claude Code GitHub discussions](https://github.com/anthropics/claude-code/discussions).
-
-**Security note:** Skill content is loaded from the connected MCP server and treated as project-level instructions, with the same trust model as project CLAUDE.md files. Review what a server ships before connecting it to a production project.
-
-## MCP Tasks reach GA
-
-MCP Tasks — which let tools signal that an operation is running in the background and deliver results asynchronously — have moved to general availability. The GA version adds richer status signaling and improved timeout handling. Teams running long-horizon agentic workflows no longer need the `--experimental-tasks` flag.
-
-## Upgrade
-
-```bash
-npm update -g @anthropic-ai/claude-code
-claude --version  # should show 2.1.331 or later
-```
-
-## Sources
-
-- [Anthropic: Extending Claude's capabilities with skills and MCP servers](https://claude.com/blog/extending-claude-capabilities-with-skills-mcp-servers)
-- [Dataconomy: Anthropic Adds Skills Over MCP To Claude And Claude Code Beta](https://dataconomy.com/2026/11/26/anthropic-adds-skills-over-mcp-to-claude-and-claude-code/)
-- [VentureBeat: MCP servers can now deliver AI agent skills](https://venturebeat.com/technology/mcp-servers-can-now-deliver-ai-agent-skills-changing-what-companies-approve-when-they-connect-one)
-]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Query Decomposition: Turn One Complex Question Into Better RAG Results]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-27-01-rag-query-decomposition-subquestions-langchain-llamaindex</link>
-      <guid isPermaLink="false">2026-11-27-01-rag-query-decomposition-subquestions-langchain-llamaindex</guid>
-      <pubDate>Thu, 27 Nov 2026 04:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Break multi-part questions into atomic sub-queries before retrieval. LangChain and LlamaIndex both ship decomposition primitives; here's how to wire them up and when it pays off.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>LangChain</category>
-      <category>LlamaIndex</category>
-      <category>Python</category>
-      <content:encoded><![CDATA[Multi-faceted questions are RAG killers. Ask "What are the differences between GPT-4 and Claude on coding tasks, and which is cheaper for high-volume use?" and a single embedding query will satisfy neither sub-topic well. **Query decomposition** solves this by splitting the input into atomic sub-questions, running independent retrievals, and merging the results before generation.
-
-## Why decomposition helps
-
-A vector similarity search optimizes for a single semantic centroid. When a question spans two or more distinct concepts, the retrieved chunks tend to cluster around whichever concept dominates the embedding — the other gets crowded out. Decomposing into sub-queries gives each concept its own retrieval pass, dramatically improving recall on multi-hop and comparative questions.
-
-## LangChain: structured decomposition
-
-LangChain's query analysis module exposes decomposition through a prompt-plus-structured-output binding. You define a `SubQuery` schema and wire it into a decomposition chain:
-
-```python
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_openai import ChatOpenAI
-from pydantic import BaseModel
-from typing import List
-
-class SubQuery(BaseModel):
-    sub_query: str
-
-decompose_prompt = ChatPromptTemplate.from_messages([
-    ("system",
-     "You are an expert at converting user questions into database queries. "
-     "Perform query decomposition. Given a user question, break it into distinct "
-     "sub questions that you need to answer to respond to the original question. "
-     "Each sub question should be about a single concept/fact/idea."),
-    ("human", "{question}")
-])
-
-llm = ChatOpenAI(model="gpt-4o-mini", temperature=0)
-decomposer = decompose_prompt | llm.with_structured_output(SubQuery)
-```
-
-For a full pipeline, wrap this in a `RunnableParallel` that fires one retriever per sub-question, then passes all retrieved docs to a synthesis prompt.
-
-## LlamaIndex: SubQuestionQueryEngine
-
-LlamaIndex ships `SubQuestionQueryEngine` as a first-class primitive. It treats each document source as a named *tool* and uses an LLM to decide which sources each sub-question should query:
-
-```python
-from llama_index.core.query_engine import SubQuestionQueryEngine
-from llama_index.core.tools import QueryEngineTool, ToolMetadata
-
-tools = [
-    QueryEngineTool(
-        query_engine=your_index.as_query_engine(),
-        metadata=ToolMetadata(
-            name="product_docs",
-            description="Detailed product documentation"
-        )
-    )
-]
-
-query_engine = SubQuestionQueryEngine.from_defaults(
-    query_engine_tools=tools,
-    verbose=True
-)
-
-response = query_engine.query(
-    "Compare the pricing and latency of the two providers in our docs"
-)
-```
-
-The engine logs each sub-question alongside which tool it routed to — useful for debugging.
-
-## When to use it (and when not to)
-
-Decomposition shines on **comparative questions**, **multi-hop reasoning** (where one answer depends on another), and **broad survey questions** that naturally span several sections of a knowledge base.
-
-Skip it for simple factual lookups — an extra LLM call adds latency (~300–600 ms) with no benefit. A lightweight classifier to route queries ("is this multi-part?") keeps the fast path fast.
-
-## Merge strategy matters
-
-After independent retrieval, you need to synthesize multiple answer fragments:
-
-- **Sequential**: answer sub-questions in dependency order, feeding prior answers as context — best for multi-hop chains
-- **Parallel then merge**: retrieve everything in parallel, hand all chunks to one synthesis call — fastest wall-clock time
-- **Iterative refinement**: LlamaIndex's default — sub-answers assembled into a final response incrementally — most coherent for open-ended questions
-
-## Resources
-
-- [LangChain query decomposition docs](https://python.langchain.com/docs/use_cases/query_analysis/techniques/decomposition)
-- [LlamaIndex Sub Question Query Engine notebook](https://developers.llamaindex.ai/python/examples/query_engine/sub_question_query_engine/index.md)
-- [Educative: Query Decomposition for Better Precision](https://www.educative.io/courses/advanced-rag-techniques/query-decomposition-for-better-precision)
-]]></content:encoded>
-      </item>
-
+      
+      
+      
+      
       
       
       
