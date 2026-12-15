@@ -10,7 +10,67 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Tue, 15 Dec 2026 04:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Tue, 15 Dec 2026 12:04:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-15-05-ai-generated-ui-accessibility-axe-aria-audit-before-merge</guid>
+    <title><![CDATA[AI-Generated UI Passes Visual Review and Fails Screen Readers — Run These Checks Before You Merge]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-15-05-ai-generated-ui-accessibility-axe-aria-audit-before-merge</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Tue, 15 Dec 2026 12:04:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Design</category>
+    <category>Claude Design</category>
+    <description><![CDATA[Claude Design exports look correct on visual review. Run axe-core and check for divs with onClick to catch the structural accessibility failures before they ship.]]></description>
+    <content:encoded><![CDATA[**TL;DR: AI-generated UI consistently passes visual review and fails accessibility audits — missing ARIA semantics, interaction state, and keyboard navigation. Two commands and three manual checks catch the patterns before they ship.**
+
+Front-end review of a Claude Design export typically catches colors and layout. It misses things axe-core sees immediately.
+
+[Frontend Masters found](https://frontendmasters.com/blog/ai-generated-ui-is-inaccessible-by-default/) ten accessibility failures in a 29-line AI-generated sidebar: missing landmarks, click handlers on `<div>` elements instead of `<button>`, no `aria-expanded` on the toggle, and no keyboard handling at all — a component that *looks* interactive and isn't. [Silktide's review of AI-generated accordions](https://silktide.com/blog/google-antigravity-accessibility-issues/) found the same pattern: models produce custom interaction markup instead of following [WAI-ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/), which looks correct to a sighted user and breaks with assistive technology.
+
+**Run these after pulling a Claude Design export into your repo:**
+
+```bash
+# 1. Catch missing labels, contrast failures, and landmark problems
+npx axe-core@4 http://localhost:3000/component-preview
+
+# 2. Find interactive divs — axe reports them, but grep finds them without spinning up a browser
+grep -n "onClick" src/components/GeneratedUI.tsx \
+  | grep -v "button\|input\|select\|textarea\|<a "
+```
+
+**Three things axe won't catch — check manually:**
+- **Keyboard focus order**: tab through the component; does focus follow the visual reading order?
+- **Accessible name mismatch**: a close button with only an `×` icon needs `aria-label="Close"`, not the character as its name.
+- **Conditional ARIA pairs**: an accordion trigger needs `aria-expanded` on the button AND `hidden` on the panel content — Claude Design generates one or the other, rarely both wired together.
+
+**When to regenerate vs. fix in the editor:** Wrong structural markup (divs as buttons, missing role hierarchy) → regenerate with an accessibility brief prepended to your prompt. Missing attribute on correct markup → fix in the editor; it's a one-line change and regenerating risks losing other work.
+
+**Limit to know:** Automated checks catch structure — missing labels, contrast below 4.5:1, absent landmarks. They don't catch interaction behavior: a visually toggling panel whose `aria-expanded` never updates is invisible to axe. That category requires a screen reader test (VoiceOver on Mac, NVDA on Windows).
+
+**Sources:** [AI-Generated UI Is Inaccessible by Default — Frontend Masters](https://frontendmasters.com/blog/ai-generated-ui-is-inaccessible-by-default/) · [Running axe-core on AI-generated UI — DEV Community](https://dev.to/agentkit/we-ran-axe-core-on-ai-generated-ui-code-the-findings-surprised-us-111m) · [Silktide accessibility audit](https://silktide.com/blog/google-antigravity-accessibility-issues/) · [WAI-ARIA Authoring Practices Guide — W3C](https://www.w3.org/WAI/ARIA/apg/)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-15-04-claude-code-widget-builder-skills-android-ios</guid>
+    <title><![CDATA[Your Mobile App Needs a Home Screen Widget — Claude Code Now Has Official Skills to Build One]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-15-04-claude-code-widget-builder-skills-android-ios</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Tue, 15 Dec 2026 12:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>Claude Code</category>
+    <category>Developer Tools</category>
+    <description><![CDATA[Anthropic ships official Claude Code skills for Android Jetpack Glance and iOS WidgetKit widget development; skills generate scaffolding, not your data-fetching logic.]]></description>
+    <content:encoded><![CDATA[**TL;DR: Anthropic ships `anthropic-skills:android-widget-builder` and `anthropic-skills:iphone-widget-builder` — first-party Claude Code skills that generate platform-native widget scaffolding for Jetpack Glance (Android) and WidgetKit (iOS).**
+
+Widget development has a high entry cost relative to its UI surface: a minimal iOS widget requires a `TimelineProvider`, `TimelineEntry` type, widget struct, preview macro, and a separate app group for data sharing — before a single pixel of UI. Android Glance requires an `AppWidgetProvider`, an XML descriptor, and state management via `GlanceState`. Both are well-understood boilerplate that most developers copy from documentation samples. These skills generate that structural code from a brief description of your widget.
+
+**What the skills don't do:** They generate scaffolding, not your data-fetching logic. You wire in your own `UserDefaults`/`AppGroup` reads (iOS) or `DataStore` access (Android), call `WidgetCenter.reloadTimelines()` on data changes, and handle deep-link routing. Test on a physical device: Simulator widget rendering diverges from device behavior in several known cases involving `GeometryReader` and `LazyVGrid`.
+
+**Why it matters:** Widget development is a capability gap in many apps. The barrier has been boilerplate, not concept — these skills remove the starting friction.
+
+**Sources:** [Claude Code widget skills launch — Digitimes](https://digitimes.com/news/a20261215VL212/claude-anthropic-android-apps-asia.html) · [WidgetKit documentation — Apple Developer](https://developer.apple.com/documentation/widgetkit) · [Jetpack Glance documentation — Android Developers](https://developer.android.com/develop/ui/compose/glance)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-15-03-claude-design-prompt-constraints-states-failure-modes</guid>
     <title><![CDATA[Describe the Constraint, Not the Aesthetic — Why Generic Claude Design Output Is a Prompting Problem]]></title>
@@ -6425,137 +6485,8 @@ MemorySaver and PostgresSaver share the same `compile(checkpointer=...)` interfa
 ]]></content:encoded>
     </item>
 
-      <item>
-      <title><![CDATA[Your FastMCP Server Restarts Every Claude Code Session and Lives on Your Machine — Four Lines Move It to Streamable HTTP and Let Anyone on Your Team Connect]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-28-05-fastmcp-stdio-to-streamable-http-modal-cloud-run-deploy</link>
-      <guid isPermaLink="false">2026-11-28-05-fastmcp-stdio-to-streamable-http-modal-cloud-run-deploy</guid>
-      <pubDate>Sat, 28 Nov 2026 12:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[stdio MCP servers die on session end and only run on your machine. Switching to Streamable HTTP transport takes four lines; deploy to Modal or Cloud Run and share the URL with the whole team.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>MCP</category>
-      <category>Developer Tools</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Your local MCP server restarts on every Claude Code session and only exists on your machine. Switching to Streamable HTTP transport is a four-line change and lets anyone on the team connect by URL.**
-
-When you built a local MCP server in stdio mode, you got a process that launches fresh on every new Claude Code session and only works on the developer's own machine. That is fine for personal tools. For a shared internal API — the kind your whole team should use — you want a URL that persists and that anyone can add to their `.mcp.json`.
-
-**The two-line code change in FastMCP:**
-
-```python
-# Before: stdio (personal, restarts per session)
-mcp.run()
-
-# After: Streamable HTTP (shareable, persistent)
-mcp.run(transport="streamable-http", host="0.0.0.0", port=8000)
-```
-
-Your tools, descriptions, and resources are unchanged.
-
-**The serverless pitfall:** If you deploy to a serverless platform (Cloud Run, Vercel, Modal without a persistent container), use stateless mode. The older SSE transport issued a session ID; subsequent requests that hit a different instance would 404 because that instance had no record of the session. FastMCP's stateless mode avoids this:
-
-```python
-# For serverless (Cloud Run, Modal, Vercel)
-app = mcp.http_app(stateless_http=True)   # returns an ASGI app
-# Serve with Uvicorn or any ASGI host
-```
-
-Modal's example wraps it as a web endpoint; Cloud Run accepts it as a container that listens on `PORT`. Both have free tiers for low-traffic internal tools.
-
-**Wire it in `.mcp.json` after deployment:**
-
-```json
-{
-  "mcpServers": {
-    "internal-tools": {
-      "type": "http",
-      "url": "https://your-deployed-server.modal.run/mcp"
-    }
-  }
-}
-```
-
-Commit this to the project repo and every team member's Claude Code session gets the server on first open.
-
-**When to stay on stdio:** File-system tools, local database connections, and dev-only utilities belong as stdio servers — they restart fast and need no hosting. Move to HTTP only when multiple team members need the same tool or when the server needs to persist state between sessions.
-
-**Limits:** Streamable HTTP servers need hosting and add a cold-start latency to the first tool call in each session. Auth is not shown above — add API key validation in the ASGI middleware or use the OAuth flow Claude Code already supports for remote MCP servers. Stateless mode means no server-side session state between requests; if your tools require multi-step state, persist it externally (a database, R2, etc.).
-
-**Sources:** [FastMCP HTTP deployment — gofastmcp.com](https://gofastmcp.com/docs/deployment/http) · [Deploy stateless MCP server on Modal — modal.com](https://modal.com/docs/examples/mcp_server_stateless) · [Build and deploy a remote MCP server on Cloud Run — cloud.google.com](https://cloud.google.com/run/docs/tutorials/deploy-remote-mcp-server) · [MCP 2026-07-28 spec: stateless core — blog.modelcontextprotocol.io](https://blog.modelcontextprotocol.io/posts/2026-07-28/)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your Scripts Still Call `vllm serve` Just to Process 500 Prompts — The `LLM` Class Runs the Same Engine In-Process and Needs No Server]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-28-04-vllm-llm-class-offline-batch-inference-script-no-server</link>
-      <guid isPermaLink="false">2026-11-28-04-vllm-llm-class-offline-batch-inference-script-no-server</guid>
-      <pubDate>Sat, 28 Nov 2026 12:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[vLLM's LLM class loads a model directly into your Python script and runs all prompts through the same batching engine as the server — no port, no server process, no curl.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Self-Hosting</category>
-      <category>LLM</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**vLLM has two modes: an HTTP server (`vllm serve`) and an in-process Python class (`LLM`). For batch scripts — eval runs, dataset annotation, bulk generation — the class is simpler and uses the same batching engine.**
-
-**What you'll be able to do after this:** Process thousands of prompts in a batch script without standing up or managing a server process. Same throughput, no open ports.
-
-**Three things to understand before the code:**
-
-1. `vllm serve` is an HTTP server that stays running and handles concurrent requests over the network. The `LLM` class is in-process: it loads the model, processes all prompts, and exits with your script.
-2. Both use the same continuous batching scheduler internally. The `LLM` class does not sacrifice throughput — it just does not expose an HTTP endpoint.
-3. When NOT to use the `LLM` class: if you have multiple scripts or processes that need to share one GPU, run `vllm serve` instead. The `LLM` class holds the GPU for the full duration of your script.
-
-**The code:**
-
-```python
-from vllm import LLM, SamplingParams
-
-llm = LLM(
-    model="meta-llama/Llama-3.1-8B-Instruct",
-    max_model_len=4096,       # cap context to fit smaller GPUs
-)
-
-params = SamplingParams(
-    temperature=0.0,          # deterministic for evals
-    max_tokens=256,
-)
-
-prompts = [
-    "Summarize this product review: ...",
-    "Classify the sentiment of: ...",
-    # ... thousands more
-]
-
-outputs = llm.generate(prompts, params)
-for output in outputs:
-    print(output.outputs[0].text)
-```
-
-**For chat-format prompts** (instruction-tuned models), use `llm.chat()` — it applies the model's chat template automatically:
-
-```python
-conversations = [
-    [{"role": "user", "content": "Extract the JSON from: ..."}],
-    [{"role": "user", "content": "Rate this answer 1-5: ..."}],
-]
-outputs = llm.chat(conversations, params)
-```
-
-**Three-way decision rule:**
-
-| Scenario | Use |
-|---|---|
-| Process a fixed batch and exit | `LLM` class |
-| Persistent endpoint for multiple clients | `vllm serve` |
-| Dataset larger than one machine's memory | Ray Data LLM |
-
-**Limits:** The `LLM` class holds the model in GPU memory until the script exits — you cannot run two `LLM` instances on the same GPU at once, and the GPU is unavailable to other processes while your script runs. `max_model_len` defaults to the model's full context window; override it when your prompts are short and you want to fit a larger model on a smaller GPU. For very large datasets that exceed RAM, Ray Data LLM uses vLLM internally and streams execution across a cluster.
-
-**Sources:** [vLLM offline inference docs — docs.vllm.ai](https://docs.vllm.ai/en/stable/serving/offline_inference/) · [NYU HPC: LLM inference with vLLM (independent practical guide)](https://services.rt.nyu.edu/docs/hpc/ml_ai_hpc/LLM%20inference/vLLM/) · [vLLM examples — github.com/vllm-project/vllm](https://github.com/vllm-project/vllm/tree/main/examples)]]></content:encoded>
-      </item>
-
+      
+      
 
       
       
