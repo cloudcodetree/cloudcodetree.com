@@ -10,7 +10,169 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 14 Dec 2026 20:06:00 +0000</lastBuildDate>
+    <lastBuildDate>Tue, 15 Dec 2026 04:04:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-15-03-claude-design-prompt-constraints-states-failure-modes</guid>
+    <title><![CDATA[Describe the Constraint, Not the Aesthetic — Why Generic Claude Design Output Is a Prompting Problem]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-15-03-claude-design-prompt-constraints-states-failure-modes</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Tue, 15 Dec 2026 04:04:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Design</category>
+    <category>Claude Design</category>
+    <description><![CDATA[Claude Design generates generic UI when you describe aesthetics. Name the component type, every state it needs to handle, and the tokens and components from your design system instead.]]></description>
+    <content:encoded><![CDATA[**TL;DR: Prompt Claude Design with component names, explicit states, and system constraints — not aesthetic descriptions — to get output that fits your codebase rather than a generic component library.**
+
+If your Claude Design output looks like a third-party component library instead of your design system, the brief is the problem.
+
+**Generic prompt:**
+> A modern card component with subtle shadows and a clean layout for displaying user data.
+
+This generates a reasonable-looking card using Claude Design's own color palette and spacing. Nothing in this brief tells it what system it's working in, what states the card has, or what it must not do.
+
+**Constrained prompt:**
+> A `ProfileCard` using the `--color-surface-elevated` and `--color-text-primary` tokens from our design system. It needs three states: populated (name, role, avatar), loading (skeleton loaders replacing each field), and error (a one-line `--color-feedback-error` message with a retry action). No external images — avatar is an `<Avatar initials>` component. Width is always the parent; height is content-driven.
+
+The second brief names tokens, component dependencies, states, and explicit constraints. Claude Design has less room to invent defaults.
+
+**The prompting pattern that works:**
+
+1. **Name the component type first** — say `SearchBar`, `DataTable row`, not "a search input" or "a table."
+2. **List every state explicitly** — empty, loading, populated, error, disabled, hover, focus, selected. Claude Design renders only what you name. If you need an empty state, say so.
+3. **Name constraints from your system** — token names, component names it may use (`<Button variant="ghost">`), layout rules ("48px row height", "8px gap"), what it must NOT include ("no external images", "no inline styles").
+4. **Describe behavior, not appearance** — "activates on 3-character input" rather than "has a smooth animation."
+
+**Where this still fails.** For a genuinely new component with no existing tokens or similar components in your system, the constrained prompt still produces unfamiliar output because Claude Design defaults to reasonable assumptions when you give it nothing to anchor to. That's a signal to run `/design-sync` first (see the Dec 13 post) so Claude Design knows what your system already has before you describe a new component in terms of it.
+
+**One real limit.** Claude Design can reference the token names you specify — but if it hasn't seen your actual design system, it treats token names as placeholders and infers color values from context. The generated export will reference the right variable names but the colors will be its defaults, not yours. The fix is `/design-sync` before writing the brief, or committing the generated output and iterating with Claude Code against the real values.
+
+**Sources:** [LogRocket — Teach AI assistants your design system](https://blog.logrocket.com/teach-ai-assistants-design-system/) · [Claude Code for Designers — Ch. 5: Always-loaded context](https://piazr.github.io/claude-code-for-designers/chapters/05.html) · [Get started with Claude Design — support.claude.com](https://support.claude.com/get-started-claude-design)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <guid isPermaLink="false">2026-12-15-02-cloud-session-continuity-local-tools-resume-claude-code</guid>
+    <title><![CDATA[Two Claude Code Cloud Session Features That Change How You Run Long Tasks — Resume Anywhere and Local Tools]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-15-02-cloud-session-continuity-local-tools-resume-claude-code</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Tue, 15 Dec 2026 04:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[--cloud sessions persist across browser closes; --resume picks them up from any device. Local tools tunnels your machine's CLI tools into a cloud run while the desktop app is open (macOS/Linux, research preview).]]></description>
+    <content:encoded><![CDATA[**TL;DR: `--cloud` sessions now persist across browser closes and resume from any device; local tools in cloud sessions (desktop app required, macOS/Linux) brings your machine's CLI tools into a remote run.**
+
+Two Claude Code cloud session features now in production that change how long-running tasks work.
+
+**Session continuity.**
+
+Starting a session with `--cloud` (or via the web app) creates a persistent session that survives browser closes, reconnects, and device switches:
+
+```bash
+claude --cloud "review the auth module and suggest refactors"
+# Close your laptop. Reopen tomorrow.
+claude --resume        # see the session list
+claude --resume <id>   # resume by ID
+```
+
+The `/resume` command works from inside a session too. `--teleport` pulls a cloud session into your local terminal if you want to continue in the CLI.
+
+What this doesn't do: the session pauses when you're disconnected — it doesn't run continuously. Session stores are separate per surface: local CLI, claude.ai/code (web), and the VS Code extension each keep their own lists and don't sync. Handoff is one-way: `--teleport` pulls cloud → local, but there's no push in the other direction.
+
+This matters most for work that spans more than one sitting — a large codebase audit, a multi-step migration plan — without having to re-explain what was already established.
+
+**Local tools in cloud sessions (research preview).**
+
+If the Claude desktop app is open and you're on macOS or Linux, cloud sessions can reach your locally-installed tools — your `gh` CLI, custom deploy scripts, stdio MCP servers running locally.
+
+Enable in desktop app settings → Cloud Sessions → Enable local tools.
+
+The desktop app acts as the bridge: a cloud session that needs to run `pnpm test` or call a stdio MCP server pointed at a local database can now do so.
+
+Limits: requires the desktop app to remain open; macOS and Linux only (no Windows yet); research preview status means behavior may change. This is distinct from `claude mcp add --web` (covered Dec 14), which registers a remote MCP server as a connector — local tools is about your machine's existing tools, not a deployed server.
+
+**When to use which.** For CI-style tasks (read the repo, make changes, push), a cloud session without local tools is fine — everything it needs is in the repo. For exploratory work that depends on your local dev setup (custom scripts, local databases, locally-running services), enable local tools.
+
+**Sources:** [Claude Code — cloud sessions (code.claude.com)](https://code.claude.com/docs/en/sessions) · [Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web) · [Claude changelog — local tools in cloud sessions](https://claude.com/changelog/local-folders-in-cloud-sessions) · [Releasebot Anthropic changelog](https://releasebot.io/updates/anthropic)
+]]></content:encoded>
+  </item>
+
+  <item>
+    <guid isPermaLink="false">2026-12-15-01-build-mcp-server-fastmcp-python-tools-resources</guid>
+    <title><![CDATA[Your Claude Code Session Can't Call Your Internal APIs — Build an MCP Server in 20 Lines and Connect It]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-15-01-build-mcp-server-fastmcp-python-tools-resources</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Tue, 15 Dec 2026 04:02:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Agents</category>
+    <category>MCP</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[FastMCP wraps Python functions as MCP tools using type hints and docstrings — no JSON Schema to write. Connect with claude mcp add, verify with the MCP Inspector, and your internal APIs become tools Claude calls mid-session.]]></description>
+    <content:encoded><![CDATA[**TL;DR: FastMCP turns any Python function into an MCP tool — decorate with `@mcp.tool()`, run with `mcp.run()`, connect to Claude Code with `claude mcp add`.**
+
+**What you'll be able to do after this:** build a minimal MCP server that exposes your own tools to Claude Code, verify it with the MCP Inspector, and register it locally so Claude picks it up in every session.
+
+**Three things to understand first:**
+- An MCP server exposes tools (functions Claude can call), resources (data Claude can read), and prompts (preset conversation starters). Most servers expose only tools.
+- FastMCP generates the JSON Schema for each tool from your function's type hints and docstring — no manual schema writing.
+- Claude Code connects to local servers via stdio (a subprocess it spawns on demand); remote shared servers connect over HTTP (covered in the Dec 11 post on stdio vs HTTP transport).
+
+**Build a minimal server:**
+
+```python
+# server.py
+from fastmcp import FastMCP
+
+mcp = FastMCP("my-tools")
+
+@mcp.tool()
+def search_docs(query: str, limit: int = 5) -> list[dict]:
+    """Search internal documentation. Returns title and URL for each match."""
+    # your implementation here
+    return [{"title": f"Result for {query}", "url": "https://docs.example.com"}]
+
+@mcp.resource("docs://catalog")
+def get_catalog() -> str:
+    """Return the full documentation index as a markdown list."""
+    return "... your catalog content ..."
+
+if __name__ == "__main__":
+    mcp.run()
+```
+
+Install: `pip install fastmcp` (Python 3.11+). Run `python server.py` to test locally.
+
+**Verify with the MCP Inspector before connecting to Claude:**
+
+```bash
+npx @modelcontextprotocol/inspector python server.py
+```
+
+The Inspector opens in your browser and lets you call each tool manually — confirm the return shape before connecting.
+
+**Connect to Claude Code:**
+
+```bash
+claude mcp add my-tools -- python /path/to/server.py
+```
+
+Claude Code starts your server as a subprocess when a session begins. Use `/mcp` in the session to confirm it loaded, then ask Claude to call the tool directly.
+
+**What to watch for:**
+- Claude Code passes the tool's return value back as text. If you return complex objects, return a list of strings or a dict with simple values — Claude can't deep-read a nested dict the way your Python code can.
+- One server per process: if you have ten tools, put them all in one `FastMCP` instance. Each `claude mcp add` starts a separate subprocess.
+- `mcp.run()` defaults to stdio transport — right for local use. For a team-shared server, switch to `mcp.run(transport="http")` and deploy it; then use `claude mcp add --web` to register it as a connector.
+
+**Going deeper:** The HuggingFace Context Course [Unit 2 — Building Servers](https://huggingface.co/learn/context-course/unit2/building-servers) adds an MCP Inspector walkthrough and shows how to test tools in a browser. The official Python SDK tutorial at [py.sdk.modelcontextprotocol.io/v2/tutorial](https://py.sdk.modelcontextprotocol.io/v2/tutorial/) covers resources, prompts, and testing patterns.
+
+**Sources:** [FastMCP documentation — gofastmcp.com](https://gofastmcp.com) · [HuggingFace Context Course: Building MCP Servers](https://huggingface.co/learn/context-course/unit2/building-servers) · [KDNuggets: FastMCP — The Pythonic Way to Build MCP Servers](https://www.kdnuggets.com/fastmcp-the-pythonic-way-to-build-mcp-servers-and-clients) · [MCP Python SDK tutorial](https://py.sdk.modelcontextprotocol.io/v2/tutorial/)
+]]></content:encoded>
+  </item>
+
   <item>
     <guid isPermaLink="false">2026-12-14-08-claude-code-background-agents-worktree-isolation</guid>
     <title><![CDATA[Your Background Claude Code Agents Share a Working Directory by Default — Enable Worktree Isolation and Each Gets Its Own Branch]]></title>
@@ -6395,135 +6557,9 @@ outputs = llm.chat(conversations, params)
       </item>
 
 
-      <item>
-      <title><![CDATA[Anthropic's Five-Component Design for Agents That Run Without Waiting for a User Message]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-28-03-always-on-agents-five-components-anthropic</link>
-      <guid isPermaLink="false">2026-11-28-03-always-on-agents-five-components-anthropic</guid>
-      <pubDate>Sat, 28 Nov 2026 04:04:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Anthropic's William Hu describes the five components every always-on agent needs: an event inbox, timers, memory, permissions, and an outbox — without all five, your agent is just a cron job.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Agents</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Without all five components, your agent is just a cron job. Anthropic's William Hu describes the design that makes it a real agent — one that reacts, remembers, and acts under appropriate constraints.**
-
-Most agent demos respond to a single user message. Production always-on agents run continuously, trigger from events (not prompts), and act autonomously for extended periods. They need a different architecture.
-
-Anthropic's five components for always-on agents:
-
-**1. Event inbox**
-The agent monitors a stream of events — calendar updates, Slack DMs, file changes, webhooks — and decides which ones warrant a response. This is the trigger layer. Without it, you have a cron job that ignores context.
-
-**2. Timers**
-Explicit time-based triggers ("run this at 09:00 every weekday") separate from event-driven ones. Important because event streams go quiet; timers keep the agent proactive.
-
-**3. Memory**
-Access to conversation history, task state, and long-term preferences. Hu distinguishes working memory (current context window) from episodic memory (what happened in prior sessions). Without persistent memory, the agent starts fresh every invocation.
-
-**4. Permissions**
-An explicit, queryable model of what the agent is allowed to do. Not just "can call these tools" but "can send email to these addresses, can modify these files, cannot call external APIs without approval." Permissions should be auditable and revocable.
-
-**5. Outbox**
-A mechanism for the agent to surface actions it took, decisions it deferred, and situations it needs human judgment for. The outbox is what prevents an always-on agent from becoming a silent actor.
-
-**Where most implementations fall short:** Implementations typically nail inbox + timers, partially cover memory, and skip permissions and outbox entirely. The result is an agent that works in demos but can't be audited or trusted in production.
-
-**What "good enough" looks like for low-volume use:** A cron trigger + file-backed memory + a Slack channel for outbox messages handles the inbox, timers, memory, and outbox cases. Permissions are the hard part; even a simple text file of "allowed domains" is better than nothing.
-
-**Limits:** Implementing all five components in production is non-trivial. Memory at scale requires a vector store or structured DB, not a JSON file. Permissions need a policy engine. The pattern is an architecture goal, not an afternoon project.
-
-**Sources:** [Building always-on agents — Anthropic / William Hu (Nov 13, 2026)](https://claude.com/blog/building-always-on-agents) · [Always-on agents in practice — smartscope.blog](https://smartscope.blog/p/building-always-on-agents-components) · [Persistent agent state — LangGraph docs](https://langchain-ai.github.io/langgraph/how-tos/persistence/)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Opus 4.8 Fast Mode Returns an Error on November 30 — No Silent Fallback, Migrate to Opus 5.5]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-28-02-opus-4-8-fast-mode-removal-november-30-error</link>
-      <guid isPermaLink="false">2026-11-28-02-opus-4-8-fast-mode-removal-november-30-error</guid>
-      <pubDate>Sat, 28 Nov 2026 04:03:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[Opus 4.8 fast mode is removed November 30 — calls return an error, not a graceful fallback. If you've hardcoded --model opus:4.8:fast, test your migration path today.]]></description>
-      <category>AI</category>
-      <category>News</category>
-      <category>Developer Tools</category>
-      <category>Claude Code</category>
-      <content:encoded><![CDATA[Opus 4.8 fast mode was deprecated October 30 and is removed **November 30, 2026**. After that date, calls to `--model opus:4.8:fast` (or `claude-opus-4-8:fast` in the API) return an error — there is no silent fallback to Opus 4.8 standard or Opus 5.5.
-
-**Check your exposure now:**
-```bash
-grep -r "opus.*fast\|fast.*opus\|opus-4-8:fast\|claude-opus-4-8:fast" ~/.claude/ .claude/ .env* 2>/dev/null
-```
-
-**What to do:**
-- If you use `--model opus:fast` (the alias, not the versioned form): this is unaffected — `opus:fast` resolves to the current Opus fast tier.
-- If you've hardcoded `opus:4.8:fast` or `claude-opus-4-8:fast`: migrate to `opus:5.5:fast` or `claude-opus-5-5:fast` before November 30.
-- Opus 4.8 standard speed (`--model opus:4.8`) is **not** affected by this change and continues to work.
-
-**Why this is different from Opus 4.6:** Opus 4.6 fast mode removal fell back gracefully to standard speed. Opus 4.8 returns an explicit error. If you have automation that depends on the fast tier, test your migration path today.
-
-**Sources:** [Claude Code fast mode documentation](https://code.claude.com/docs/en/fast-mode) · [Opus 4.8 fast mode removal timeline — claude-world.com](https://claude-world.com/articles/claude-opus-4-8-fast-mode-removal/)]]></content:encoded>
-      </item>
-
-      <item>
-      <title><![CDATA[Your QLoRA Training Loop Uses `batch_size=1` Because Bigger OOMs — `gradient_accumulation_steps` Gives You an Effective Batch of 16 at the Same Memory Cost]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-28-01-gradient-accumulation-steps-qlora-training-effective-batch-size</link>
-      <guid isPermaLink="false">2026-11-28-01-gradient-accumulation-steps-qlora-training-effective-batch-size</guid>
-      <pubDate>Sat, 28 Nov 2026 04:02:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[gradient_accumulation_steps=8 with per_device_train_batch_size=2 gives an effective batch of 16 without touching your VRAM budget — here's why it works, what it costs, and the one place it silently breaks.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>Fine-Tuning</category>
-      <category>HuggingFace</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**What you'll be able to do after this:**
-Run QLoRA fine-tuning with an effective batch size of 8–32 on a single GPU with 16–24 GB of VRAM, without any change to your VRAM budget.
-
----
-
-If you've run a QLoRA training loop on a consumer GPU, you've seen this error:
-
-```
-RuntimeError: CUDA out of memory. Tried to allocate ...
-```
-
-The fix people reach for first — increase `per_device_train_batch_size` — makes it worse. A batch size of 1 or 2 is the ceiling. But batch size affects training stability: too small, and gradients are noisy, learning is slow, and loss curves spike.
-
-`gradient_accumulation_steps` is the fix. It runs `N` forward passes with a small batch, accumulates the gradients from each pass, then does one weight update — giving you the statistical behavior of a batch `N` times larger, without the memory cost.
-
-**Three things to understand:**
-
-1. **What "effective batch size" means:** `effective_batch_size = per_device_train_batch_size × gradient_accumulation_steps`. With `batch_size=2` and `accumulation_steps=8`, you get the gradient signal of batch 16, one update per 8 steps.
-
-2. **What it costs:** Gradient accumulation doesn't increase throughput. The forward passes still happen sequentially; you're doing more of them per update. Training wall-clock time is roughly the same as `batch_size=16` would be (if memory allowed it), because the number of forward passes per epoch is the same.
-
-3. **The one place it silently breaks:** If you use a custom loss function and you're averaging over the batch, you need to divide the loss by `gradient_accumulation_steps` before calling `.backward()`. HuggingFace Trainer handles this automatically; raw PyTorch loops don't. Missing this normalization means your effective learning rate scales with `accumulation_steps`.
-
-**The config (HuggingFace Trainer + TRL):**
-```python
-from transformers import TrainingArguments
-from trl import SFTTrainer
-
-training_args = TrainingArguments(
-    per_device_train_batch_size=2,
-    gradient_accumulation_steps=8,     # effective batch = 16
-    gradient_checkpointing=True,        # ~20% slower, ~40% less activation memory
-    bf16=True,
-    optim="adamw_8bit",
-    output_dir="./out",
-)
-```
-
-> **Unsloth users:** don't set `gradient_checkpointing` in `TrainingArguments`. Pass `use_gradient_checkpointing="unsloth"` to `FastLanguageModel.get_peft_model()` instead — Unsloth's implementation is 30% more memory-efficient.
-
-**Gradient checkpointing** (shown above) is a companion optimization: instead of storing all activations for backprop, it recomputes them from checkpoints. This costs ~20% extra compute but cuts activation memory by ~40%. The two optimizations compose well for a 24 GB GPU running a 7B or 13B model with 4-bit quantization.
-
-**Limits:** Gradient accumulation doesn't improve throughput — you're doing the same amount of compute per epoch. For distributed training (multi-GPU), standard data-parallel batching is more efficient. The technique is specifically for single-GPU memory constraints.
-
-**Sources:** [Efficient training on a single GPU — HuggingFace docs](https://huggingface.co/docs/transformers/en/perf_train_gpu_one) · [Gradient accumulation in LLM fine-tuning — Sebastian Raschka](https://sebastianraschka.com/blog/2023/llm-grad-accumulation.html)]]></content:encoded>
-      </item>
-
+      
+      
+      
       
       
       
