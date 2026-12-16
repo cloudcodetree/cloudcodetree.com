@@ -10,7 +10,133 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 16 Dec 2026 04:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 12:04:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-16-05-write-tool-descriptions-for-decision-layer-trigger-condition-wrong-call-example</guid>
+    <title><![CDATA[Your Tool Descriptions Use Names — Write Them for the Decision Layer: Trigger Condition, Wrong-Call Case, One Example]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-16-05-write-tool-descriptions-for-decision-layer-trigger-condition-wrong-call-example</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Wed, 16 Dec 2026 12:04:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Agents</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Claude's tool selection is a classification step — write descriptions for the decision layer: trigger condition, wrong-call case, and one concrete example. Each pattern cuts mismatch rates.]]></description>
+    <content:encoded><![CDATA[**Claude's tool selection is a classification step — the description field is the classifier's input. Write it for a reader deciding: when does this fire, when does something else fire instead, and what does a valid call look like?**
+
+The description field of a tool definition is the only signal the model has when deciding which tool to call. Write it too briefly ("Search for documents") and the model pattern-matches on the tool name alone. Write it as a paragraph of capabilities and the model skims it. What works:
+
+**1. State the trigger condition, not the capability.** Not "Returns the weather for a location" — write "Call when the user asks about current conditions or the forecast for a specific city; not for historical data."
+
+**2. Add the wrong-call case.** The not-to-use clause cuts false positives more than any extra description of what the tool does: "Do NOT call if the query is about climate patterns or multi-day historical trends — use `get_climate_data` for that."
+
+**3. Give one example.** Not inline documentation — a single concrete example of a typical call. `{"location": "Portland, OR", "units": "imperial"}` tells the model more than a type annotation.
+
+**4. Use `enum` for constrained params.** When a parameter has a fixed set of valid values, spell them out in the schema:
+
+```json
+{"type": "string", "enum": ["celsius", "fahrenheit"]}
+```
+
+This cuts mismatch rates on that parameter substantially because the model no longer has to infer valid values.
+
+**What to skip:** capability lists ("This tool can also…"), implementation notes (how the tool works internally), and verbose examples that duplicate the JSON schema. The description is not documentation — it is a selection signal.
+
+**Limit:** Longer descriptions add tokens to every request — tool definitions loaded at session start are processed on each turn. For tools with large schemas, structure your system prompt to cache the tool definitions in the static prefix so you're not re-paying for them on every call.
+
+**Sources:** [Tool use overview — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/tool-use/overview) · [Function calling internals and accuracy — OpenAI Cookbook](https://cookbook.openai.com/examples/how_to_call_functions_with_chat_models) · [Tool use best practices — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/tool-use/best-practices)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-16-04-mem0-agent-persistent-memory-add-search-user-id-cross-session</guid>
+    <title><![CDATA[Your Claude Agent Forgets Everything When the Session Ends — Mem0's Open-Source Library Adds Automatic Memory Extraction Across Sessions]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-16-04-mem0-agent-persistent-memory-add-search-user-id-cross-session</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Wed, 16 Dec 2026 12:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Agents</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Mem0 (pip install mem0ai) wraps a vector database with an LLM-driven extraction layer — add a conversation, it extracts durable facts; search before the next session, it returns the relevant ones.]]></description>
+    <content:encoded><![CDATA[**Mem0 (open-source, `pip install mem0ai`) wraps a vector database with an LLM-driven memory extraction layer — `add()` a conversation and it pulls out durable facts; `search()` before a new session and it returns the relevant ones keyed by `user_id`.**
+
+**What you'll be able to do after this:** Give your Claude agent a persistent memory store that extracts facts from conversations, stores them in a vector database, and injects the relevant ones into the system prompt at the start of each new session — without maintaining a conversation history that grows without bound.
+
+**Three things to know:**
+
+- `memory.add(messages, user_id="u1")` sends the conversation to an extraction LLM that pulls out durable facts; `memory.search("query", user_id="u1")` returns the relevant ones by similarity — the same `user_id` key partitions memories by user or agent context.
+- Backends are swappable: Chroma (default) for local dev, pgvector/Qdrant/Pinecone in production — configure with `Memory.from_config(config_dict)`.
+- Extraction adds an LLM call per `add()` — budget roughly $0.01–0.05 per session depending on length and model. For agents that don't need across-session memory, skip Mem0 entirely.
+
+**Walk-through:**
+
+```bash
+pip install mem0ai
+```
+
+```python
+from mem0 import Memory
+
+m = Memory()  # uses Chroma locally by default
+
+# End of session 1 — extract and store facts
+m.add([
+    {"role": "user",      "content": "My stack is FastAPI + Supabase, targeting Python 3.12."},
+    {"role": "assistant", "content": "Got it, I will keep that in mind."}
+], user_id="user_42")
+
+# Start of session 2 — retrieve before building system prompt
+hits = m.search("current stack and preferences", user_id="user_42")
+memory_context = "\n".join(h["memory"] for h in hits)
+
+system_prompt = f"""You are a coding assistant.
+
+User context from previous sessions:
+{memory_context}"""
+```
+
+Switch to pgvector for production:
+
+```python
+config = {
+    "vector_store": {
+        "provider": "pgvector",
+        "config": {"url": "postgresql://user:pass@host:5432/db"}
+    }
+}
+m = Memory.from_config(config)
+```
+
+**Limit:** The extraction step calls an LLM for every `add()` — not free. For agents that run as batch jobs or single-use tools with no repeat users, skip Mem0 and append a fixed summary to the system prompt instead.
+
+**Sources:** [Mem0 open-source Python quickstart — docs.mem0.ai](https://docs.mem0.ai/open-source/python-quickstart) · [Adding memory to AI agents — DataCamp tutorial](https://www.datacamp.com/tutorial/mem0-tutorial) · [Comparing storage for AI agent memory management — Oracle Developer Blog](https://blogs.oracle.com/developers/comparing-file-systems-and-databases-for-effective-ai-agent-memory-management)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-16-03-github-copilot-programmatic-tool-calling-public-preview-mini-program-batch-tools</guid>
+    <title><![CDATA[GitHub Copilot Adds Programmatic Tool Calling in Public Preview — Agents Write a Mini-Program Instead of Looping Tool Calls]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-16-03-github-copilot-programmatic-tool-calling-public-preview-mini-program-batch-tools</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Wed, 16 Dec 2026 12:02:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>Developer Tools</category>
+    <category>Agents</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[GitHub Copilot's programmatic tool calling (public preview, Dec 2026) lets the agent write a small JS program that batches sub-calls and returns only the aggregate result — fewer model round trips.]]></description>
+    <content:encoded><![CDATA[**GitHub Copilot's agent can now write a small JavaScript program that batches multiple sub-calls into one pass and returns only the aggregate result — instead of looping tool calls through the model one at a time. Public preview, off by default.**
+
+Available in Copilot CLI, app, VS Code, and SDK on all plans. Enable with `/settings programmaticToolCalling on` in the CLI.
+
+**How it works:** Instead of the conventional loop — call a tool, show the result, reason about the next call — the model writes a JS program executed via a `run_program` tool and only sees the final output. Each sub-call still goes through normal permission prompts.
+
+**Limits:** Sandboxed to Copilot's own tool set — custom MCP tools do not participate. Python programs and external tool registration are not yet available.
+
+**Why it matters:** Sequential tool calls are where most agentic costs accumulate. A workflow that reads five files and then acts on them is 5× cheaper if it batches the reads rather than reasoning between each one.
+
+**Sources:** [GitHub Copilot programmatic tool calling — aiagentstore.ai](https://aiagentstore.ai/ai-agent-news/topic/coding/2026-12-15/detailed) · [GitHub Copilot changelog — github.blog/changelog](https://github.blog/changelog/)]]></content:encoded>
+  </item>
+
   <item>
     <guid isPermaLink="false">2026-12-16-02-claude-code-otel-spans-tool-hook-system-prompt-trace</guid>
     <title><![CDATA[Your Claude Code Sessions Run as a Black Box — v2.1.346 Expanded OTLP Tracing Makes Every Tool Call a Queryable Span]]></title>
@@ -6251,158 +6377,9 @@ Chroma handles embedding internally (default: `all-MiniLM-L6-v2` via sentence-tr
 ]]></content:encoded>
   </item>
 
-  <item>
-  <title><![CDATA[Your Claude Agent Overshoots the Context Limit Mid-Run — The Token Counting API Checks Request Size Before the Call]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-29-04-anthropic-token-counting-api-preflight-context-overflow-guard</link>
-  <guid isPermaLink="false">2026-11-29-04-anthropic-token-counting-api-preflight-context-overflow-guard</guid>
-  <pubDate>Sun, 29 Nov 2026 12:05:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[Call count_tokens before sending large requests — it's free, doesn't consume generation quota, and tells you whether you'll hit the context ceiling before the real call fails.]]></description>
-  <category>AI</category>
-  <category>Workflow</category>
-  <category>Best Practices</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**Before an agent turn that accumulates tools, documents, and history, call `count_tokens` to check whether you're about to overflow the context limit — the endpoint is free, runs on its own rate limit, and doesn't consume any generation quota.**
-
-Your agent accumulates conversation history, tool schemas, and document context across turns. At some point one of those turns overshoots the model's context limit, the API returns an error, and you're stuck retrying with a truncated prompt you assembled under pressure.
-
-The token counting endpoint gives you a preflight check. Send the same request you'd pass to `messages.create` — with tools, images, documents, `cache_control` blocks included — and get back an approximate count before spending a generation call.
-
-**Python SDK:**
-```python
-from anthropic import Anthropic
-
-client = Anthropic()
-response = client.messages.count_tokens(
-    model="claude-sonnet-4-6",
-    system="You are a helpful assistant.",
-    tools=[...],      # include your full tool list
-    messages=[...]    # include the full accumulated history
-)
-print(response.input_tokens)  # approximate token count
-```
-
-**Rate limits and cost:** Token counting has its own separate rate limit — not shared with `messages.create` — so preflight calls don't eat into your generation quota. The count endpoint is not billed.
-
-**Practical pattern in an agent loop:**
-```python
-MODEL_MAX = 200_000  # for claude-sonnet-4-6
-OUTPUT_BUDGET = 4_096  # your max_tokens for the response
-
-count = client.messages.count_tokens(
-    model=model, system=system, tools=tools, messages=messages
-).input_tokens
-
-if count > MODEL_MAX - OUTPUT_BUDGET:
-    # truncate oldest non-essential messages before proceeding
-    messages = truncate_history(messages, target_tokens=MODEL_MAX - OUTPUT_BUDGET - 2000)
-```
-
-**What it won't tell you:** The count is approximate — per Anthropic's docs, the actual input token count may differ slightly. Including `cache_control` blocks in the count request is correct for size estimation, but actual cache hits only happen on the real `messages.create` call, not on the preflight count. Don't use the preflight count to predict cache savings.
-
-**Limit:** The endpoint returns a single `input_tokens` field with no breakdown by message or block, so you can't use it to find which part of the history is bloating the request — that requires manual instrumentation.
-
-**Sources:** [Anthropic token counting docs](https://platform.claude.com/docs/en/build-with-claude/token-counting) · [Token counting API reference](https://platform.claude.com/docs/en/api/http/beta/messages/count_tokens) · [LiteLLM: Anthropic count tokens](https://docs.litellm.ai/docs/anthropic_count_tokens)
-]]></content:encoded>
-  </item>
-
-  <item>
-  <title><![CDATA[What's in the Claude Design to Claude Code Handoff Bundle (and What You Need to Add Before Starting)]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-29-05-claude-design-handoff-bundle-contents-handoff-md-claude-code</link>
-  <guid isPermaLink="false">2026-11-29-05-claude-design-handoff-bundle-contents-handoff-md-claude-code</guid>
-  <pubDate>Sun, 29 Nov 2026 12:04:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[The Claude Design handoff bundle carries design tokens, component specs, and interaction notes — but not your existing component library. Add a HANDOFF.md that closes that gap before Claude Code starts.]]></description>
-  <category>AI</category>
-  <category>Tutorial</category>
-  <category>Design</category>
-  <category>Claude Design</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**The Claude Design handoff bundle carries tokens, layout hierarchy, and interaction notes — but nothing about your existing codebase. Without a bridging file, Claude Code generates new components instead of using the ones you already have.**
-
-**What you'll be able to do after this:**
-- Know exactly what the bundle contains and what it misses
-- Write a `HANDOFF.md` that tells Claude Code which existing components to use
-- Avoid the "Claude Code ignores the design system and starts from scratch" failure mode
-
-## What the bundle contains
-
-In Claude Design: **Export menu → "Handoff to Claude Code…"** packages:
-
-- **Design tokens** — colors, spacing, typography values from the design
-- **Component specifications** — layout hierarchy, element relationships, nesting structure
-- **Interaction notes** — hover states, transitions captured by the design tool
-- **Reference assets** — exported images and icons
-
-What it **doesn't** contain: any reference to your codebase's existing component library. The bundle is generated from the design in isolation. If your app already has a `<Button variant="primary">`, Claude Code won't know to use it — it will generate a new one from the spec.
-
-## The fix: add a HANDOFF.md
-
-Place this file in your project root (or wherever you unzip the bundle) before starting Claude Code:
-
-```markdown
-# Design handoff — [feature name]
-
-## Use existing components (not generated ones)
-- Buttons: `<Button>` from `@/components/ui/button` — all variants covered
-- Form fields: `<Input>`, `<Label>` from `@/components/ui/form`
-- Modals: `<Dialog>` from `@/components/ui/dialog`
-
-## Design token mapping
-The bundle uses Claude Design token names. Map to your tokens:
-- `color.brand.primary` → `--color-brand` in your CSS vars
-- `spacing.4` → `1rem` (your existing spacing scale)
-
-## Known gaps (from preflight check)
-- Mobile at 375px: horizontal overflow in the nav — fix before implementing
-- Dark mode: bundle tokens have no dark-mode variants yet
-
-## Interaction behavior not in the spec
-- Form submission: show inline error per field (spec shows static error state only)
-- Modal close: also closes on Escape key (not visible in the design)
-```
-
-Start the Claude Code session with: **"Open HANDOFF.md and implement the design per its instructions."**
-
-## The fundamental limitation
-
-The bundle is a static snapshot. Revise the design in Claude Design and the handoff is stale — there is no live binding. When a spec goes stale, Claude Code implements against the old design. The workflow is: revise → re-export → update `HANDOFF.md` → new Claude Code session.
-
-**Sources:** [DEV.to: Bridging Claude Design and Claude Code](https://dev.to/hrekov/bridging-claude-design-and-claude-code-3jbk) · [issoh.co.jp: Claude Design handoff steps (June 2026)](https://www.issoh.co.jp/tech/details/12682/) · [UX Planet: design handoff with Claude Code](https://uxplanet.org/design-handoff-with-claude-code-fdaf477e4a0c) · [Claude tutorials: using Claude Design](https://claude.com/resources/tutorials/using-claude-design-for-prototypes-and-ux)
-]]></content:encoded>
-  </item>
-
-  <item>
-  <title><![CDATA[VS Code 1.146 Removes the Local Harness in February 2027 — Audit Your Agent Customizations Before the Cutover]]></title>
-  <link>https://github.blog/changelog/2026-11-16-vs-code-retires-the-local-harness-in-february-2027</link>
-  <guid isPermaLink="false">2026-11-29-03-vscode-1146-local-harness-deprecation-february-2027-migrate-copilot</guid>
-  <pubDate>Sun, 29 Nov 2026 12:03:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[VS Code 1.146 (Nov 11) deprecated the Local harness for agent sessions; it disappears in February 2027. Migrate to the Copilot harness now — customization migration is manual and not automatic.]]></description>
-  <category>AI</category>
-  <category>News</category>
-  <category>Developer Tools</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**VS Code 1.146 (released November 11) deprecated the Local harness for agent sessions, with removal scheduled for February 2027. The Copilot harness replaced it as the default for new sessions in 1.143.**
-
-The Local harness let agent sessions run without routing through Copilot. With 1.146, it enters a three-month deprecation window before being removed in February 2027.
-
-**What you need to do before February:**
-
-1. Open a new agent session in VS Code and switch Session Target to **Copilot**
-2. Check whether agent customizations you rely on — custom skills, task overrides, session-level tool configurations — work under the Copilot harness
-3. If your organization uses `vscode.temporaryDefaultToLocalHarness` to hold onto the Local harness, that setting is also being removed
-
-**The main friction:** Switching harnesses doesn't automatically convert existing configurations. Migration is manual — you need to inventory what you've built on the Local harness and replicate it in the Copilot context before the deadline.
-
-**Enterprise note:** If your organization already restricts non-Copilot harnesses via managed Copilot policies, the Local harness may already be invisible in your sessions. Check via Help → Developer Tools → Console for blocked-harness log entries.
-
-**Why it matters:** February is a hard deadline. Teams with automation or CI-integrated agent sessions built around Local harness behavior need to test on the Copilot harness now, while the Local harness is still available as a fallback. Discovering an incompatibility after the removal has no workaround.
-
-**Sources:** [VS Code retires Local harness — GitHub Changelog](https://github.blog/changelog/2026-11-16-vs-code-retires-the-local-harness-in-february-2027) · [VS Code Copilot harness blog](https://code.visualstudio.com/blogs/2026/11/18/copilot-harness) · [VS Code 1.146 overview — AI TLDR](https://ai-tldr.dev/releases/microsoft-vscode-1-146/)
-]]></content:encoded>
-  </item>
-
+  
+  
+  
     
 
     
