@@ -10,7 +10,106 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Tue, 15 Dec 2026 20:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 04:04:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-16-02-claude-code-otel-spans-tool-hook-system-prompt-trace</guid>
+    <title><![CDATA[Your Claude Code Sessions Run as a Black Box — v2.1.346 Expanded OTLP Tracing Makes Every Tool Call a Queryable Span]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-16-02-claude-code-otel-spans-tool-hook-system-prompt-trace</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Wed, 16 Dec 2026 04:04:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Set CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1 and an OTLP endpoint to get per-turn, per-tool, and per-hook spans from your Claude Code sessions in Jaeger, Grafana, or Langfuse.]]></description>
+    <content:encoded><![CDATA[**Three env vars make your Claude Code agent loop observable in any OTLP backend — per-turn interaction spans, per-tool execution spans, and per-hook spans, all nested under a W3C trace context.**
+
+Claude Code v2.1.346 (Dec 12) expanded OTLP tracing to include system-prompt content capture and richer span attributes. If you already send Claude Code telemetry to Jaeger or Grafana, check the shape of existing spans before upgrading — the new attributes may break existing dashboard queries.
+
+**Enable tracing**
+
+```bash
+export CLAUDE_CODE_ENHANCED_TELEMETRY_BETA=1
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318  # your collector endpoint
+```
+
+That's the minimum. For hook and detailed tool spans, also set:
+
+```bash
+export ENABLE_BETA_TRACING_DETAILED=1
+export BETA_TRACING_ENDPOINT=http://localhost:4318
+```
+
+**What you get per span type**
+
+- `claude_code.interaction` — one span per agent-loop turn; includes token counts for the turn
+- `claude_code.tool` — one span per tool call with execution timing; child spans for permission waits
+- `claude_code.hook` — one span per hook execution (requires detailed beta tracing)
+- **Subprocess trace context**: Claude Code injects `TRACEPARENT` into every bash and PowerShell subprocess it runs. If your tool scripts emit their own OTLP spans, they nest automatically as child spans — no extra wiring needed.
+
+**v2.1.346 addition: system-prompt recording**
+
+```bash
+export OTEL_LOG_SYSTEM_PROMPTS=1
+```
+
+Opt-in; disabled by default for privacy. When set, the system prompt text is recorded in the interaction span. Per the Classmethod v2.1.346 walkthrough, this is what changed the span shape — it's why existing dashboards need a review before upgrading.
+
+**What is NOT recorded by default**: file contents Claude reads and writes, prompt text, and responses are not captured unless you opt into additional env vars.
+
+**Limits**: The tracing flags are beta and may change shape between releases — pin your Claude Code version in CI if you depend on exact span attributes. Managed-organization Claude Code can override your `OTEL_EXPORTER_OTLP_ENDPOINT` settings, so verify this works as expected in team environments. This tracing covers the agent loop itself; for per-API-call token and cost tracing, Langfuse (covered Dec 3) is the complementary tool.
+
+**Sources:** [Claude Code Agent SDK observability docs](https://code.claude.com/docs/en/agent-sdk/observability) · [v2.1.346 key updates — Classmethod](https://dev.classmethod.jp/en/articles/20261212-cc-updates-v2-1-346/) (independent Dec 12 walkthrough) · [FreeCodeCamp: Claude Code observability with OpenTelemetry](https://freecodecamp.org/news/claude-code-observability-with-opentelemetry) · [Agent observability on the Claude Platform](https://claude.com/blog/agent-observability-on-the-claude-platform)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-16-01-together-ai-openai-sdk-open-weight-models-serverless</guid>
+    <title><![CDATA[Your Agent Talks Only to Closed Models Because Its Base URL Points There — Two Lines Redirect It to Together AI's Open-Weight Llama, Qwen, and DeepSeek]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-16-01-together-ai-openai-sdk-open-weight-models-serverless</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Wed, 16 Dec 2026 04:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>LLM</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Point your existing OpenAI SDK client at https://api.together.ai/v1 with a Together API key to run Llama, Qwen, DeepSeek and other open-weight models — same streaming and tool-call API, different model tier.]]></description>
+    <content:encoded><![CDATA[**Your existing OpenAI-compatible agent can run Llama 4, Qwen3-235B, DeepSeek-R2, and other open-weight models on Together AI's serverless GPUs with two lines changed.**
+
+**What you'll be able to do after this:** Run any Together AI-hosted open-weight model from an agent that already calls the OpenAI Python SDK — no logic changes, no rewrite, model IDs swappable at the call site.
+
+- **Together AI's API is a full OpenAI-compatible drop-in**: `base_url` + `api_key` is the entire change. Chat completions, streaming, tool calling, and structured output all work with the same `.create()` call.
+- **Model IDs follow a `provider/model-name` convention**: `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo`, `Qwen/Qwen3-235B-A22B-Instruct-Turbo`, `deepseek-ai/DeepSeek-R2`. Check the full list at [platform.together.ai/models](https://platform.together.ai/models) — IDs change with major releases.
+- **US data residency**: The endpoint `https://us-api.together.ai/v1` processes inference only on US infrastructure. Use it when data-residency rules apply.
+
+**Setup**
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["TOGETHER_API_KEY"],
+    base_url="https://api.together.ai/v1",
+)
+
+response = client.chat.completions.create(
+    model="meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+    messages=[{"role": "user", "content": "Summarize the following in one sentence: ..."}],
+    stream=True,
+)
+for chunk in response:
+    print(chunk.choices[0].delta.content or "", end="", flush=True)
+```
+
+That is the entire change from a Claude or OpenAI call. The same pattern works for the Agents SDK, LangChain, LlamaIndex, PydanticAI, or any framework that accepts an OpenAI-compatible `client`.
+
+**When to reach for Together vs OpenRouter vs Fireworks**: Together runs well on batch work where some latency tolerance exists. An independent Telnyx benchmark found Together's p95 end-to-end latency was higher than Fireworks on some models in their test — Together's own throughput claims should be treated as vendor figures until you measure against your own traffic shape. For interactive streams, Fireworks (covered Dec 1) is the lower-latency choice; for multi-provider fallback and routing, OpenRouter (Dec 12) covers that.
+
+**Limits**: Serverless cold starts on low-traffic endpoints can add 2–10 seconds to the first request after idle — plan for it in SLA calculations. Together's model library changes without notice; pin model IDs in production. No SLA guarantee on the serverless tier. Available models skew toward instruction-tuned variants; base and specialized models have sparser coverage than self-hosting.
+
+**Sources:** [Together AI OpenAI compatibility docs](https://docs.together.ai/docs/inference/openai-compatibility) · [Temporal + Together AI integration guide](https://docs.temporal.io/develop/python/integrations/together-ai) (independent, non-vendor) · [Together AI Python quickstart](https://docs.together.ai/docs/quickstart)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-15-06-custom-agent-model-frontmatter-haiku-opus-cost-routing</guid>
     <title><![CDATA[Your Custom Claude Code Agents Inherit the Session Model — Set `model:` in Frontmatter to Right-Size Each Task]]></title>
@@ -6306,176 +6405,8 @@ The Local harness let agent sessions run without routing through Copilot. With 1
 
     
 
-    <item>
-      <title><![CDATA[Your Script Calls Claude in a Loop and Hits Rate Limits Every Time — The Message Batches API Queues All 500 at Once and Anthropic Reports 50% Lower Cost]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-29-02-anthropic-message-batches-api-async-bulk-processing-cost</link>
-      <guid isPermaLink="false">2026-11-29-02-anthropic-message-batches-api-async-bulk-processing-cost</guid>
-      <pubDate>Sun, 29 Nov 2026 04:12:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[The Anthropic Message Batches API queues up to 10,000 requests async, completes within 24 hours, and costs — per Anthropic's pricing page — half the synchronous rate. No rate-limit backoff loops needed.]]></description>
-      <category>AI</category>
-      <category>Workflow</category>
-      <category>Best Practices</category>
-      <category>Developer Tools</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**Queue 500 or 5,000 Claude calls in a single API request, collect results async, and pay Anthropic's reported batch rate — half of synchronous — without working around rate limits.**
-
-If you're calling Claude in a `for` loop — classifying rows, labeling training data, running evaluations, generating docs — you're paying full rate and inserting sleeps to avoid hitting rate limits. The [Message Batches API](https://platform.claude.com/docs/en/build-with-claude/batch-processing) was built for exactly that workload.
-
-One `batches.create()` call submits all your requests at once. Anthropic processes them in the background and makes results available as a downloadable JSONL stream. Per Anthropic's pricing page, batch input and output tokens are billed at half the synchronous rate.
-
-**What you'll be able to do after this:**
-- Submit 500 or 5,000 Claude calls in a single API call and collect results when they're ready
-- Eliminate the rate-limit backoff loops from your data-processing scripts
-- Run large eval or labeling jobs overnight without monitoring them
-
-**Submit a batch**
-
-```python
-import anthropic
-
-client = anthropic.Anthropic()
-
-requests = [
-    {
-        "custom_id": f"row-{i}",
-        "params": {
-            "model": "claude-sonnet-4-6",
-            "max_tokens": 100,
-            "messages": [
-                {"role": "user", "content": f"Classify as positive/negative: {text}"}
-            ],
-        },
-    }
-    for i, text in enumerate(texts)  # texts is your list of inputs
-]
-
-batch = client.messages.batches.create(requests=requests)
-print(batch.id)  # msgbatch_01... — save this
-```
-
-**Poll for completion and read results**
-
-```python
-import time
-
-while True:
-    batch = client.messages.batches.retrieve(batch.id)
-    if batch.processing_status == "ended":
-        break
-    time.sleep(60)
-
-for result in client.messages.batches.results(batch.id):
-    if result.result.type == "succeeded":
-        print(result.custom_id, result.result.message.content[0].text)
-    else:
-        print(result.custom_id, "failed:", result.result.error)
-```
-
-The `custom_id` you assigned lets you join results back to your original inputs — same pattern as a database query with a lookup key.
-
-**Limits:**
-- Results take up to 24 hours; don't use this for anything latency-sensitive. For interactive or streaming paths, use the regular Messages API.
-- Batches expire 29 days after creation. Download results before then.
-- Maximum batch size is 10,000 requests or 32 MB, whichever comes first. Split larger sets across multiple batches.
-- In-flight batches can be cancelled (`client.messages.batches.cancel(batch.id)`) but partial results are not guaranteed.
-- Streaming is not available — you receive the full completed message per request, not a token stream.
-- Not all models support batches. Check the [supported models list](https://platform.claude.com/docs/en/build-with-claude/batch-processing) before using a newer or provider-specific model.
-
-**Sources:** [Anthropic: Batch processing docs](https://platform.claude.com/docs/en/build-with-claude/batch-processing) · [Anthropic: Message Batches API examples](https://docs.anthropic.com/en/api/messages-batch-examples) · [Anthropic cookbook: Batch processing](https://platform.claude.com/cookbook/misc-batch-processing) · [Enterprise DNA: Anthropic Batch API guide](https://enterprisedna.co/resources/guides/guide-anthropic-batch-api)]]></content:encoded>
-    </item>
-
-      <item>
-      <title><![CDATA[Your RAG Pipeline Returns Answers With No Number for Whether the Retrieved Chunks Actually Support Them — RAGAS Measures Faithfulness and Context Recall in Five Lines]]></title>
-      <link>https://cloudcodetree.com/ai-news/2026-11-29-01-ragas-evaluate-rag-faithfulness-context-recall-python</link>
-      <guid isPermaLink="false">2026-11-29-01-ragas-evaluate-rag-faithfulness-context-recall-python</guid>
-      <pubDate>Sun, 29 Nov 2026 04:11:00 +0000</pubDate>
-      <dc:creator>Chris Harper</dc:creator>
-      <description><![CDATA[RAGAS scores your RAG pipeline on faithfulness (hallucination rate) and context recall (retriever miss rate) using an LLM as judge. Run on 50 labeled samples to get a reproducible baseline before changing anything.]]></description>
-      <category>AI</category>
-      <category>Tutorial</category>
-      <category>RAG</category>
-      <category>Best Practices</category>
-      <category>Building AI Products</category>
-      <content:encoded><![CDATA[**RAGAS evaluates four metrics — faithfulness, answer relevancy, context precision, context recall — using an LLM as judge. Run on 50 manually labeled samples to know whether failures are in retrieval or generation before you change anything.**
-
-Your retriever returns chunks. Your generator produces an answer. But does the answer say things the chunks actually support? Do the right chunks even come back? Without a measurement you don't know, and tuning a prompt while your retriever is the problem will not help.
-
-RAGAS gives you four scores on a labeled evaluation set:
-- **Faithfulness** — does every claim in the answer appear in the retrieved context? Catches hallucination.
-- **Context Recall** — did the retriever surface every chunk needed to answer correctly? Catches misses.
-- **Context Precision** — are the top-ranked chunks actually useful, or is noise crowding them out?
-- **Answer Relevancy** — does the generated answer address what was asked?
-
-**What you'll be able to do after this:**
-- Run a scored evaluation on your RAG pipeline in under 30 minutes
-- Get a reproducible baseline you can compare before and after any retriever or prompt change
-- Distinguish between retrieval failures (low context recall) and generation failures (low faithfulness)
-
-**Setup**
-
-```bash
-uv add "ragas==0.4.3" "langchain-community<0.4" openai datasets
-```
-
-The `langchain-community<0.4` pin is not optional: Ragas 0.4.3 imports from a path the 0.4 release removed.
-
-**Build an evaluation dataset**
-
-Each row needs four fields: the original question, your pipeline's answer, the retrieved contexts, and a ground-truth reference you wrote by hand.
-
-```python
-from datasets import Dataset
-
-eval_data = {
-    "question": ["What is pgvector?", "How do I add a vector column?"],
-    "answer": [
-        "pgvector is a Postgres extension for vector search.",
-        "ALTER TABLE items ADD COLUMN embedding vector(384);",
-    ],
-    "contexts": [
-        ["pgvector adds a vector type to Postgres and an index type..."],
-        ["A vector column is added with ALTER TABLE. The dimension must match..."],
-    ],
-    "ground_truth": [
-        "pgvector is an open-source extension that adds vector similarity search to PostgreSQL.",
-        "Use ALTER TABLE t ADD COLUMN c vector(d) where d matches your embedding model.",
-    ],
-}
-dataset = Dataset.from_dict(eval_data)
-```
-
-**Run the evaluation**
-
-```python
-from ragas import evaluate
-from ragas.metrics import (
-    faithfulness,
-    answer_relevancy,
-    context_precision,
-    context_recall,
-)
-
-result = evaluate(
-    dataset,
-    metrics=[faithfulness, answer_relevancy, context_precision, context_recall],
-)
-print(result)
-# {'faithfulness': 0.87, 'answer_relevancy': 0.91,
-#  'context_precision': 0.78, 'context_recall': 0.83}
-```
-
-Scores run from 0 to 1. Faithfulness below ~0.8 means your generator is adding facts not in the retrieved context. Context recall below ~0.75 means the retriever is missing chunks needed to answer correctly. Fix the right layer.
-
-**Limits:**
-- Each faithfulness check makes 2 judge LLM calls per sample; answer relevancy makes 3 LLM calls plus 2 embedding calls. At 50 samples that is 150–250 LLM calls — not free. Run on a sample, not the full corpus, and cache results.
-- If you use Claude as the judge LLM, you need a separate embedding provider for answer relevancy (Anthropic does not offer an embedding model). OpenAI `text-embedding-3-small` works.
-- RAGAS's `TestsetGenerator` for auto-generating evaluation questions often tests the wrong things. Manually curated questions catch the failure modes you actually care about.
-- Scores above ~0.95 on a small hand-built sample often mean the dataset is too easy, not that the pipeline is perfect.
-
-**Sources:** [RAGAS documentation](https://docs.ragas.io/) · [DataCamp: RAG Evaluation with RAGAS](https://www.datacamp.com/tutorial/rag-evaluation-with-ragas) · [Qdrant: Evaluating Pipeline Output Quality](https://qdrant.tech/documentation/search-evaluation/pipeline-output-quality/) · [IBM: Evaluate RAG pipeline using RAGAS + watsonx](https://www.ibm.com/think/tutorials/evaluate-rag-pipeline-using-ragas-in-python-with-watsonx)]]></content:encoded>
-    </item>
-
+    
+      
       
       
       
