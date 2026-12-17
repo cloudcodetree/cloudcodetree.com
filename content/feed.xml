@@ -10,7 +10,129 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 17 Dec 2026 12:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 20:08:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-17-07-parallel-worktree-shared-resources-npm-cache-env-database</guid>
+    <title><![CDATA[Your Parallel Claude Code Agents Each Get Their Own Git Branch — They Still Share Your npm Cache, .env, and Any Database They Touch]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-07-parallel-worktree-shared-resources-npm-cache-env-database</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 20:08:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Worktree isolation separates the working tree and git history but leaves package caches, environment files, and databases shared — here are the patterns that prevent conflict.]]></description>
+    <content:encoded><![CDATA[**Worktree isolation separates the working tree and git history but leaves package caches, environment files, and databases shared — here are the patterns that prevent conflict.**
+
+The [December 14 post](https://cloudcodetree.com/ai-news/2026-12-14-08-claude-code-background-agents-worktree-isolation) covered how Claude Code v2.1.198+ moves background agents into separate git worktrees. This fills in what that isolation misses — the resources that live outside the working tree and can still cause race conditions or corrupted state when multiple agents run in parallel.
+
+**What worktrees do NOT isolate:**
+
+**1. Package manager caches.** `~/.npm`, `~/.pnpm-store`, and Yarn's global cache sit outside any worktree. Two agents running `pnpm install` simultaneously can produce lock errors or corrupted cache entries. Fix: set `PNPM_HOME` to a path inside the worktree before each install:
+
+```bash
+PNPM_HOME=$(pwd)/.pnpm-store pnpm install
+```
+
+**2. `.env` files at repo root.** Both agents read the same file unless you override it. Add a per-worktree override or pass a different env file explicitly:
+
+```bash
+dotenv-cli -e .env.test -- node server.js
+```
+
+**3. Databases.** If two agents both check "is migration X applied?" and it isn't, both run it — leading to double-applied migrations or lock errors. Mitigation: run all migrations before spawning parallel agents, or give each worktree its own test database URL in its env override.
+
+**4. Build output directories that you've redirected.** `.next/`, `dist/`, and `__pycache__` are inside the worktree, so they ARE isolated — but only when each agent uses the default paths. If you redirect output to a shared directory, you've overridden the isolation.
+
+**The pattern that works:** Do all one-time shared setup (install deps, run migrations, seed the database) in the parent session before forking parallel agents. The agents then do only isolated file work. Reserve parallel worktrees for tasks that don't need to mutate shared state.
+
+**Limit:** This applies to any git worktree, not just Claude Code agents. Claude Code's isolation adds branch separation; it doesn't add new protection for filesystem-level shared state that lives outside the tracked working directory.
+
+**Sources:** [Claude Code background agents — Dec 14 post](https://cloudcodetree.com/ai-news/2026-12-14-08-claude-code-background-agents-worktree-isolation) · [git-worktree docs — git-scm.com](https://git-scm.com/docs/git-worktree) · [pnpm store-dir — pnpm.io](https://pnpm.io/npmrc#store-dir)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-17-06-openai-self-serve-fine-tuning-shutdown-dec15-models-retire-jan14</guid>
+    <title><![CDATA[OpenAI's Self-Serve Fine-Tuning Platform Is Shut Down — New Jobs Ended December 15, Existing Fine-Tuned Models Retire January 14]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-06-openai-self-serve-fine-tuning-shutdown-dec15-models-retire-jan14</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 20:07:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[OpenAI ended new fine-tuning job creation December 15. Any pipeline calling a fine-tuned gpt-4.1 endpoint needs to migrate before January 14, 2027, when the base models retire.]]></description>
+    <content:encoded><![CDATA[**OpenAI ended new fine-tuning job creation December 15; existing fine-tuned models based on gpt-4.1 and gpt-4.1-mini retire January 14, 2027 — 28 days from now.**
+
+OpenAI shut down its self-serve fine-tuning platform in stages, with the final new-job cutoff landing December 15. No direct replacement for self-serve fine-tuning has been announced; OpenAI's current guidance points to prompting and newer base models. Existing fine-tuned models continue serving inference until their base models retire — the gpt-4.1-2025-04-14 and gpt-4.1-mini-2025-04-14 families stop on January 14.
+
+**Action now:** grep your production code for model IDs matching `ft:gpt-4.1*`. Those API calls fail silently on January 14. The official deprecations page lists all affected IDs and their exact sunset dates.
+
+**Why it matters:** A silent API error in production in 28 days is the failure mode — not the shutdown itself. OpenAI's deprecations page is the authoritative source; several community posts cite different dates from cached doc versions.
+
+**Sources:** [OpenAI deprecations — developers.openai.com](https://developers.openai.com/api/docs/deprecations) · [eWeek — OpenAI Ends Self-Serve Fine-Tuning Dec. 15](https://www.eweek.com/news/openai-fine-tuning-api-december-2026-shutdown/) · [OpenAI community discussion thread](https://community.openai.com/t/openai-is-winding-down-the-fine-tuning-api-and-platform-discussion-thread/1380522)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-17-08-kto-binary-preference-labels-trl-trainer-dpo-no-pairs</guid>
+    <title><![CDATA[Your Preference Data Is Thumbs Up/Down From Users — DPO Requires Paired Examples But KTO Trains on Binary Labels Directly]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-08-kto-binary-preference-labels-trl-trainer-dpo-no-pairs</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 20:06:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Fine-Tuning</category>
+    <category>HuggingFace</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[TRL's KTOTrainer learns from individual (prompt, completion, True/False) triples — no pairing needed, easier to collect than DPO's chosen/rejected pairs. Works at 7B+ reliably.]]></description>
+    <content:encoded><![CDATA[**TRL's KTOTrainer learns from individual (prompt, completion, True/False) triples — no pairing needed, and easier to collect from real user interactions than DPO's chosen/rejected pairs.**
+
+**What you'll be able to do after this:** Fine-tune a model using binary preference labels you already have — helpfulness votes, thumbs up/down, human-labeled good/bad generations — without constructing matched chosen/rejected pairs.
+
+The [DPO post from Dec 13](https://cloudcodetree.com/ai-news/2026-12-13-01-dpo-unsloth-trl-preference-pairs-behavior-alignment) requires three fields: `prompt`, `chosen`, and `rejected`. The constraint is the pairing: you need two completions to the same prompt, evaluated by the same judge. In practice, that's hard to collect from real users. Most human feedback is binary — users mark a response helpful or not, one at a time.
+
+KTO (Kahneman-Tversky Optimization, [Ethayarajh et al., 2024](https://arxiv.org/abs/2402.01306)) trains on individual examples. Each item is a `{prompt, completion, label: True/False}` triple. The loss is derived from prospect theory: it weighs `label=False` examples more heavily than `label=True` ones — matching the asymmetry in how humans perceive gains versus losses — which stabilizes training without needing pairs.
+
+**TRL setup (Python):**
+
+```python
+from datasets import Dataset
+from trl import KTOConfig, KTOTrainer
+
+# Your data: individual examples with binary labels
+# No pairing needed — each example is standalone
+dataset = Dataset.from_list([
+    {"prompt": "Summarize this document:", "completion": "Here is a clear summary...", "label": True},
+    {"prompt": "Summarize this document:", "completion": "I cannot do that.", "label": False},
+    # ... your real user thumbs up/down from logs
+])
+
+trainer = KTOTrainer(
+    model=model,
+    args=KTOConfig(
+        beta=0.1,                        # start here; same as DPO beta
+        desirable_weight=1.0,            # weight on True (good) examples
+        undesirable_weight=1.0,          # increase if you have more True than False labels
+        per_device_train_batch_size=4,
+        num_train_epochs=1,
+        output_dir="./kto-output",
+    ),
+    train_dataset=dataset,
+    processing_class=tokenizer,
+)
+trainer.train()
+```
+
+**Three takeaways:**
+- `desirable_weight` and `undesirable_weight` compensate for label imbalance. If 90% of your feedback is positive (True), set `undesirable_weight=9.0` to give negative examples proportional influence.
+- TRL 0.12+ handles the reference model internally — `ref_model=None` works the same as in DPO, no second model copy needed.
+- KTO works at 7B+ reliably. Below 1B, results are mixed — DPO with synthetically generated pairs is more stable at smaller scales.
+
+**Converting your SFT dataset:** A quick win with no new human labeling — take your highest-quality SFT examples as `label=True` and your lowest-quality or failed generations as `label=False`, and run KTO directly.
+
+**Limit:** KTO has seen less production deployment than DPO; published comparisons are mostly on academic benchmarks (MT-Bench, MMLU). Its behavior on domain-specific tasks is less documented. Run your eval suite before and after as described in the [Dec 3 lm-eval post](https://cloudcodetree.com/ai-news/2026-12-03-06-lm-eval-harness-fine-tune-benchmark-delta-mmlu-hellaswag-lora-adapter).
+
+**Sources:** [KTO: Model Alignment as Prospect Theoretic Optimization — Ethayarajh et al., 2024](https://arxiv.org/abs/2402.01306) · [TRL KTOTrainer docs — huggingface.co/docs/trl](https://huggingface.co/docs/trl/main/en/kto_trainer) · [Preference alignment comparison (DPO, KTO, IPO) — Maxime Labonne, HuggingFace](https://huggingface.co/blog/pref-tuning)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-17-05-claude-code-agent-view-message-running-subagent-steer</guid>
     <title><![CDATA[Your Running Background Subagent Has No Input Channel Until It Finishes or Blocks — Agent View Now Has a Message Box for Running Subagents in Cloud and Remote Sessions]]></title>
@@ -332,7 +454,6 @@ Available in Copilot CLI, app, VS Code, and SDK on all plans. Enable with `/sett
 
 **Sources:** [GitHub Copilot programmatic tool calling — aiagentstore.ai](https://aiagentstore.ai/ai-agent-news/topic/coding/2026-12-15/detailed) · [GitHub Copilot changelog — github.blog/changelog](https://github.blog/changelog/)]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-16-02-claude-code-otel-spans-tool-hook-system-prompt-trace</guid>
     <title><![CDATA[Your Claude Code Sessions Run as a Black Box — v2.1.346 Expanded OTLP Tracing Makes Every Tool Call a Queryable Span]]></title>
@@ -551,7 +672,6 @@ system: |
 
 **Sources:** [Google Labs design.md spec](https://github.com/google-labs-code/design.md) · [Better Stack: DESIGN.md for AI-Assisted Development](https://betterstack.com/community/guides/ai/design-md-ai/) · [designproject.io: Stop UI drift with an agentic design system](https://designproject.io/blog/agentic-design-system-context/) · [LogRocket: Teach AI assistants your design system](https://blog.logrocket.com/teach-ai-assistants-design-system/)]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-15-05-ai-generated-ui-accessibility-axe-aria-audit-before-merge</guid>
     <title><![CDATA[AI-Generated UI Passes Visual Review and Fails Screen Readers — Run These Checks Before You Merge]]></title>
@@ -651,7 +771,6 @@ The second brief names tokens, component dependencies, states, and explicit cons
 **Sources:** [LogRocket — Teach AI assistants your design system](https://blog.logrocket.com/teach-ai-assistants-design-system/) · [Claude Code for Designers — Ch. 5: Always-loaded context](https://piazr.github.io/claude-code-for-designers/chapters/05.html) · [Get started with Claude Design — support.claude.com](https://support.claude.com/get-started-claude-design)
 ]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-15-02-cloud-session-continuity-local-tools-resume-claude-code</guid>
     <title><![CDATA[Two Claude Code Cloud Session Features That Change How You Run Long Tasks — Resume Anywhere and Local Tools]]></title>
@@ -700,7 +819,6 @@ Limits: requires the desktop app to remain open; macOS and Linux only (no Window
 **Sources:** [Claude Code — cloud sessions (code.claude.com)](https://code.claude.com/docs/en/sessions) · [Claude Code on the web](https://code.claude.com/docs/en/claude-code-on-the-web) · [Claude changelog — local tools in cloud sessions](https://claude.com/changelog/local-folders-in-cloud-sessions) · [Releasebot Anthropic changelog](https://releasebot.io/updates/anthropic)
 ]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-15-01-build-mcp-server-fastmcp-python-tools-resources</guid>
     <title><![CDATA[Your Claude Code Session Can't Call Your Internal APIs — Build an MCP Server in 20 Lines and Connect It]]></title>
@@ -773,7 +891,6 @@ Claude Code starts your server as a subprocess when a session begins. Use `/mcp`
 **Sources:** [FastMCP documentation — gofastmcp.com](https://gofastmcp.com) · [HuggingFace Context Course: Building MCP Servers](https://huggingface.co/learn/context-course/unit2/building-servers) · [KDNuggets: FastMCP — The Pythonic Way to Build MCP Servers](https://www.kdnuggets.com/fastmcp-the-pythonic-way-to-build-mcp-servers-and-clients) · [MCP Python SDK tutorial](https://py.sdk.modelcontextprotocol.io/v2/tutorial/)
 ]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-08-claude-code-background-agents-worktree-isolation</guid>
     <title><![CDATA[Your Background Claude Code Agents Share a Working Directory by Default — Enable Worktree Isolation and Each Gets Its Own Branch]]></title>
@@ -812,7 +929,6 @@ Practical takeaway: worktree isolation is a great organizational tool for keepin
 **Sources:** [Claude Code docs — Worktrees](https://code.claude.com/docs/en/worktrees), [Claude Code docs — Sub-agents](https://code.claude.com/docs/en/sub-agents), [Towards Data Science: AI Agents Need Their Own Desk — And Git Worktrees Give It](https://towardsdatascience.com/ai-agents-need-their-own-desk-and-git-worktrees-give-it-one/)
 ]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-07-auto-model-router-claude-enterprise-beta</guid>
     <title><![CDATA[Claude Enterprise Launches Auto Model Routing in Beta — the Router Picks Haiku, Sonnet, or Opus Per Chat and the Logic Is a Black Box]]></title>
@@ -835,7 +951,6 @@ Anthropic moved the feature to public beta on December 14. When an org admin ena
 **Sources:** [Claude changelog](https://claude.com/changelog/auto-model-router-beta), [Dataconomy](https://dataconomy.com/2026/12/09/anthropic-tests-auto-router-for-claude-enterprise-chats/), [AI-TLDR](https://ai-tldr.dev/releases/anthropic-claude-enterprise-model-router/)
 ]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-06-mcp-tool-poisoning-pretooluse-hook-audit-call-signatures</guid>
     <title><![CDATA[Your Claude Code Session Trusts an MCP Server's Tool Descriptions at Connection Time — A PreToolUse Hook Lets You Audit Every MCP Call Before It Runs]]></title>
@@ -887,7 +1002,6 @@ This logs the tool name and full input JSON for every MCP tool call. The hook re
 
 **Sources:** [CSA MCP Security: Tool Poisoning whitepaper — May 2026](https://labs.cloudsecurityalliance.org/research-rb/csa-whitepaper-mcp-security-tool-poisoning-20260506-csa-styl/) · [Are AI-assisted Dev Tools Immune to Prompt Injection? — arXiv 2603.22489](https://arxiv.org/html/2603.22489v1) · [Claude Code hooks reference — code.claude.com](https://code.claude.com/docs/en/hooks)]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-05-langchain-bm25-ensemble-retriever-hybrid-search-rrf</guid>
     <title><![CDATA[Your Dense Retriever Wins on Semantic Similarity and Loses on Exact Terms — Add BM25 and Let EnsembleRetriever Merge the Rankings]]></title>
@@ -945,7 +1059,6 @@ Install `rank-bm25` first: `pip install rank-bm25`. The BM25Retriever builds an 
 
 **Sources:** [EnsembleRetriever how-to — python.langchain.com](https://python.langchain.com/docs/how_to/ensemble_retriever/) · [Implementing Hybrid Semantic + Lexical Search in RAG — Machine Learning Mastery](https://machinelearningmastery.com/implementing-hybrid-semantic-lexical-search-in-rag/) · [Hybrid Search for RAG: BM25 + Vectors in 50 Lines — Towards AI](https://pub.towardsai.net/how-to-build-hybrid-search-for-rag-in-python-bm25-vectors-and-reciprocal-rank-fusion-c47b7bed75dd)]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-04-claude-design-artifacts-projects-workflow-after-migration</guid>
     <title><![CDATA[Claude Design Moved Into claude.ai Today — Update Your CLAUDE.md, /design-sync Commands, and Project Links]]></title>
@@ -984,7 +1097,6 @@ New designs are created as [Artifacts](https://claude.com/artifacts) inside clau
 
 **Sources:** [Claude Design — claude.com/design](https://claude.com/design) · [Migrate from standalone Claude Design — support.claude.com](https://support.claude.com/en/articles/17440474-migrate-from-standalone-claude-design-to-claude.md) · [Claude Design moves into Claude — aicodex.to](https://www.aicodex.to/articles/claude-design-moves-into-claude)]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-03-claude-mcp-add-web-remote-connector-paid-plans</guid>
     <title><![CDATA[Your Remote MCP Server Isn't in Your Cloud Sessions — `claude mcp add --web` Registers It as a claude.ai Connector]]></title>
@@ -1020,7 +1132,6 @@ claude mcp list
 
 **Sources:** [Claude Code MCP docs — code.claude.com](https://code.claude.com/docs/en/mcp) · [Claude Code changelog v2.1.335 — code.claude.com](https://code.claude.com/docs/en/changelog) · [MCP SSE transport — modelcontextprotocol.io](https://modelcontextprotocol.io/docs/concepts/transports)]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-02-claude-desktop-legacy-settings-sunset-december-17</guid>
     <title><![CDATA[Claude Desktop Drops Four Legacy Settings at 12 PM PT December 17 — Check Your Config Before Then]]></title>
@@ -1048,7 +1159,6 @@ The gateway shows startup warnings if any of the four are still set. Per the [Cl
 
 **Sources:** [Claude Desktop configuration changelog — claude.com/docs](https://claude.com/docs/cowork/claude-desktop-changelog) · [Configuration reference — claude.com/docs](https://claude.com/docs/third-party/claude-desktop/configuration)]]></content:encoded>
   </item>
-
   <item>
     <guid isPermaLink="false">2026-12-14-01-langchain-document-loaders-pdf-web-rag-ingest</guid>
     <title><![CDATA[Your RAG Pipeline Assumes Documents Are Already Text — PyPDFLoader and WebBaseLoader Handle the Extraction Step Your Chunker Never Sees]]></title>
@@ -1096,8 +1206,6 @@ chunks = splitter.split_documents(pages)
 
 **Sources:** [LangChain: Chat With Your Data — learn.deeplearning.ai](https://learn.deeplearning.ai/langchain-chat-with-your-data/lesson/2/document-loading) · [Build a PDF ingestion and QA system — python.langchain.com](https://python.langchain.com/docs/tutorials/pdf_qa) · [PyPDFLoader docs — python.langchain.com](https://python.langchain.com/docs/integrations/document_loaders/pypdfloader)]]></content:encoded>
   </item>
-
-
   <item>
     <guid isPermaLink="false">2026-12-13-08-claude-md-design-section-token-names-component-conventions</guid>
     <title><![CDATA[Generated Components Use `bg-blue-500` Because Claude Code Never Saw Your Token Names — Add a `## Design system` Section to CLAUDE.md]]></title>
@@ -1160,7 +1268,6 @@ For large component libraries (50+ components), keep a separate `design-system.m
 
 **Sources:** [CLAUDE.md memory documentation — Claude Code docs](https://code.claude.com/docs/en/core-features/memory) · [The Round-Trip: Pushing Design Decisions Back Into Code — evangelineng.substack.com](https://evangelineng.substack.com/p/the-round-trip-how-i-push-code-into) · [Design Tokens With Confidence — uxdesign.cc](https://uxdesign.cc/design-tokens-with-confidence-862119eb819b)]]></content:encoded>
   </item>
-
   <item>
       <guid isPermaLink="false">2026-12-13-06-design-sync-command-push-codebase-tokens-components-claude-design</guid>
       <title><![CDATA[Your Claude Design Output Ignores Your Existing Buttons and Tokens — Run `/design-sync` in Claude Code to Push Your Component Library In]]></title>
@@ -1206,7 +1313,7 @@ This is the Claude Code → Claude Design → Claude Code round-trip where both 
 **Sources:** [Claude Design stays on brand for daily work — claude.com](https://claude.com/blog/claude-design-stays-on-brand-for-daily-work) · [Anthropic adds brand controls, code sync to Claude Design — techrepublic.com](https://techrepublic.com/article/news-anthropic-claude-design-overhaul-enterprise-teams) · [Anthropic updates Claude Design: token fix, code sync — dev.to](https://dev.to/vjswamy/anthropic-updates-claude-design-token-fix-code-sync-30hk)
 ]]></content:encoded>
     </item>
-    <item>
+  <item>
       <guid isPermaLink="false">2026-12-13-05-async-tool-running-status-submit-result-later-agent-loop</guid>
       <title><![CDATA[Your Slow Tool Blocks the Entire Agent Turn — Return `status: running` Immediately and Submit the Real Result in Your Next API Call]]></title>
       <link>https://cloudcodetree.com/ai-news/2026-12-13-05-async-tool-running-status-submit-result-later-agent-loop</link>
@@ -1278,7 +1385,7 @@ Slow tools — CI runs, batch embedding, database migrations, remote API calls �
 **Sources:** [Async tool loop — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/async-tool-loop) · [Who holds a running tool call — hidekazu-konishi.com](https://hidekazu-konishi.com/entry/who_holds_a_running_tool_call_on_claude.html) · [Async tools live and your app owns the loop — startuphub.ai](https://www.startuphub.ai/ai-news/artificial-intelligence/2026/async-tools-are-live-and-your-app-owns-the-agent-loop)
 ]]></content:encoded>
     </item>
-    <item>
+  <item>
       <guid isPermaLink="false">2026-12-13-07-faiss-index-flat-ivf-hnsw-choose-python-vector-search</guid>
       <title><![CDATA[Your FAISS Index Uses `IndexFlatL2` on Every Query — Switch to IVF When Exact Search Gets Slow and HNSW When You Have No Training Data]]></title>
       <link>https://cloudcodetree.com/ai-news/2026-12-13-07-faiss-index-flat-ivf-hnsw-choose-python-vector-search</link>
@@ -1355,7 +1462,7 @@ FAISS is a library, not a database. It has no concurrent write access, no load b
 **Sources:** [FAISS tutorial — pinecone.io](https://www.pinecone.io/learn/faiss-tutorial/) · [Faiss indexes (official wiki) — facebookresearch/faiss](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) · [Vector Search with FAISS: ANN Explained — pyimagesearch.com](https://pyimagesearch.com/2026/02/16/vector-search-with-faiss-approximate-nearest-neighbor-ann-explained/)
 ]]></content:encoded>
     </item>
-    <item>
+  <item>
     <title><![CDATA[Run Claude Design Three Times Before Starting Code — Each Brief Takes Two Minutes, and the Direction You Pick Becomes Your Claude Code Spec]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-13-04-claude-design-three-direction-exploration-brief-spec-before-coding</link>
     <guid isPermaLink="false">2026-12-13-04-claude-design-three-direction-exploration-brief-spec-before-coding</guid>
@@ -1516,8 +1623,6 @@ DPOTrainer(
 
 **Sources:** [Direct Preference Optimization paper — Rafailov et al., 2023](https://arxiv.org/abs/2305.18290) · [Unsloth preference optimization guide (DPO, ORPO, KTO)](https://unsloth.ai/docs/get-started/reinforcement-learning-rl-guide/preference-dpo-orpo-and-kto) · [TRL DPO Trainer docs](https://huggingface.co/docs/trl/main/en/dpo_trainer)]]></content:encoded>
   </item>
-
-
   <item>
     <title><![CDATA[Your Team's Claude Code Plugins Live in Each Developer's Local Config — `claude plugin install owner/repo#tag` Installs From a Private Git Repo With One Line]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-07-claude-code-plugin-install-git-url-private-repo-no-marketplace</link>
@@ -1563,7 +1668,6 @@ Add the pinned install line to your team's machine setup script or `README.md` o
 
 **Sources:** [Claude Code changelog Dec 9–10 — code.claude.com](https://code.claude.com/docs/en/changelog) · [Claude Code plugins documentation — code.claude.com](https://code.claude.com/docs/en/plugins) · [npm install from git — docs.npmjs.com](https://docs.npmjs.com/cli/v10/commands/npm-install) (the same `owner/repo#tag` pattern this follows)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your QLoRA Fine-Tune Is a Separate Adapter File That Needs the Base Model to Run — Merge It and Export to GGUF in Four Commands So Ollama Loads It Natively]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-08-qlora-merge-adapter-gguf-export-ollama-serve-unsloth</link>
@@ -1637,7 +1741,6 @@ ollama run my-fine-tune "Test prompt here"
 
 **Sources:** [Unsloth — save to GGUF (GitHub README)](https://github.com/unslothai/unsloth#saving-to-gguf) · [Unsloth tutorial: fine-tune and export to Ollama — docs.unsloth.ai](https://docs.unsloth.ai/tutorials/how-to-finetune-llama-3-and-export-to-ollama) · [Community workflow thread: Unsloth GGUF → Ollama — r/LocalLLaMA](https://www.reddit.com/r/LocalLLaMA/comments/1efb3mx/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Parallel Subagents Race to Modify the Same Files — Add `isolation: worktree` to the Agent Definition File and Each Run Gets Its Own Branch]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-05-subagent-isolation-worktree-frontmatter-git-branch-per-run</link>
@@ -1686,7 +1789,6 @@ The agent commits its changes to the worktree branch; you review and merge (or o
 
 **Sources:** [Claude Code subagents — code.claude.com](https://code.claude.com/docs/en/subagents) · [Worktrees in Claude Code — code.claude.com](https://code.claude.com/docs/en/worktrees) · [Git worktrees in Claude Code agents — betterstack.com](https://betterstack.com/community/guides/ai/git-worktrees-claude/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Agent Always Hits the Same OpenRouter Provider — Add `models[]` for Per-Model Fallback and `provider.sort` to Route by Price or Throughput]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-06-openrouter-models-array-provider-sort-price-fallback-python</link>
@@ -1759,7 +1861,6 @@ Appending `:nitro` to a model ID is shorthand for `sort: throughput` plus enabli
 
 **Sources:** [Provider routing — openrouter.ai/docs](https://openrouter.ai/docs/features/provider-routing) · [Model fallbacks — openrouter.ai/docs](https://openrouter.ai/docs/guides/routing/model-fallbacks.md) · [OpenRouter API tutorial — datacamp.com](https://www.datacamp.com/tutorial/openrouter)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Claude Design Bundle Tells Claude Code What to Build, Not What to Modify — Add a Target-File Section or It Creates a New Component Beside the One You're Redesigning]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-04-claude-design-reverse-handoff-modify-existing-component-not-rewrite</link>
@@ -1810,7 +1911,6 @@ This scope constraint works only when the redesign is visual. If the new design 
 **Sources:** [DEV.to: Bridging Claude Design and Claude Code](https://dev.to/hrekov/bridging-claude-design-and-claude-code-3jbk) · [Claude Design → PR — orchestkit.vercel.app](https://orchestkit.vercel.app/docs/cookbook/claude-design-handoff) · [What's in the Claude Design handoff bundle — cloudcodetree.com](https://cloudcodetree.com/ai-news/2026-11-29-05-claude-design-handoff-bundle-contents-handoff-md-claude-code)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Push Team-Wide Deny Rules and Hooks to Every Claude Code Session from the Admin Console — No Per-Developer Config Needed]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-03-claude-code-server-managed-settings-hooks-deny-rules-admin-console</link>
@@ -1863,7 +1963,6 @@ Add `"allowManagedHooksOnly": true` to block developer-local hooks and enforce o
 **Sources:** [Server-managed settings — code.claude.com](https://code.claude.com/docs/en/server-managed-settings) · [Admin setup — code.claude.com](https://code.claude.com/docs/en/admin-setup)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Claude Duet Out of Preview (Dec 10) and Can Start Claude Code Sessions; GPT-6.3 Astra in the API (Dec 11); OpenAI Self-Serve Fine-Tuning Closes Dec 15]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-02-claude-duet-exits-preview-gpt63-astra-api-openai-finetune-dec15</link>
@@ -1889,7 +1988,6 @@ Add `"allowManagedHooksOnly": true` to block developer-local hooks and enforce o
 **Sources:** [Claude Duet exits preview — SiliconAngle](https://siliconangle.com/2026/12/10/anthropics-claude-duet-ai-agent-for-work-leaves-research-preview-and-drops-its-waitlist/) · [GPT-6.3 Astra — OpenAI Community](https://community.openai.com/t/introducing-gpt-6-3-astra-with-stronger-coding-native-audio-and-video-understanding-and-persistent-mode/1429732) · [OpenAI fine-tuning deprecations — developers.openai.com](https://developers.openai.com/api/docs/deprecations)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Filter the MTEB Leaderboard to the Retrieval Subset Before Picking an Embedding Model — the Aggregate Score Mixes 7 Task Types and Hides Poor RAG Performance]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-01-mteb-retrieval-subset-ndcg10-embedding-model-rag-not-average-score</link>
@@ -1930,7 +2028,6 @@ The [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard) is the st
 **Sources:** [Introducing RTEB — Hugging Face blog](https://huggingface.co/blog/rteb) · [Why MTEB Leaderboards Lie About RAG Performance — DEV.to](https://dev.to/saaswithalex/embedding-models-why-leaderboards-lie-about-rag-performance-2465) · [Choose Embedding Model for RAG 2026 — Zilliz](https://www.zilliz.com/blog/choose-embedding-model-rag-2026)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Subagents Inherit Every Tool the Parent Has — Define a .claude/agents/<name>.md to Scope a Sub-Specialist to Read+Grep and a Focused System Prompt]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-11-07-claude-code-custom-agent-definition-scoped-tools-system-prompt</link>
@@ -1996,7 +2093,6 @@ Project definition wins when both share a name.
 
 **Sources:** [Subagents — code.claude.com](https://code.claude.com/docs/en/sub-agents) · [Build custom subagents in Claude Code — MindStudio blog](https://www.mindstudio.ai/blog/build-custom-sub-agents-claude-code-yaml) · [How and when to use subagents in Claude Code — claude.com/blog](https://claude.com/blog/subagents-in-claude-code)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your RAG Pipeline Re-Embeds Every Document on Each Build — LangChain's SQLRecordManager Hashes Each Chunk and Skips the Rest]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-11-06-langchain-sqlrecordmanager-index-incremental-rag-sync-delete</link>
@@ -2071,7 +2167,6 @@ Run this script on a schedule (cron, CI step, or a scheduled Claude Code `/loop`
 
 **Sources:** [How to index data to keep vectorstore in sync — python.langchain.com](https://python.langchain.com/docs/how_to/indexing) · [Syncing data sources to vector stores — langchain.com/blog](https://www.langchain.com/blog/syncing-data-sources-to-vector-stores) · [Detecting RAG index drift: deleted docs, stale chunks — Oracle Developer Blog](https://blogs.oracle.com/developers/how-to-detect-rag-index-drift-deleted-docs-stale-chunks-and-duplicate-embeddings)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your MCP Server Works in Dev Because stdio Forks a Process — Use HTTP Transport When You Want It Running on a Shared Server or Independently of Your Client]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-11-05-mcp-stdio-http-transport-selection-local-server-deployment</link>
@@ -2133,7 +2228,6 @@ Authentication. With stdio, the subprocess inherits the client's environment and
 
 **Sources:** [FastMCP v3 — Transport documentation](https://gofastmcp.com/servers/transports) · [Model Context Protocol — Transport specification](https://modelcontextprotocol.io/docs/concepts/transports)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Anthropic Raises Misalignment Risk to 'Low' and Automated AI R&D Risk to 'Uncertain' in December Update — Model 7 Testing Is What Triggered the Changes]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-11-04-anthropic-rsp-misalignment-low-automated-rd-uncertain-december</link>
@@ -2166,7 +2260,6 @@ The upgrade also signals where the next capability gap is: a model that can acce
 
 **Sources:** [Anthropic RSP December update — letsdatascience.com](https://letsdatascience.com) · [Anthropic raises misalignment and automated AI R&D risk levels — Al Jazeera](https://www.aljazeera.com) · [Anthropic (@AnthropicAI) December 10 RSP update — X/Twitter](https://twitter.com/AnthropicAI)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your LoRA Run Only Adapts Two Attention Matrices — Set target_modules='all-linear' to Reach the MLP Layers That Determine Whether Instructions Actually Land]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-11-03-lora-target-modules-all-linear-mlp-instruction-following</link>
@@ -2229,7 +2322,6 @@ config_full = LoraConfig(
 
 **Sources:** [HuggingFace PEFT — LoRA targeted layers](https://huggingface.co/docs/peft/en/conceptual_guides/lora#which-weights-should-be-targeted) · [Sebastian Raschka — Fine-tuning LLMs: LoRA FAQ](https://magazine.sebastianraschka.com/p/finetuning-llms-with-and-without) · [Unsloth — target_modules guidance](https://docs.unsloth.ai)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Code Review Passes Find Style and Type Errors — Anthropic's Dec 2 Research Shows Agentic Review Rediscovers the Logic Bugs That Fuzzing Misses]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-11-01-agentic-code-review-logic-bugs-anthropic-research</link>
@@ -2274,7 +2366,6 @@ Higher effort means more time and more API cost — `max` is not for every PR. R
 
 **Sources:** [Anthropic Frontier Red Team — property-based testing and agentic review (red.anthropic.com)](https://red.anthropic.com/2026/property-based-testing) · [Anthropic: Agentic Code Review Finds 11 of 21 Logic Bugs Blind — aiweekly.co](https://aiweekly.co/alerts/anthropic-agentic-code-review-finds-11-of-21-logic-bugs-blind) · [Anthropic Study Finds Simple Agentic Code Review Best at Logic Bugs — letsdatascience.com](https://letsdatascience.com/news/anthropic-study-finds-simple-agentic-code-review-best-at-log-aba61198)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Dense Retriever Embeds Chunks Without Their Document Context — Prepend Claude-Generated Context Before Indexing to Cut Retrieval Failures in Half]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-11-02-contextual-retrieval-prepend-context-chunk-embedding-bm25</link>
@@ -2376,7 +2467,6 @@ At query time, run both retrievals and merge the ranked lists (reciprocal rank f
 
 **Sources:** [Anthropic Contextual Retrieval cookbook — platform.claude.com](https://platform.claude.com/cookbook/capabilities-contextual-embeddings-guide) · [Introducing Contextual Retrieval — anthropic.com](https://www.anthropic.com/engineering/contextual-retrieval) · [LlamaIndex contextual retrieval notebook — developers.llamaindex.ai](https://developers.llamaindex.ai/python/examples/cookbooks/contextual_retrieval/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Unattended Claude Code Session Stalls on a Permission Prompt — `denyInsteadOfPrompting: true` Keeps It Running]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-10-06-claude-code-deny-instead-of-prompting-unattended-sessions</link>
@@ -2431,7 +2521,6 @@ An unattended Claude Code session — a CI step, a nightly `/loop`, a background
 
 **Sources:** [Official changelog — claude.com](https://claude.com/changelog/claude-code-deny-instead-of-prompting) · [Claude Code 2.1.319 breakdown — dev.classmethod.jp](https://dev.classmethod.jp/en/articles/20261108-cc-updates-v2-1-319/) · [Permissions docs — code.claude.com](https://code.claude.com/docs/en/permissions)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your vLLM Server Uses One Full Model Pass Per Token — Add a Draft Model to Speed Up Low-Concurrency Inference]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-10-07-vllm-speculative-decoding-draft-model-low-latency-inference</link>
@@ -2482,7 +2571,6 @@ For full configuration options (acceptance threshold, ngram fallback, suffix dec
 
 **Sources:** [vLLM SpeculativeConfig reference — docs.vllm.ai](https://docs.vllm.ai/en/latest/api/vllm/config/speculative/) · [Speculative decoding deep dive notebook — AMD ROCm](https://rocm.docs.amd.com/projects/ai-developer-hub/en/latest/notebooks/inference/speculative_decoding_deep_dive.html) · [vLLM speculative decoding configuration guide — DigitalOcean](https://digitalocean.com/community/tutorials/speculative-decoding-vllm-configuration-guide)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your CI Scripts Treat Claude Code as an Interactive Tool — The `-p` Flag Runs It Non-Interactively in Any Shell Script or Pipeline]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-10-05-claude-code-print-headless-ci-scripting</link>
@@ -2524,7 +2612,6 @@ claude -p "Review these changed files for correctness and security issues: ${CHA
 
 **Sources:** [Claude Code headless mode — code.claude.com](https://code.claude.com/docs/en/headless) · [CLI reference — code.claude.com](https://code.claude.com/docs/en/cli-reference) · [Headless mode in CI/CD — dev.to](https://dev.to/rajeshroyal/headless-mode-unleash-ai-in-your-cicd-pipeline-1imm)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Dense Retriever Ignores Document Structure — Add Payload Metadata at Ingest and Filter Before Similarity Runs]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-10-04-qdrant-metadata-filtering-rag-payload-index-pre-filter</link>
@@ -2603,7 +2690,6 @@ results = client.search(
 
 **Sources:** [Qdrant payload filtering guide — qdrant.tech](https://qdrant.tech/documentation/search-patterns/vector-search-filtering/) · [Pre-filter vs post-filter in vector search — redis.io](https://redis.io/blog/metadata-filtering-vector-search-precision) · [Qdrant RAG tutorial 2026 — markaicode.com](https://markaicode.com/tutorial/qdrant-ai-agent-tutorial/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Root CLAUDE.md Applies to Every File in the Repo — Put Per-Service Rules in Subdirectory Files That Load Only When Claude Touches That Code]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-10-03-claude-md-subdirectory-lazy-load-monorepo-per-service-context</link>
@@ -2645,7 +2731,6 @@ repo/
 **Sources:** [Claude Code memory and CLAUDE.md — code.claude.com](https://code.claude.com/docs/en/memory) · [Large codebases — code.claude.com](https://code.claude.com/docs/en/large-codebases) · [Claude Code monorepo guide 2026 — DEV Community](https://dev.to/claudeguide/claude-code-monorepo-guide-claudemd-cost-control-2026-4i7m)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Anthropic Introduces Claude Mythos 5.2 — a Restricted Top Tier Alongside the Generally Available Fable 5.2]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-10-02-claude-mythos-5-2-restricted-tier-fable-5-2-api-routing</link>
@@ -2670,7 +2755,6 @@ For builders choosing models: if your organization doesn't qualify for a Verific
 **Sources:** [Claude Mythos 5.2 — anthropic.com](https://anthropic.com/claude/mythos) · [Anthropic introduces Claude Fable 5.2, Mythos 5.2 — SD Times](https://sdtimes.com/ai/anthropic-introduces-claude-fable-5-2-mythos-5-2/) · [gpt-6.2-astra vs Fable 5.2 — Decrypt](https://decrypt.co/383488/openai-gpt-6-2-astra-challenges-anthropic-price-but-not-every-benchmark)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Team Already Runs Postgres — pgvector Turns It Into a Vector Database With Two SQL Commands]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-10-01-pgvector-supabase-python-semantic-search-postgres</link>
@@ -2738,7 +2822,6 @@ results = docs.query(
 **Sources:** [Supabase pgvector docs](https://supabase.com/docs/guides/database/extensions/pgvector) · [AI semantic search guide — supabase.com](https://supabase.com/docs/guides/ai/semantic-search) · [vecs Python client](https://supabase.com/docs/guides/ai/vecs-python-client) · [pgvector with psycopg3 — DEV Community](https://dev.to/geekyfox90/how-to-use-pgvector-with-python-a-complete-guide-808)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Claude API Code Parses JSON Strings by Hand After Every Call — `output_config.format` Guarantees a Schema-Valid JSON Object Natively, No Library Required]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-07-output-config-format-json-schema-native-structured-output</link>
@@ -2807,7 +2890,6 @@ No beta header needed. The older `output_format` path required `structured-outpu
 **Sources:** [Structured outputs — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Structured outputs on the Claude Developer Platform — claude.com/blog](https://claude.com/blog/structured-outputs-on-the-claude-developer-platform) · [Vercel AI Gateway: structured outputs — vercel.com/docs](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-messages-api/structured-outputs) · [AWS Bedrock structured output — docs.aws.amazon.com](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Tool Handler Throws an Exception When Something Goes Wrong — Set `is_error: true` on the Result Instead and Let Claude Reason About the Failure]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-06-is-error-tool-result-agent-loop-recovery</link>
@@ -2884,9 +2966,6 @@ else:
 **Sources:** [Handle tool calls — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/handle-tool-calls) · [Build a tool-using agent — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/build-a-tool-using-agent) · [Designing tool errors for agents (independent analysis) — dev.to](https://dev.to/tridaai/designing-tool-errors-for-agents-43h3)
 ]]></content:encoded>
   </item>
-
-
-
   <item>
     <title><![CDATA[Run Two or Three Claude Code Sessions on the Same Repo in Parallel — `git worktree add` Gives Each Its Own Working Tree]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-04-git-worktree-add-parallel-claude-code-sessions</link>
@@ -2928,7 +3007,6 @@ CLAUDE.md, project settings, and hooks are read from the `.claude/` directory in
 
 **Sources:** [git worktree — git-scm.com](https://git-scm.com/docs/git-worktree) · [Claude Code --cwd flag — docs.anthropic.com](https://docs.anthropic.com/en/claude-code/cli-reference)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Teach v0 Your Design System Once, Pull Components That Already Use Your Tokens — Design Systems 2.0 Workflow]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-05-v0-design-system-integration-existing-codebase-tokens</link>
@@ -2979,7 +3057,6 @@ Design intent (Figma) → AI component generation (v0 with your system context) 
 
 **Sources:** [v0 Design Systems 2.0 — v0.app/docs/design-systems-2](https://v0.app/docs/design-systems-2) · [Working with Figma and custom design systems in v0 — vercel.com/blog](https://vercel.com/blog/working-with-figma-and-custom-design-systems-in-v0)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Scripts Still Call the Cloud API While Your GPU Sits Idle — `vllm serve` Starts an OpenAI-Compatible Server in One Command]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-01-vllm-serve-openai-compatible-server-gpu-local-inference</link>
@@ -3045,7 +3122,6 @@ Add a reverse proxy (`nginx`) in front and a process supervisor (`systemd` or Do
 
 **Sources:** [vLLM OpenAI-compatible server — docs.vllm.ai](https://docs.vllm.ai/en/stable/serving/openai_compatible_server/) · [vLLM setup guide 2026 — dev.to](https://dev.to/jovan_chan_9500711396d4e6/vllm-setup-guide-2026-serve-any-llm-via-openai-api-549e) · [vLLM production setup 2026 (nginx + auth) — dev.to](https://dev.to/jovan_chan_9500711396d4e6/vllm-production-setup-2026-nginx-auth-multiple-models-4h50)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Anthropic Added Model Safeguards on December 8 Blocking Claude From Identifying New Cryptographic Vulnerabilities]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-02-anthropic-claude-cryptography-vulnerability-safeguard</link>
@@ -3069,7 +3145,6 @@ Per Anthropic (via Bloomberg), the safeguards affect under 0.006% of Opus sessio
 
 **Sources:** [Anthropic bans use of Claude to research vulnerabilities in widely used encryption — TechCrunch](https://techcrunch.com/2026/12/08/anthropic-bans-use-of-claude-to-research-vulnerabilities-in-widely-used-encryption/) · [Anthropic Bans Its Claude AI From Attempts to Break Cryptography — Bloomberg](https://www.bloomberg.com/news/articles/2026-12-08/anthropic-bans-its-claude-ai-from-attempts-to-break-cryptography) · [Anthropic Usage Policy — anthropic.com](https://www.anthropic.com/legal/aup)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Claude Code 2.1.340 Prompts Before Every mv in Accept-Edits Mode — Unattended Runs Need a Bash(mv *) Allow Rule Before Today]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-03-claude-code-2-1-340-mv-prompt-accept-edits-locked-effort-level</link>
@@ -3119,9 +3194,6 @@ When set, the `/effort` command returns an error for users in scope. Useful for 
 
 **Sources:** [Claude Code 2.1.340 adds an effort lock — aiagentnews.io](https://aiagentnews.io/stories/claude-code-v2-1-340-adds-an-effort-lock-and-changes-accept-edits-mode) · [Claude Code 2.1.340 — ai-tldr.dev](https://ai-tldr.dev/releases/anthropic-claude-code-2-1-340/) · [Claude Code 2.1.339 — freedom.tech](https://freedom.tech/posts/2026-12-07-claude-code-2-1-339/) · [Claude Code changelog — code.claude.com](https://code.claude.com/docs/en/changelog)]]></content:encoded>
   </item>
-
-
-
   <item>
     <title>Your Validation Script Runs When You Remember to Run It — Wire It Into Claude Code as a Hook Instead</title>
     <link>https://cloudcodetree.com/ai-news/2026-12-08-05-claude-code-hooks-pretooluse-posttooluse-validation</link>
@@ -3192,7 +3264,6 @@ This repo uses exactly this pattern: `validate-blog.sh` hooks PostToolUse on `Wr
 **Sources:** [Claude Code hooks reference — code.claude.com](https://code.claude.com/docs/en/hooks) · [Hooks guide — code.claude.com](https://code.claude.com/docs/en/hooks-guide) · [How to configure hooks — claude.com](https://claude.com/resources/articles/how-to-configure-hooks) · [Claude Code Hooks: A Practical Guide — datacamp.com](https://www.datacamp.com/tutorial/claude-code-hooks)
 ]]></content:encoded>
   </item>
-
   <item>
     <title>Regenerate in Claude Design or Iterate in the Editor — A Decision Rule for the Round Trip</title>
     <link>https://cloudcodetree.com/ai-news/2026-12-08-06-claude-design-regenerate-vs-iterate-editor-decision</link>
@@ -3247,7 +3318,6 @@ Accepting a re-export clobbers manual edits unless they live in a separate file 
 **Sources:** [How the product designer who built Claude Design uses it — claude.com](https://claude.com/blog/how-the-product-designer-who-built-claude-design-uses-it-to-explore-ideas-before-building-them) · [Claude Design vs Claude Code for UI prototypes — mindstudio.ai](https://www.mindstudio.ai/blog/claude-design-vs-claude-code-ui-prototypes) · [Get started with Claude Design — support.claude.com](https://support.claude.com/en/articles/14604416-get-started-with-claude-design)
 ]]></content:encoded>
   </item>
-
   <item>
     <title>OpenAI Retires o3 and o3-pro from the API on December 11 — Migration Is Not Automatic</title>
     <link>https://cloudcodetree.com/ai-news/2026-12-08-03-openai-o3-api-retirement-december-11</link>
@@ -3272,7 +3342,6 @@ Per OpenAI's deprecations page, the recommended replacement is a GPT-6 reasoning
 **Sources:** [OpenAI deprecations — developers.openai.com](https://developers.openai.com/api/docs/deprecations) · [Community deprecation notice, Jun 11 2026 — community.openai.com](https://community.openai.com/t/deprecation-notice-upcoming-model-shutdowns-in-2026/1379553) · [o3 retirement tracker — aiengineerguide.com](https://aiengineerguide.com/tools/model-retirements/o3/)
 ]]></content:encoded>
   </item>
-
   <item>
     <title>Your Dense Retriever Returns the Nearest Neighbors — Add a Cross-Encoder to Re-Score Them Against the Full Query</title>
     <link>https://cloudcodetree.com/ai-news/2026-12-08-04-cross-encoder-reranker-rag-two-stage</link>
@@ -3329,7 +3398,6 @@ The scores are logits, not probabilities — sort by value, don't threshold.
 **Sources:** [Cross-encoder re-ranking — learn.deeplearning.ai](https://learn.deeplearning.ai/courses/advanced-retrieval-for-ai/lesson/5/cross-encoder-re-ranking) · [cross-encoder/ms-marco-MiniLM-L6-v2 — huggingface.co](https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2) · [Sentence Embeddings: Cross-encoders and Re-ranking — osanseviero.github.io](https://osanseviero.github.io/hackerllama/blog/posts/sentence_embeddings2)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[claude mcp add --web Registers a Remote MCP Server as a claude.ai Connector From Your Terminal]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-08-02-claude-mcp-add-web-terminal-remote-connector</link>
@@ -3377,7 +3445,6 @@ Remote connectors on claude.ai require a paid plan (Pro, Max, Team, or Enterpris
 **Sources:** [Claude Code 2.1.335 — claudekit.io](https://claudekit.io/en/updates/claude-code-2-1-335/) · [Claude Code 2.1.335 summary — ai-tldr.dev](https://ai-tldr.dev/releases/anthropic-claude-code-2-1-335/) · [Claude Code 2.1.335 — havoptic.com](https://www.havoptic.com/r/claude-code-2.1.335)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[You Don't Need a Server to Run a GGUF — llama-cpp-python Embeds Inference Directly in Python]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-08-01-llama-cpp-python-gguf-inference-python-no-server</link>
@@ -3462,7 +3529,6 @@ The embedded path avoids network overhead and simplifies deployment — your mod
 **Sources:** [llama-cpp-python PyPI — pypi.org](https://pypi.org/project/llama-cpp-python/) · [llama-cpp-python docs — llama-cpp-python.readthedocs.io](https://llama-cpp-python.readthedocs.io/) · [llama.cpp GitHub — github.com/ggml-org/llama.cpp](https://github.com/ggml-org/llama.cpp)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Team's Hook Scripts Live in Separate Dotfiles on Each Developer's Laptop — 2.1.336 Pushes Hooks and a Status Line to All Org Members From the Admin Console]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-07-07-claude-code-enterprise-admin-console-managed-hooks-status-line-2-1-336</link>
@@ -3497,7 +3563,6 @@ The problem this solves: each developer maintains a separate `.claude/settings.j
 **Sources:** [Claude Code 2.1.336 — claudekit.io](https://claudekit.io/en/updates/claude-code-2-1-336/) · [Claude Code 2.1.336 — havoptic.com](https://www.havoptic.com/r/claude-code-2.1.336) · [Claude Code changelog — code.claude.com](https://code.claude.com/docs/en/changelog)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Every RAG Component Has Its Own Tutorial — Here Is the Full Pipeline From Documents to Answer in One Script]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-07-06-rag-pipeline-end-to-end-loader-chunker-embedder-vectorstore-retrieval</link>
@@ -3555,7 +3620,6 @@ print(reply.content[0].text)
 **Sources:** [RAG tutorial — python.langchain.com](https://python.langchain.com/docs/tutorials/rag/) · [Build a RAG Pipeline: 12 Steps (2026) — tech-insider.org](https://tech-insider.org/how-to-build-a-rag-pipeline-2026/) · [RAG from scratch — github.com/pguso/rag-from-scratch](https://github.com/pguso/rag-from-scratch)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Claude Code Hook Fires in a Session but Misbehaves in the Dark — Replay the Stdin Payload Locally to Find the Bug in One Command]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-07-05-claude-code-hook-stdin-local-replay-debug</link>
@@ -3601,7 +3665,6 @@ Add `>&2 echo "DEBUG: $input"` inside the script during the session, then remove
 **Sources:** [Claude Code hooks reference — code.claude.com](https://code.claude.com/docs/en/hooks) · [Green Tests Don't Prove the Guardrail Works — levelup.gitconnected.com](https://levelup.gitconnected.com/claude-code-testing-agent-hooks-green-tests-dont-prove-the-guardrail-works-6dd7dd3f56dd) · [Claude Code hooks not firing — DEV Community](https://dev.to/rulestack/claude-code-hooks-not-firing-how-to-verify-what-actually-ran-44f)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Cloudflare Worker Calls an External Vector Database When Vectorize and Workers AI Are Already on the Same Worker — Two wrangler.jsonc Bindings Replace the Round Trip]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-07-04-cloudflare-vectorize-workers-ai-bindings-semantic-search</link>
@@ -3671,7 +3734,6 @@ To populate the index, run the same `env.AI.run()` call on your documents and pa
 **Sources:** [Get started with Vectorize and Workers AI — developers.cloudflare.com](https://developers.cloudflare.com/vectorize/get-started/embeddings/) · [Build a RAG AI on Workers — developers.cloudflare.com](https://developers.cloudflare.com/workers-ai/tutorials/build-a-retrieval-augmented-generation-ai) · [Production RAG with Cloudflare Workers — freecodecamp.org](https://www.freecodecamp.org/news/build-a-production-rag-system-with-cloudflare-workers-handbook/)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Custom Claude Agent Gets 2,000-Token Tool Results When 50 Tokens Would Do — Truncate at the Tool Layer Before the Context Sees It]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-07-03-custom-agent-tool-output-trim-before-context</link>
@@ -3710,7 +3772,6 @@ Apply the same pattern to file reads (return the first N lines plus a truncation
 **Sources:** [Effective context engineering for AI agents — anthropic.com](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) · [I stopped adding context and pruned tool outputs instead — DEV.to](https://dev.to/kenimo49/i-stopped-adding-context-to-my-agent-and-pruned-tool-outputs-instead-my-3-hour-task-stopped-4og6) · [Tool-use context engineering cookbook — platform.claude.com](https://platform.claude.com/cookbook/tool-use-context-engineering-context-engineering-tools)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[ty 1.0 Reaches Stable — a Rust Python Type Checker Now at OpenAI Scale; OpenAI and Anthropic Set H1 2027 for Their Own PQC Migration]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-07-02-ty-1-0-python-astral-pqc-h1-2027</link>
@@ -3732,7 +3793,6 @@ Apply the same pattern to file reads (return the first N lines plus a truncation
 **Sources:** [ty 1.0 — astral.sh](https://astral.sh/blog/ty) · [Simon Willison on ty 1.0 — simonwillison.net](https://simonwillison.net/2026/Dec/1/ty/) · [OpenAI + Anthropic joint statement — openai.com](https://openai.com/index/joint-statement-post-quantum-cryptography)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your LLM Agent Gets Duller Over Long Runs — Four Context Engineering Patterns That Keep It Sharp]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-07-01-context-engineering-llm-agent-harness-four-patterns</link>
@@ -3761,7 +3821,6 @@ Apply the same pattern to file reads (return the first N lines plus a truncation
 **Sources:** [Effective context engineering for AI agents — anthropic.com](https://www.anthropic.com/research/effective-context-engineering-for-ai-agents) · [Tool-use context engineering cookbook — platform.claude.com](https://platform.claude.com/cookbook/tool-use-context-engineering-context-engineering-tools) · [Beyond Compaction: Structured Context Eviction for Long-Horizon Agents — arXiv](https://huggingface.co/papers/2606.11213)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Qwen4-35B-A3B Is Out Under Apache 2.0 — An Open MoE With 3B Active Params and 1M Context That Fits a 64GB Mac]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-06-07-qwen4-35b-a3b-open-weight-moe-local-run-vllm</link>
@@ -3796,76 +3855,6 @@ Alibaba reports 61.8 on the DeepSWE v1.1 agentic coding benchmark; Artificial An
   <media:content url="https://vllm.ai/assets/logos/vllm-logo-only.png" medium="image" />
   <media:thumbnail url="https://vllm.ai/assets/logos/vllm-logo-only.png" />
   </item>
-
-<item>
-  <title><![CDATA[Your Domain Data Is Sitting in Markdown Files — Here Is the Alpaca vs ShareGPT JSONL Format Your Fine-Tune Actually Expects]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-12-06-06-fine-tuning-dataset-alpaca-sharegpt-jsonl-unsloth-sft</link>
-  <guid isPermaLink="false">2026-12-06-06-fine-tuning-dataset-alpaca-sharegpt-jsonl-unsloth-sft</guid>
-  <pubDate>Sun, 06 Dec 2026 20:02:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <category>AI</category>
-  <category>Tutorial</category>
-  <category>Fine-Tuning</category>
-  <category>HuggingFace</category>
-  <category>Building AI Products</category>
-  <description><![CDATA[Use Alpaca format for single-turn tasks, ShareGPT for multi-turn chat — a format mismatch silently breaks training without an obvious error message.]]></description>
-  <content:encoded><![CDATA[**Use Alpaca for single-turn tasks, ShareGPT for multi-turn chat — a wrong format silently corrupts training without an obvious error.**
-
-**What you'll be able to do after this:**
-- Structure your domain data as JSONL in the exact format Unsloth's SFTTrainer expects, with no format-mismatch surprises
-- Choose Alpaca for single-turn instruction tasks (classify, summarize, extract) vs. ShareGPT for multi-turn conversation or tool use
-- Load a local JSONL file into an Unsloth training run in five lines
-
----
-
-The most common fine-tuning failure isn't a hyperparameter problem — it's a data format problem. Unsloth and SFTTrainer accept two main layouts. Using the wrong one doesn't throw an error; it trains a model that ignores its own chat template.
-
-## Alpaca format (single-turn, instruction → response)
-
-Best for: classification, extraction, summarization, code generation from a prompt.
-
-```jsonl
-{"instruction": "Extract company name and revenue.", "input": "Acme Corp posted $4.2M in Q3.", "output": "Company: Acme Corp | Revenue: $4.2M (Q3)"}
-{"instruction": "Classify sentiment.", "input": "The latency is terrible today.", "output": "negative"}
-```
-
-The `input` field is optional — if your task has no additional context, omit it.
-
-## ShareGPT format (multi-turn, conversations list)
-
-Best for: chatbots, tool-use agents, tasks where the system prompt matters.
-
-```jsonl
-{"conversations": [
-  {"from": "system", "value": "You are a contract analysis assistant."},
-  {"from": "human", "value": "What is the renewal clause?"},
-  {"from": "gpt", "value": "Section 8.2 allows automatic renewal for 12 months unless either party provides 30 days written notice."}
-]}
-```
-
-If your data uses `role`/`content` keys (OpenAI format), call `standardize_sharegpt(dataset)` before passing to `SFTTrainer` — it normalizes the keys.
-
-## Loading with Unsloth
-
-```python
-from datasets import load_dataset
-from unsloth.chat_templates import standardize_data_formats
-
-dataset = load_dataset("json", data_files="my_data.jsonl", split="train")
-# normalize both Alpaca and ShareGPT layouts automatically
-dataset = standardize_data_formats(dataset)
-```
-
-Then pass `dataset` to Unsloth's `SFTTrainer` as usual. After applying `get_chat_template`, spot-check with `dataset[:3]["text"]` to verify the formatted prompts include the model's special tokens (e.g., `<|im_start|>user`). If they're missing, the base model's chat template isn't being applied.
-
-**Where format errors hide:** Unsloth warns on `input_ids` whose sequence length is shorter than `max_seq_length` — a symptom of empty conversations caused by a format mismatch. That warning is your cue to audit the data format, not adjust `max_seq_length`.
-
-**Limit:** `load_dataset` loads the full JSONL into RAM before training starts. For datasets above ~10 GB, add `streaming=True` to avoid OOM during preprocessing. Also: quality beats quantity — 500 clean, varied, representative examples consistently beat 5,000 repetitive ones. A large noisy dataset gives the adapter less to specialize on, not more.
-
-**Sources:** [Unsloth datasets guide](https://docs.unsloth.ai/basics/datasets-guide) · [Red Hat SFT formats overview](https://developers.redhat.com/articles/2025/08/18/introduction-supervised-fine-tuning-dataset-formats) · [mlabonne Llama 3 fine-tuning (HuggingFace)](https://huggingface.co/blog/mlabonne/sft-llama3)
-]]></content:encoded>
-  </item>
-
   <item>
   <title><![CDATA[Your Agent Returns Answers With No Number for Whether They're Correct — Build a Rubric Judge With Claude in 30 Lines]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-06-04-llm-as-judge-claude-rubric-score-eval-structured-output</link>
@@ -3960,7 +3949,6 @@ print(f"Mean score: {avg_score:.2f}")
 **Sources:** [Building evals — platform.claude.com](https://platform.claude.com/cookbook/misc-building-evals) · [LLM-as-a-Judge definition and best practices — DigitalOcean](https://www.digitalocean.com/resources/articles/llm-as-a-judge) · [LLM-as-a-Judge with rubrics — pydantic.dev](https://pydantic.dev/articles/llm-as-a-judge)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Tool Dispatch Loop Is 15 Lines of Boilerplate — Replace It With @beta_tool and tool_runner()]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-06-05-anthropic-sdk-beta-tool-runner-auto-dispatch-loop</link>
@@ -4037,7 +4025,6 @@ The `@anthropic.beta_tool` decorator inspects argument type hints and the docstr
 **Sources:** [Tool Runner — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/tool-runner) · [Apache Airflow: Anthropic tool_runner integration](https://airflow.apache.org/docs/apache-airflow-providers-common-ai/stable/frameworks/anthropic.html) · [SDK tools.md source — github.com/anthropics](https://cdn.jsdelivr.net/gh/anthropics/anthropic-sdk-python@b4b7916deaf4e5570cd627b1ae7ee4394a4de39f/tools.md)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your MCP Tool Hits Claude Code's Two-Minute Timeout — Return a Task Handle Immediately and Let the Job Finish in the Background]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-06-03-mcp-tasks-elicitation-python-long-running-background-claude-code</link>
@@ -4086,7 +4073,6 @@ Claude Code calls `run_long_job`, gets the handle, continues the conversation, a
 **Sources:** [MCP Tasks spec](https://modelcontextprotocol.io/extensions/tasks/overview) · [WorkOS: async MCP tasks](https://workos.com/blog/mcp-async-tasks-ai-agent-workflows) · [Upstash walk-through](https://upstash.com/blog/claude-code-mcp-tasks)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Cursor Becomes Grok Build; VS Code 1.149 Forwards Git and SSH Credentials to Dev Container Agents]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-06-02-cursor-grok-build-rebrand-vscode-1149-dev-container-git-credentials</link>
@@ -4109,7 +4095,6 @@ Claude Code calls `run_long_job`, gets the handle, continues the conversation, a
 **Sources:** [The New Stack — Grok Build](https://thenewstack.io/spacex-cursor-grok-build/) · [ai-tldr.dev VS Code 1.149](https://ai-tldr.dev/releases/microsoft-vscode-1-149/)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Fine-Tuned 7B Model Needs 14 GB to Load — Two llama.cpp Commands Convert It to a 4 GB GGUF Q4_K_M That Runs on a Laptop]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-06-01-gguf-quantize-llama-cpp-q4-km-convert-safetensors-local-run</link>
@@ -4168,7 +4153,6 @@ To use it in Ollama: create a `Modelfile` with `FROM ./model-Q4_K_M.gguf`, then 
 **Sources:** [llama.cpp quantize README](https://raw.githubusercontent.com/ggml-org/llama.cpp/HEAD/tools/quantize/README.md) · [Mistral GGUF quantization cookbook](https://docs.mistral.ai/resources/cookbooks/concept-deep-dive-quantization-methods-gguf) · [mlabonne Llama quantization guide](https://mlabonne.github.io/blog/posts/Quantize_Llama_2_models_using_ggml.html)
 ]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Claude Agent Crashes on API Overload Instead of Waiting — Catch 529 and 429 Separately and Back Off With tenacity]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-05-07-anthropic-api-retry-429-529-tenacity-exponential-backoff</link>
@@ -4225,7 +4209,6 @@ The `wait_exponential_jitter` decorator adds random jitter to each sleep so conc
 
 **Sources:** [Anthropic API errors reference](https://docs.anthropic.com/en/api/errors) · [tenacity docs — wait_exponential_jitter](https://tenacity.readthedocs.io/en/latest/) · [anthropic-sdk-python source — _base_client.py](https://github.com/anthropics/anthropic-sdk-python)]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your RAG Splits Text by Paragraph and Wonders Why Retrieval Drifts — Use RecursiveCharacterTextSplitter With Token Sizing and Overlap]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-05-06-langchain-recursivetextsplitter-chunk-size-overlap-rag</link>
@@ -4281,7 +4264,6 @@ code_splitter = RecursiveCharacterTextSplitter.from_language(
 
 **Sources:** [LangChain text splitters concepts](https://python.langchain.com/docs/concepts/text_splitters/) · [IBM Think: advanced RAG chunking strategies](https://www.ibm.com/think/tutorials/chunking-strategies-for-rag) · [DEV.to: RecursiveCharacterTextSplitter in production](https://dev.to/leapcell/langchains-recursivecharactertextsplitter-a-smart-way-to-split-text-for-rag-applications-5h5k)]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Workflow Subagent Returns Whatever It Finished With — SubagentStop Runs Before the Parent Accepts the Output and Can Block a Weak Result]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-05-05-claude-code-subagent-stop-hook-validate-output-block-shape</link>
@@ -4326,7 +4308,6 @@ Register it in `.claude/settings.json`:
 
 **Sources:** [Claude Code hooks reference — code.claude.com](https://code.claude.com/docs/en/hooks) · [Agent SDK hooks — code.claude.com](https://code.claude.com/docs/en/agent-sdk/hooks) · [Complete guide to Claude Code hooks — mlops.community](https://home.mlops.community/public/blogs/the-complete-guide-to-claude-code-hooks-automating-your-ai-coding-workflow)]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[OAuth Dynamic Client Registration on MCP Servers Let Attackers Redirect Auth Codes — Three Services Patched After Salt Labs December 1 Research]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-05-04-mcp-oauth-dynamic-client-registration-flaw-account-takeover-salt-labs</link>
@@ -4349,7 +4330,6 @@ Register it in `.claude/settings.json`:
 
 **Sources:** [Salt Labs research — econotimes](https://www.econotimes.com/Open-OAuth-Dynamic-Registration-in-MCP-Servers-Could-Have-Enabled-Account-Takeovers-Salt-Labs-Says-1782198) · [AppSec weekly — xalgorix](https://www.xalgorix.com/blog/weekly-appsec-threat-digest-nov-27-dec-4-2026) · [MCP OAuth pitfalls — Obsidian Security](https://www.obsidiansecurity.com/blog/when-mcp-meets-oauth-common-pitfalls-leading-to-one-click-account-takeover) · [MCP authorization spec](https://modelcontextprotocol.io/spec/authorization)]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[claude.ai/design Closes December 14 — What the Migration Tool Moves, What It Doesn't, and What to Export Before the Deadline]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-05-03-claude-design-standalone-closes-december-14-export-migrate-before-deadline</link>
@@ -4381,7 +4361,6 @@ Anthropic's standalone design site (`claude.ai/design`) closes December 14, 2026
 
 **Sources:** [Migrate from standalone Claude Design — support.claude.com](https://support.claude.com/en/articles/17440474-migrate-from-standalone-claude-design-to-claude.md) · [Claude Code changelog Dec 2026 — code.claude.com](https://code.claude.com/docs/en/changelog) · [tygartmedia.com migration guide](https://tygartmedia.com/claude-design-standalone-closes-december-14-migration/)]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Unsloth QLoRA Work So Far Covered Alignment (ORPO) but Skipped the SFT Step Before It — Here's the Full Supervised Instruction Fine-Tuning Loop on a Free Colab T4]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-05-02-unsloth-qlora-sft-llama3-alpaca-colab-t4-instruction-fine-tune</link>
@@ -4438,7 +4417,6 @@ Once SFT is done, you can optionally follow it with the ORPO alignment step from
 
 **Sources:** [Unsloth official notebooks — unsloth.ai](https://unsloth.ai/docs/get-started/unsloth-notebooks.md) · [Unsloth Llama 3 fine-tune + Ollama export — unsloth.ai docs](https://unsloth.ai/docs/get-started/fine-tuning-llms-guide/tutorial-how-to-finetune-llama-3-and-use-in-ollama) · [Fine-tune Llama 3.1 with Unsloth — HuggingFace blog (mlabonne)](https://huggingface.co/blog/mlabonne/sft-llama3)]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Amazon Ships Its First Open-Weight Model; Anthropic Pushes Next Frontier Training to January for Safety Work]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-05-01-amazon-ergo-open-weight-anthropic-training-pause-safety</link>
@@ -4461,7 +4439,6 @@ Once SFT is done, you can optionally follow it with the ORPO alignment step from
 
 **Sources:** [Amazon Ergo — TechCrunch](https://techcrunch.com/2026/12/01/amazon-releases-its-first-open-weight-model-ergo-to-protect-enterprise-exhaust/) · [Ergo model card — Hugging Face](https://huggingface.co/Amazon-FMR/Ergo) · [AI news roundup Nov 30–Dec 4 — Newegg Insider](https://www.newegg.com/insider/ai-news-this-week-november-30-december-4-2026)]]></content:encoded>
   </item>
-
   <item>
   <title><![CDATA[Your Document Analysis Code Encodes the Same PDF as Base64 on Every API Call — The Files API Uploads It Once and Returns an ID You Reuse Across All Requests]]></title>
   <link>https://cloudcodetree.com/ai-news/2026-12-04-07-claude-files-api-upload-once-reuse-document-pdf-file-id</link>
@@ -4758,7 +4735,6 @@ for task, effort in steps:
 
 **Sources:** [Anthropic: Steering thinking with adaptive effort — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [LiteLLM: Anthropic effort parameter](https://docs.litellm.ai/docs/providers/anthropic_effort.md) · [Vercel AI Gateway: Anthropic reasoning modes](https://vercel.com/docs/ai-gateway/models-and-providers/reasoning/anthropic)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Anthropic Pauses Pre-Training of Its Next Frontier Model Until January — No Criteria for Lifting the Hold Have Been Published]]></title>
     <link>https://www.adn.com/nation-world/2026/11/30/anthropic-delays-the-training-of-its-latest-ai-model-over-safety-concerns/</link>
@@ -4780,7 +4756,6 @@ For engineers building on Claude: Claude Sonnet 5.5 and Opus 5.5 remain fully av
 
 **Sources:** [Dario Amodei: We Must Pace the Frontier, Part 2 — AP/ADN](https://www.adn.com/nation-world/2026/11/30/anthropic-delays-the-training-of-its-latest-ai-model-over-safety-concerns/) · [VentureBeat](https://venturebeat.com/security/anthropic-ceo-says-next-major-ai-model-will-be-delayed-for-6-weeks-to-improve-safety-what-does-it-mean-for-customers/) · [InfoWorld](https://www.infoworld.com/article/4255107/anthropic-pauses-frontier-model-releases-seeks-ai-regulation-2.html)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Dense Retriever Embeds the User's Query — HyDE Embeds a Hypothetical Answer Instead and Closes the Query-Document Vocabulary Gap]]></title>
     <link>https://www.freecodecamp.org/news/what-is-hyde-how-to-improve-rag-with-hypothetical-documents/</link>
@@ -4850,7 +4825,6 @@ def hyde_retrieve(
 
 **Sources:** [HyDE: Precise Zero-Shot Dense Retrieval without Relevance Labels — arXiv 2212.10496](https://arxiv.org/abs/2212.10496) · [What Is HyDE? How to Improve RAG with Hypothetical Documents — freeCodeCamp](https://www.freecodecamp.org/news/what-is-hyde-how-to-improve-rag-with-hypothetical-documents/) · [Advance RAG with HyDE — LanceDB vectordb-recipes](https://github.com/lancedb/vectordb-recipes/blob/main/examples/Advance-RAG-with-HyDE)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Claude Code Session Auto-Compacts at 95% Context — Set CLAUDE_AUTOCOMPACT_PCT_OVERRIDE=50 So It Refreshes Before Response Quality Drops]]></title>
     <link>https://code.claude.com/docs/en/settings</link>
@@ -4906,7 +4880,6 @@ At 95%, auto-compaction is a rescue operation: the model has been silently losin
 **Sources:** [agentsroom.dev: Claude Code auto-compact threshold](https://agentsroom.dev/blog/claude-code-auto-compact-threshold) · [DEV Community: Stop Claude Code from lobotomizing itself mid-task](https://dev.to/ianlpaterson/stop-claude-code-from-lobotomizing-itself-mid-task-15fl) · [levelup: Why I compact at 20 not 90](https://levelup.gitconnected.com/why-i-compact-my-ai-coding-agent-at-20-not-90-1a665c0c4e5d) · [GitHub issue #42149](https://github.com/anthropics/claude-code/issues/42149)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[AWS re:Invent Developer Keynote: Shared Kiro Crew Gives Teams One Persistent AI Coding Agent; Project C2 Pairs an LLM With a Theorem Prover to Catch Concurrency Bugs]]></title>
     <link>https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise</link>
@@ -4936,7 +4909,6 @@ AWS reports finding 800+ bugs across 22 popular open-source projects, including 
 **Sources:** [Amazon: Shared Kiro Crew](https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise) · [Kiro docs: shared crews](https://kiro.dev/docs/crew/shared-crews/) · [Amazon: Project C2](https://aboutamazon.com/news/aws/aws-project-c2-finds-bugs-ai-models-miss) · [The Next Web](https://thenextweb.com/news/aws-project-c2-ai-bug-finder) · [eWeek](https://www.eweek.com/news/aws-project-c2-bug-finder/)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Fine-Tuned Model Gets Better Scores on Your Training Data — Run lm-evaluation-harness on Base and Adapter to See What You Gained and What You Lost]]></title>
     <link>https://github.com/EleutherAI/lm-evaluation-harness</link>
@@ -5007,7 +4979,6 @@ Always pair these general benchmarks with a **task-specific hold-out set** — e
 **Sources:** [EleutherAI lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) · [How to Evaluate an LLM: Benchmarks, Metrics, and Practical Workflows — machinelearningplus](https://machinelearningplus.com/nlp/llm-evaluation-benchmark-model/) · [LitGPT evaluation tutorial](https://github.com/Lightning-AI/litgpt/blob/main/tutorials/evaluation.md)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Claude Code Workflow Lives in Terminal — `/install-github-app` Connects It to GitHub So `@claude` Turns Issues and PR Comments Into Committed Code]]></title>
     <link>https://code.claude.com/docs/en/github-actions</link>
@@ -5055,7 +5026,6 @@ The setup wizard offers a second workflow: a PR review that fires on every pull 
 **Sources:** [Claude Code GitHub Actions docs — code.claude.com](https://code.claude.com/docs/en/github-actions) · [claude-code-action repo — github.com/anthropics](https://github.com/anthropics/claude-code-action) · [Claude Code Action — GitHub Marketplace](https://github.com/marketplace/actions/pr-autofix-with-claude-code)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Anthropic API Agent Calls Finish With No Cost Breakdown — Langfuse Traces Every Span With Token Count and Dollar Cost, and You Can Self-Host It Free]]></title>
     <link>https://langfuse.com/integrations/model-providers/anthropic</link>
@@ -5123,7 +5093,6 @@ This is the right choice if you can't send prompt content to a third-party host.
 **Sources:** [Anthropic integration — langfuse.com](https://langfuse.com/integrations/model-providers/anthropic) · [Token and cost tracking — langfuse.com](https://langfuse.com/docs/observability/features/token-and-cost-tracking) · [Self-hosting Langfuse with Docker Compose — ssdnodes.com](https://www.ssdnodes.com/learn/self-host-langfuse-agent-tracing)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Parallel Subagents Redo Each Other's Work Because Nothing Tells Them Who Owns What — Write a Scope Block in CLAUDE.md]]></title>
     <link>https://claude.com/blog/subagents-in-claude-code</link>
@@ -5176,7 +5145,6 @@ The parent calls each subagent with a prompt that includes the role name and "re
 **Sources:** [How and when to use subagents — Anthropic](https://claude.com/blog/subagents-in-claude-code) · [Claude Code subagents docs](https://code.claude.com/docs/en/subagents) · [5 multi-agent workflow patterns — DEV Community](https://dev.to/dibi8/claude-code-subagent-patterns-5-multi-agent-workflows-that-save-hours-every-day-2026-48p8)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Claude Design Export Defines the Happy Path — Add Empty, Error, and Loading States Before the Handoff or Claude Code Invents Them]]></title>
     <link>https://claude.com/resources/tutorials/using-claude-design-for-prototypes-and-ux</link>
@@ -5219,7 +5187,6 @@ Pass this file to Claude Code at session start. A session that knows "empty cart
 **Sources:** [Using Claude Design for Prototypes and UX — Anthropic](https://claude.com/resources/tutorials/using-claude-design-for-prototypes-and-ux) · [Your Claude-generated code is already out of date — DEV Community](https://dev.to/panav_mhatre_732271d2d44b/your-claude-generated-code-is-already-out-of-date-heres-why-fo1)
 ]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[re:Invent Day 1–2: Amazon's Ergo (Open-Weight Coding Model), Greenlight (Agent Policy Enforcement), and Bedrock Gateway (Team Spending Limits)]]></title>
     <link>https://qz.com/aws-reinvent-2026-roundup-ergo-model-trainium3sr-chip-claude-on-premises-and-more</link>
@@ -5245,9 +5212,6 @@ Pass this file to Claude Code at session start. A session that knows "empty cart
 **Sources:** [re:Invent roundup — qz.com](https://qz.com/aws-reinvent-2026-roundup-ergo-model-trainium3sr-chip-claude-on-premises-and-more) · [Ergo announcement — authenticpress.news](https://authenticpress.news/amazon-unveils-ergo-an-open-weight-ai-model-for-software-development-and-agentic-tasks-at-aws-reinvent-2026/)
 ]]></content:encoded>
   </item>
-
-
-
   <item>
     <title><![CDATA[Your Claude Agent Parses JSON Strings by Hand and Breaks on Unexpected Fields — `instructor` Wraps a Pydantic Model Around the Response and Retries on Validation Failure]]></title>
     <link>https://python.useinstructor.com</link>
@@ -5315,7 +5279,6 @@ The `response_model=` argument is the only change from a normal Anthropic API ca
 
 **Sources:** [instructor Python — python.useinstructor.com](https://python.useinstructor.com) · [Stop Parsing JSON by Hand — DEV Community](https://dev.to/klement_gunndu/stop-parsing-json-by-hand-structured-llm-outputs-with-pydantic-1pg0) · [Anthropic tool use docs — docs.anthropic.com](https://docs.anthropic.com/en/docs/build-with-claude/tool-use)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Agent Dev Loop Calls the Cloud API for Every Test — Point the OpenAI SDK at `localhost:11434/v1` to Run Any Ollama Model in Its Place]]></title>
     <link>https://docs.ollama.com/api/openai-compatibility</link>
@@ -5396,7 +5359,6 @@ Tool calling works for models that advertise it (e.g., `llama3.2`, `qwen2.5`). P
 
 **Sources:** [Ollama OpenAI compatibility — docs.ollama.com](https://docs.ollama.com/api/openai-compatibility) · [How to Integrate Local LLMs With Ollama and Python — realpython.com](https://realpython.com/ollama-python/) · [Protect sensitive data with local LLMs — freeCodeCamp](https://www.freecodecamp.org/news/protect-sensitive-data-with-local-llms/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your RAG Retrieves Precisely But Returns Sentence Fragments to the LLM — LlamaIndex Sentence Window Returns the Match Plus 3 Sentences Before and After]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-02-05-llamaindex-sentence-window-retrieval-metadata-replacement</link>
@@ -5463,7 +5425,6 @@ The postprocessor runs after retrieval, before the LLM call. It reads `metadata[
     <media:content url="https://home-wordpress.deeplearning.ai/wp-content/uploads/2023/11/20_building-evaluating-advanced-rag.jpg" medium="image" />
     <media:thumbnail url="https://home-wordpress.deeplearning.ai/wp-content/uploads/2023/11/20_building-evaluating-advanced-rag.jpg" />
   </item>
-
   <item>
     <title><![CDATA[Claude Gets Its First On-Premises Deployment via AWS AI Factories — Nitro Isolation Keeps Your Prompts Private from Both AWS and Anthropic]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-02-04-claude-on-premises-aws-ai-factories-nitro-reinvent</link>
@@ -5487,7 +5448,6 @@ The postprocessor runs after retrieval, before the LLM call. It reads `metadata[
 
 **Sources:** [AWS and Anthropic bring Claude into customer data centers — The Brief](https://www.thebrief.news/en/standard/article/49048/aws-and-anthropic-bring-claude-into-customer-data-centers) · [Claude on-premises via AI Factories — madrobot.blog](https://madrobot.blog/2026/12/01/claude-on-premises-aws-ai-factories/) · [Claude Managed Agents arrive on Bedrock in preview — aiparabellum.com](https://aiparabellum.com/claude-managed-agents-amazon-bedrock-preview/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Structure Claude Agent Sessions for Cache Hits: Put System Prompt and Tools First]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-02-03-claude-agent-static-prefix-cache-layout-tools-system-prompt-first</link>
@@ -5541,7 +5501,6 @@ response = client.messages.create(
 
 **Sources:** [Lessons from building Claude Code: Prompt caching is everything — claude.com](https://claude.com/blog/lessons-from-building-claude-code-prompt-caching-is-everything) · [Don't Break the Cache: An Evaluation of Prompt Caching — arXiv](https://arxiv.org/html/2601.06007) · [Prompt caching — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Anthropic's Unreleased Claude Found a Theoretical Crack in Post-Quantum Standards — Verify Your Crypto Agility Now]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-02-02-anthropic-claude-post-quantum-lattice-ml-kem-ml-dsa</link>
@@ -5568,7 +5527,6 @@ The papers describe a quantum algorithm that, in theory, solves the structured l
 
 **Sources:** [Anthropic: Claude found theoretical crack in post-quantum encryption — Quartz](https://qz.com/anthropic-claude-post-quantum-encryption-theoretical-crack-120126) · [Can AI break post-quantum encryption? — Malwarebytes](https://www.malwarebytes.com/blog/ai/2026/12/can-ai-break-post-quantum-encryption-heres-what-anthropic-found) · [After Musk's RSA rumor, Anthropic says unreleased Claude found a theoretical post-quantum attack — Fortune](https://fortune.com/2026/12/01/elon-musk-rsa-encryption-rumor-anthropic-claude-post-quantum-lattice-cryptography/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Test Your Agent's Tool Dispatch Without the API: Deterministic pytest Mocks for Claude Tool Calls]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-02-01-pytest-mock-claude-tool-dispatch-unit-test</link>
@@ -5658,10 +5616,6 @@ The right CI split: run these deterministic tests on every commit; run real-API 
 
 **Sources:** [Tool use overview — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use) · [LangChain unit testing guide — docs.langchain.com](https://docs.langchain.com/oss/langchain/test/unit-testing) · [How to test AI agent tool calls with pytest — dev.to](https://dev.to/nebulagg/how-to-test-ai-agent-tool-calls-with-pytest-ol8)]]></content:encoded>
   </item>
-
-
-
-
   <item>
     <title><![CDATA[Your Claude Code Session Gets Worse as It Runs Long — /compact Summarizes the Conversation History and Resets the Working Context Without Starting Over]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-01-07-claude-code-compact-session-context-refresh</link>
@@ -5702,7 +5656,6 @@ No flags. The session resumes from the summary on the next turn.
 
 **Sources:** [Claude Code memory — code.claude.com](https://code.claude.com/docs/en/memory) · [Claude Code power user guide — support.claude.com](https://support.claude.com/en/articles/14554000-claude-code-power-user-) · [CLAUDE.md best practices 2026 — DEV Community](https://dev.to/nishilbhave/claudemd-best-practices-the-complete-2026-guide-435j)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Minimal RAG Tutorial Used sentence-transformers but Skipped What encode() Returns — Here's What Embeddings Are Geometrically and How util.semantic_search Uses Them]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-01-06-sentence-transformers-encode-semantic-search-cosine-similarity</link>
@@ -5772,7 +5725,6 @@ Check the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard) for
 
 **Sources:** [Semantic Search — sbert.net](https://sbert.net/examples/applications/semantic-search) · [Semantic Textual Similarity — sbert.net](https://sbert.net/docs/usage/semantic_textual_similarity.html) · [sentence-transformers FAQ search tutorial — DZone](https://dzone.com/articles/sentence-transformers-semantic-search-tutorial)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Batch Eval Run Waits for Output Tokens One at a Time — Add `speed: "fast"` to Your API Request and Anthropic Reports Up to 2.5x Throughput for the Same Model]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-01-04-anthropic-speed-fast-api-throughput-batch-generation</link>
@@ -5828,7 +5780,6 @@ The `usage.speed` field tells you whether the request was actually served from f
 
 **Sources:** [Fast mode — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/fast-mode) · [Claude Code fast mode — code.claude.com](https://code.claude.com/docs/en/fast-mode) · [Vercel AI Gateway fast mode — vercel.com](https://vercel.com/docs/ai-gateway/models-and-providers/fast-mode)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Every MTEB-Leaderboard Model Scores Lower on Your Domain Data Than the Benchmark Says — Train Your Own Embedding Model With (Anchor, Positive) Pairs Using SentenceTransformerTrainer]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-01-05-embedding-fine-tune-domain-sentence-transformers-mnrl</link>
@@ -5938,7 +5889,6 @@ print(result["cosine_ndcg@10"])
 
 **Sources:** [Fine-tune EmbeddingGemma 2 — Google AI for Developers](https://ai.google.dev/gemma/docs/embeddinggemma/fine-tuning-embeddinggemma-with-sentence-transformers) · [NeMo Helix embedding customization — NVIDIA](https://docs.nvidia.com/nemo-helix/v0.5.1/documentation/customizer-reference/tutorials/embedding-customization-job) · [MultipleNegativesRankingLoss — sbert.net](https://sbert.net/docs/package_reference/sentence_transformer/losses.html#sentence_transformers.losses.MultipleNegativesRankingLoss)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Long Agent Loop Resends the Full 500K-Token Conversation History on Every Turn — The Message Threads API Beta Caches It Server-Side So You Only Send New Messages]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-01-03-anthropic-message-threads-api-beta-agent-loop-send-new-turn</link>
@@ -5999,7 +5949,6 @@ The SDK thread helper (`client.beta.threads`) adds the beta header automatically
 
 **Sources:** [Message threads — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/message-threads) · [Anthropic adds Message Threads to reduce repeated uploads — The New Stack](https://thenewstack.io/anthropic-claude-message-threads/) · [Claude API Message Threads: agent state caching — TechJack Solutions](https://techjacksolutions.com/ai-brief/anthropic-message-threads-claude-api-agent-state-caching/)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Sonnet 4.6 Leaves the Individual Plan Model Selector on December 8 — Teams Plans Switch to Unified Cowork Starting Today]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-01-02-anthropic-sonnet-4-6-individual-plans-dec-8-teams-cowork</link>
@@ -6023,7 +5972,6 @@ Note: this is distinct from the November 30 Sonnet 4.5 *API* retirement (covered
 
 **Sources:** [Sonnet 4.6 removal from individual plans — SuperPower Daily](https://superpowerdaily.com/posts/anthropic-will-remove-sonnet-4-6-from-claude-s-individual-plans-on-december-8) · [Teams Cowork December 1 rollout — SuperPower Daily](https://superpowerdaily.com/posts/anthropic-sets-december-1-default-switch-to-combined-claude-chat-and-tasks-for-team-plans) · [Claude release notes — support.claude.com](https://support.claude.com/en/articles/12138966-release-notes)]]></content:encoded>
   </item>
-
   <item>
     <title><![CDATA[Your Interactive Agent Waits Seconds for the First Token From an Open-Weight Model — Fireworks AI Reports Sub-150ms TTFT for Llama 3.3 70B on Its Serverless Endpoint]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-01-01-fireworks-ai-openai-compatible-endpoint-latency-llama-inference</link>
@@ -6082,166 +6030,7 @@ Model IDs follow the pattern `accounts/fireworks/models/<name>` — check the [m
 
 **Sources:** [Fireworks AI quickstart — docs.fireworks.ai](https://docs.fireworks.ai/getting-started/quickstart) · [Fireworks vs Together AI — GMI Cloud](https://www.gmicloud.ai/en/blog/fireworks-ai-vs-together-ai) · [Leading serverless inference providers 2026 — andrew.ooo](https://andrew.ooo/answers/leading-serverless-inference-providers-2026/) · [Inference provider comparison report — Saturn Cloud](https://saturncloud.io/reports/inference-provider-comparison-report/)]]></content:encoded>
   </item>
-
-  <item>
-  <title><![CDATA[Your Claude Agent Processes Text Output From the Tools It Called But Never Sees the Result — Encode a Screenshot and Pass It to the Messages API to Close the Visual Feedback Loop]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-30-03-claude-api-vision-base64-screenshot-agent-visual-review</link>
-  <guid isPermaLink="false">2026-11-30-03-claude-api-vision-base64-screenshot-agent-visual-review</guid>
-  <pubDate>Mon, 30 Nov 2026 12:14:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[Base64-encode a Playwright screenshot and pass it in an image content block alongside your review prompt — no separate vision service needed to close the visual feedback loop in an agent.]]></description>
-  <category>AI</category>
-  <category>Workflow</category>
-  <category>Agents</category>
-  <category>Claude Code</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**Base64-encode a Playwright screenshot and pass it in an `image` content block alongside your review prompt — no separate vision service needed to give your agent visual feedback on what it built.**
-
-The Messages API accepts image content blocks in any user turn. Most agent loops never use them: tools return text, the loop processes text, and the visual output the code generated goes unseen. That gap means a code-gen agent can build a component that is visually broken — wrong colors, text overflow at 375px, overlapping labels — and never know.
-
-Three cases where visual feedback closes the loop:
-
-- A code-gen agent produces a React component → render it headless and ask Claude to check layout at mobile width
-- A data pipeline writes a chart → screenshot it and ask Claude if axis labels overlap or the legend is clipped
-- A design-import agent ports a Claude Design bundle → screenshot the result and ask Claude if it matches the original
-
-## Setup (Playwright + Anthropic SDK)
-
-```python
-import base64
-import anthropic
-from playwright.sync_api import sync_playwright
-
-def screenshot_and_review(url: str, review_prompt: str) -> str:
-    with sync_playwright() as p:
-        browser = p.chromium.launch()
-        page = browser.new_page(viewport={"width": 375, "height": 812})
-        page.goto(url)
-        png_bytes = page.screenshot(full_page=False)
-        browser.close()
-
-    client = anthropic.Anthropic()
-    response = client.messages.create(
-        model="claude-sonnet-5-5",
-        max_tokens=512,
-        messages=[{
-            "role": "user",
-            "content": [
-                {
-                    "type": "image",
-                    "source": {
-                        "type": "base64",
-                        "media_type": "image/png",
-                        "data": base64.standard_b64encode(png_bytes).decode("utf-8"),
-                    }
-                },
-                {"type": "text", "text": review_prompt}
-            ]
-        }]
-    )
-    return response.content[0].text
-```
-
-Pass a `file://` URL to test a local build without a running server:
-
-```python
-result = screenshot_and_review(
-    "file:///path/to/dist/index.html",
-    "List any layout issues visible at 375px. Check: text overflow, overlapping elements, cropped buttons."
-)
-```
-
-**Supported formats:** JPEG, PNG, GIF, WebP only — a 400 error is returned for anything else.
-
-**Token cost:** Anthropic computes image tokens at 25 per 100×100 tile. A 375×812 viewport screenshot is roughly 760 tokens at PNG quality. Compress to JPEG at 85% quality or resize to 1,200px wide before encoding to cut that by 30–50%.
-
-**What it can't do:** This is static review — Claude sees a snapshot, not a running page. It can spot visual regressions, broken layouts, and low-contrast text, but it can't test interactions, animations, or scroll behavior. For those, wire up an accessibility scanner ([axe-core in Playwright](https://github.com/dequelabs/axe-playwright)) alongside the visual review, not instead of it.
-
-**Sources:** [Claude vision API docs — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/vision) · [Playwright Python screenshot API — playwright.dev](https://playwright.dev/python/docs/api/class-page#page-screenshot)
-]]></content:encoded>
-  </item>
-
-  <item>
-  <title><![CDATA[Every Project That Outgrows Prompting Faces the Same Fork — Four Questions That Tell You Whether to Add a Retriever or Start a Training Run]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-30-04-rag-vs-fine-tuning-decision-four-questions-data-velocity-behavior</link>
-  <guid isPermaLink="false">2026-11-30-04-rag-vs-fine-tuning-decision-four-questions-data-velocity-behavior</guid>
-  <pubDate>Mon, 30 Nov 2026 12:13:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[Four questions — data change rate, attribution need, behavior vs knowledge, cost/time — tell you which approach to start with and when to combine them.]]></description>
-  <category>AI</category>
-  <category>Tutorial</category>
-  <category>Fine-Tuning</category>
-  <category>RAG</category>
-  <category>Building AI Products</category>
-  <media:content url="https://img.youtube.com/vi/00Q0G84kq3M/maxresdefault.jpg" medium="image" />
-  <media:thumbnail url="https://img.youtube.com/vi/00Q0G84kq3M/maxresdefault.jpg" />
-  <content:encoded><![CDATA[**Four questions — data change rate, attribution need, behavior vs knowledge, and cost/time — tell you which approach to start with and when to combine them.**
-
-**What you'll be able to do after this:** choose between RAG and fine-tuning in one structured conversation rather than months of parallel experimentation that tells you what you could have predicted from the problem shape.
-
-**Three things to understand first:**
-
-1. Fine-tuning teaches the model *how to respond*; RAG teaches it *what to say*. Confusing these is expensive — teams that fine-tune to add factual knowledge consistently find the model hallucinates on that knowledge under distribution shift.
-2. If your data changes faster than you can retrain (weekly or more), RAG wins by default; there is no fine-tuning cadence that can match a retriever serving live documents.
-3. Most serious production deployments end up using both: RAG for grounding facts and citations, fine-tuning for consistent output format and domain behavior.
-
-## The four-question framework
-
-```
-Q1: How fast does the data change?
-  → Weekly or faster: RAG
-  → Stable (< once a month): fine-tuning candidate
-
-Q2: Do you need citations or audit trails?
-  → Yes (legal, medical, compliance): RAG
-  → No: continue
-
-Q3: Is the problem about WHAT the model knows or HOW it responds?
-  → New facts it doesn't know: RAG
-  → It knows the facts but responds wrong (tone, format, language): fine-tuning
-
-Q4: What's your timeline and budget?
-  → Need to ship in weeks: RAG (1–2 weeks to a working retriever)
-  → Can invest 4–8 weeks on dataset + training + eval: fine-tuning candidate
-```
-
-Encoded as a Python function:
-
-```python
-def suggest_strategy(
-    data_changes_weekly: bool,
-    needs_citations: bool,
-    is_behavior_problem: bool,
-    dataset_size: int,
-) -> str:
-    if data_changes_weekly or needs_citations:
-        return "RAG — build a retriever first"
-    if is_behavior_problem and dataset_size >= 500:
-        return "Fine-tuning — build a labeled dataset and run a QLoRA job"
-    return "Start with RAG; add fine-tuning once behavior consistency is the remaining gap"
-```
-
-## What each approach actually costs
-
-| | RAG | Fine-tuning |
-|---|---|---|
-| Time to first working system | 1–2 weeks | 4–8 weeks |
-| Ongoing cost | Embedding + retrieval calls | Retraining + evaluation per data change |
-| Attribution | Built-in (retrieved docs) | None — needs separate grounding |
-| Behavior consistency | Varies with retrieved context | Consistent — baked into weights |
-
-## The honest limits
-
-**RAG's limit:** Retrieval quality caps answer quality — a bad retriever gives Claude good context to reason about and still produces wrong answers. Evaluating retrieval quality (the RAGAS approach) is a separate engineering problem you can't skip.
-
-**Fine-tuning's limit:** It does not reliably add factual knowledge. Studies consistently show that models fine-tuned on a corpus hallucinate on that corpus's facts under slight paraphrasing. Use it for style, format, and reasoning patterns, not to inject facts.
-
-**Resource:** Machine Learning Mastery's ["RAG vs Fine-Tuning for Domain Adaptation"](https://machinelearningmastery.com/rag-vs-fine-tuning-for-domain-adaptation-when-to-use-which/) walks through both a minimal RAG pipeline and a LoRA fine-tuning run with working code — the clearest side-by-side comparison with runnable examples.
-
-**Sources:** [RAG vs Fine-Tuning for Domain Adaptation — Machine Learning Mastery](https://machinelearningmastery.com/rag-vs-fine-tuning-for-domain-adaptation-when-to-use-which/) · [RAG vs. Fine-Tuning — Databricks](https://www.databricks.com/blog/rag-vs-fine-tuning) · [RAG vs Fine-Tuning: What Actually Works in Production (2026) — DEV Community](https://dev.to/umesh_malik/rag-vs-fine-tuning-for-llms-2026-what-actually-works-in-production-10if)
-]]></content:encoded>
-  </item>
-
+    
   
   
 
