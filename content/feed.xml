@@ -10,7 +10,83 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Thu, 17 Dec 2026 04:05:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 12:04:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-17-05-claude-code-agent-view-message-running-subagent-steer</guid>
+    <title><![CDATA[Your Running Background Subagent Has No Input Channel Until It Finishes or Blocks — Agent View Now Has a Message Box for Running Subagents in Cloud and Remote Sessions]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-05-claude-code-agent-view-message-running-subagent-steer</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 12:04:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Since Dec 10, cloud and Remote Control sessions (Claude Code v2.1.339+) show a message input in a running subagent's panel. Redirect a background agent mid-task without killing the session.]]></description>
+    <content:encoded><![CDATA[**Since Dec 10, cloud sessions and Remote Control sessions (Claude Code v2.1.339+) show a message input in a running subagent's panel — redirect a background agent without killing and restarting.**
+
+Before this, steering a running subagent mid-task meant one of two things: wait for it to finish and correct the output after, or kill the session and start over with a better prompt. The new message box gives you a third option.
+
+**How to use it:**
+
+Open Agent View (`claude agents`), find the running subagent's panel, and type a message directly. The subagent receives it on its next turn. Use this for mid-course corrections where the agent has built up context worth preserving — file reads, intermediate analysis, an in-progress implementation it's about to finish wrong.
+
+A concrete example: a subagent is halfway through implementing a data-access layer against `/api/v1/users`. You realize the endpoint moved to `/api/v2/users` last week. Without stopping it, type: "The endpoint is `/api/v2/users`, not v1 — adjust and continue." The subagent reads the correction and reroutes, keeping its existing analysis.
+
+**When to message vs. stop:**
+- **Message**: the direction is basically right but a detail changed, or you have new information it needs
+- **Stop and restart**: the approach is fundamentally wrong; it's faster to give a clearer prompt from scratch than to redirect mid-work
+
+Agent interrupts are a recognized pattern in human-in-the-loop workflows. LangGraph's [`interrupt()` node mechanism](https://langchain-ai.github.io/langgraph/how-tos/human_in_the_loop/) builds this into the graph at design time; Claude Code's message box gives it at runtime from the UI — same problem, different side.
+
+**Limits:** Available in cloud sessions (claude.ai/code) and Remote Control sessions on v2.1.339+. Does not appear in older terminal-only sessions. The message is a single input, not a multi-turn channel — if the correction needs follow-up, wait for the agent's next blocking question. Check your version: `claude --version`.
+
+**Sources:** [Claude Code changelog — Dec 10, 2026](https://code.claude.com/docs/en/changelog) · [Agent view docs — code.claude.com](https://code.claude.com/docs/en/agent-view) · [LangGraph human-in-the-loop how-to](https://langchain-ai.github.io/langgraph/how-tos/human_in_the_loop/)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-17-04-figma-mcp-claude-code-design-tokens-variables-query</guid>
+    <title><![CDATA[Your Claude Code Session Picks Tailwind Defaults for Every Component Because It Can't See Your Design System Variables — Connect the Figma MCP Server and It Queries Them Directly]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-04-figma-mcp-claude-code-design-tokens-variables-query</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 12:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Design</category>
+    <category>Design-to-Code</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Connect the Figma MCP server to Claude Code and your sessions query your design system's exact variable names and values instead of guessing at defaults. Read-only; full access needs a Dev seat.]]></description>
+    <content:encoded><![CDATA[**Connect the Figma MCP server to Claude Code — your sessions can query your design system's exact variable names and values instead of guessing at Tailwind defaults.**
+
+**What you'll be able to do after this:**
+- Ask Claude Code to implement a component and have it look up the exact token name your design team defined — `color/interactive/primary` instead of a guessed hex value
+- Catch design drift before it happens: Claude Code knows whether a value exists in your Figma variables or not
+- Keep the Figma → Claude Code round trip grounded in the authoritative spec rather than a stale exported file
+
+---
+
+The gap this solves: your authoritative design decisions live in Figma variables. CLAUDE.md, DESIGN.md, and exported `tokens.ts` files are copies — they drift. When Claude Code works from copies, every generated component starts from an inference and needs a correction pass. The Figma MCP server gives Claude Code a live read on those decisions.
+
+**Setup — remote server (no desktop app required):**
+
+```bash
+claude mcp add --transport http figma
+# Claude Code will prompt for a Personal Access Token
+# Minimum scope: file_content:read on the files you want to access
+```
+
+After connecting, start a session referencing a Figma file URL and try: "Implement the `PrimaryButton` component from [file URL] using the design system variables for color, spacing, and typography."
+
+Claude Code will call the MCP server to look up:
+- **Variable collections** — color tokens, spacing scales, typography ramps by name
+- **Component variants** — which props exist and their allowed values
+- **Layout specs** — auto-layout gaps, padding, alignment from the frame
+
+**What to watch for:** The MCP server returns variable names as defined in Figma, which may not match your code token names. If your Figma collection uses `color/brand/primary` but your CSS custom property is `--color-brand-primary`, you still need a mapping layer. Document that mapping in your DESIGN.md so both sources agree.
+
+**Limits:** The remote server is read-only — it cannot write back to Figma. Full component and variable access requires a Full or Dev seat on an eligible paid Figma plan; Starter accounts get limited access. The local desktop server (port 3845) adds write capabilities but requires the Figma desktop app.
+
+**Sources:** [Figma — Design systems and AI: Why MCP servers are the unlock](https://www.figma.com/blog/design-systems-ai-mcp/) · [Figma MCP server guide](https://github.com/figma/mcp-server-guide) · [LogRocket — Design to code with Figma MCP](https://blog.logrocket.com/ux-design/design-to-code-with-figma-mcp/)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-17-03-claude-code-init-generate-claude-md-codebase-conventions-commands</guid>
     <title><![CDATA[Your New Codebase Gets Generic Claude Sessions Because Claude Has Never Seen It — Run /init to Generate a CLAUDE.md From the Code Itself]]></title>
@@ -6166,213 +6242,8 @@ def suggest_strategy(
 ]]></content:encoded>
   </item>
 
-  <item>
-  <title><![CDATA[Your Agent Loop Sends the Full 2,000-Token Database Response Back to Claude — Trim Tool Results Before Returning Them]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-30-02-agent-loop-trim-tool-results-context-window-summarize</link>
-  <guid isPermaLink="false">2026-11-30-02-agent-loop-trim-tool-results-context-window-summarize</guid>
-  <pubDate>Mon, 30 Nov 2026 04:12:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[Raw tool output fills your context window fast. Post-process tool results in your agent loop — truncate, extract the signal, or summarize — before returning them as tool_result blocks.]]></description>
-  <category>AI</category>
-  <category>Workflow</category>
-  <category>Agents</category>
-  <category>Best Practices</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**Raw tool output fills your context window fast — post-process results in your agent loop before passing them back as `tool_result` blocks, and the same context budget covers three times as many turns.**
-
-When a tool call returns a full database query result, a `git log`, or a grep over 50 files, the raw output enters your context as a `tool_result` block. Five turns of that and you're out of budget — or paying for thousands of tokens of data the agent never needed to see in full. Your agent loop is the right place to fix this, because you have the raw data and the task context before Claude sees either.
-
-## Three patterns
-
-**1. Truncate verbose lists**
-
-The simplest fix. Set a character budget and append a note if you cut:
-
-```python
-def trim(result: str, max_chars: int = 2000) -> str:
-    if len(result) <= max_chars:
-        return result
-    return result[:max_chars] + f"
-
-[truncated — {len(result) - max_chars} chars omitted]"
-```
-
-Log the full result for debugging. Claude can ask for more if it needs it, and usually doesn't.
-
-**2. Extract the signal**
-
-If a tool returns structured data, pull out what the current task needs:
-
-```python
-async def search_codebase(query: str) -> str:
-    raw_matches = await grep_files(query)
-    lines = [l for l in raw_matches.splitlines() if l.strip()]
-    total = len(lines)
-    top = lines[:20]
-    return f"Found {total} matches. Top 20:
-" + "
-".join(top)
-```
-
-A file search that returns 300 matches is usually answered by the first 20.
-
-**3. Summarize with a fast model**
-
-For tool output that doesn't fit a simple rule — long prose, mixed formats, varied structure — route it through a faster/cheaper model before returning:
-
-```python
-async def compress(raw: str, task: str) -> str:
-    resp = await client.messages.create(
-        model="claude-haiku-5-5",
-        max_tokens=256,
-        messages=[{"role": "user", "content":
-            f"Summarize in ≤150 words, focusing on what matters for: {task}
-
-{raw[:8000]}"}]
-    )
-    return resp.content[0].text
-```
-
-A Haiku call costs a small fraction of the tokens you save over three or four subsequent turns.
-
-## When NOT to trim
-
-Don't trim tool results that Claude will work from directly — file content to edit, structured data it needs to parse character-by-character, or output where you don't yet know what matters. The goal is removing noise, not information. If the agent will search the full content itself, give it the full content.
-
-A rough signal: if a tool result would take you more than 30 seconds to scan, your agent will spend proportional context budget on it. Process it first.
-
-**Limits:**
-- Summarizing with a Haiku call adds ~200–400ms latency per tool turn. For latency-sensitive flows, use truncation instead.
-- For long-running adversarial tasks — security audits, full-codebase refactors — trimming can hide the problem you're looking for. Turn off compression for those workloads.
-- If Claude says it needs more detail from a previous tool call, that's usually a sign a result was trimmed too aggressively. Add context to the compression prompt: "preserve all file paths, error codes, and specific identifiers."
-
-**Sources:** [Long context tips — docs.anthropic.com](https://docs.anthropic.com/en/docs/build-with-claude/long-context-tips) · [Context window management — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/context-window-management) · [Efficient Agentic AI Development Guide — DEV Community](https://dev.to/jverhoeks/efficient-agentic-ai-development-guide-begin-2026-2k4c)]]></content:encoded>
-  </item>
-
-  <item>
-  <title><![CDATA[Your Agent Loop Dispatches Five Independent Tool Calls One at a Time — `asyncio.gather` Cuts Turn Latency to the Slowest Single Call]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-30-01-claude-api-parallel-tool-use-asyncio-gather-latency</link>
-  <guid isPermaLink="false">2026-11-30-01-claude-api-parallel-tool-use-asyncio-gather-latency</guid>
-  <pubDate>Mon, 30 Nov 2026 04:11:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[When Claude returns multiple tool_use blocks in one response, they're independent — dispatch them with asyncio.gather() instead of a sequential loop and multi-tool turns take as long as the slowest single call.]]></description>
-  <category>AI</category>
-  <category>Tutorial</category>
-  <category>Agents</category>
-  <category>Best Practices</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**When Claude returns multiple `tool_use` blocks in one response, they're independent — dispatch them with `asyncio.gather()` instead of a sequential loop and multi-tool turns take as long as the slowest single call, not the sum of all of them.**
-
-An agent that queries a user record, their order history, and their support tickets in one turn can run three tool calls sequentially (latency = sum) or concurrently (latency = max). The API doesn't enforce an order. Your loop is the bottleneck.
-
-**What you'll be able to do after this:**
-- Cut multi-tool turn latency from O(n) to O(1) for independent calls
-- Structure your `tool_result` blocks correctly when results arrive out of order
-- Disable parallel dispatch for backends that can't handle concurrent requests
-
-## How the response is shaped
-
-When Claude requests multiple tools, the response has `stop_reason: "tool_use"` and multiple `tool_use` blocks in `content`:
-
-```json
-{
-  "stop_reason": "tool_use",
-  "content": [
-    {"type": "text", "text": "I'll check both at once."},
-    {"type": "tool_use", "id": "toolu_01", "name": "get_user", "input": {"user_id": 42}},
-    {"type": "tool_use", "id": "tool_02", "name": "get_orders", "input": {"user_id": 42}}
-  ]
-}
-```
-
-Both inputs are already determined — there's no dependency. Dispatch them together.
-
-## Concurrent dispatch with asyncio.gather
-
-```python
-import asyncio
-import anthropic
-
-client = anthropic.AsyncAnthropic()
-
-async def run_tool(name: str, input: dict) -> str:
-    if name == "get_user":
-        return await fetch_user(input["user_id"])
-    if name == "get_orders":
-        return await fetch_orders(input["user_id"])
-    raise ValueError(f"Unknown tool: {name}")
-
-async def agent_loop(messages: list, tools: list) -> str:
-    while True:
-        response = await client.messages.create(
-            model="claude-opus-5-5",
-            max_tokens=4096,
-            tools=tools,
-            messages=messages,
-        )
-
-        if response.stop_reason != "tool_use":
-            return next(b.text for b in response.content if b.type == "text")
-
-        tool_uses = [b for b in response.content if b.type == "tool_use"]
-
-        # Dispatch all tool calls concurrently
-        results = await asyncio.gather(
-            *[run_tool(t.name, t.input) for t in tool_uses],
-            return_exceptions=True,
-        )
-
-        # Build tool_result blocks — all in a single user message
-        tool_results = []
-        for tool_use, result in zip(tool_uses, results):
-            if isinstance(result, Exception):
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": tool_use.id,
-                    "is_error": True,
-                    "content": str(result),
-                })
-            else:
-                tool_results.append({
-                    "type": "tool_result",
-                    "tool_use_id": tool_use.id,
-                    "content": result,
-                })
-
-        messages = [
-            *messages,
-            {"role": "assistant", "content": response.content},
-            {"role": "user", "content": tool_results},
-        ]
-```
-
-`return_exceptions=True` on `gather` prevents one slow or failing tool from cancelling the others — handle per-tool errors explicitly rather than letting the first exception abort the turn.
-
-## When calls aren't independent
-
-If a tool call's input depends on a previous tool's output, Claude will not batch them in one turn. It will call the first tool, wait for the result, then call the second. The concurrent dispatch above is safe because Claude has already committed to all inputs before you execute any of them.
-
-## Disabling parallel tool use
-
-If your backend can't handle concurrent requests, or you need deterministic order:
-
-```python
-response = await client.messages.create(
-    model="claude-opus-5-5",
-    tool_choice={"type": "auto", "disable_parallel_tool_use": True},
-    tools=tools,
-    messages=messages,
-)
-```
-
-**Limits:**
-- Claude 4+ models issue parallel calls autonomously when requests are independent. Sonnet 3.7 and earlier tend toward fewer parallel calls regardless of prompting.
-- Each `tool_result` block must carry the matching `tool_use_id`. Mismatched or missing IDs return an HTTP 400.
-- If a concurrent tool call fails and you want to retry it without re-running the others, you need to track results individually. `return_exceptions=True` and per-tool error checks are the entry point.
-
-**Sources:** [Parallel tool use — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use) · [Tool use overview — docs.anthropic.com](https://docs.anthropic.com/en/docs/tool-use) · [Claude tool use advanced patterns — DEV Community](https://dev.to/claudeguide/claude-tool-use-advanced-patterns-for-production-7di)]]></content:encoded>
-  </item>
-
+  
+  
 
   
   
