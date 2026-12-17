@@ -10,7 +10,127 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 16 Dec 2026 12:04:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 17 Dec 2026 04:05:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-17-03-claude-code-init-generate-claude-md-codebase-conventions-commands</guid>
+    <title><![CDATA[Your New Codebase Gets Generic Claude Sessions Because Claude Has Never Seen It — Run /init to Generate a CLAUDE.md From the Code Itself]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-03-claude-code-init-generate-claude-md-codebase-conventions-commands</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 04:05:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[When you open Claude Code on a new repo, it has no context. /init reads the codebase and generates a CLAUDE.md with your stack, build commands, and conventions — a scaffold to review and commit.]]></description>
+    <content:encoded><![CDATA[**When you open Claude Code on a new repo, it has no context. Without a CLAUDE.md, every session starts generic — Claude doesn't know your stack, your build commands, your test runner, or your team conventions. `/init` fixes this by generating the file from the codebase itself.**
+
+Run `/init` in a Claude Code session rooted at your project. It reads your source files, `package.json`, `Makefile`, `Dockerfile`, or whatever build artifacts exist, and generates a `CLAUDE.md` covering:
+
+- **Stack and framework** — the language, runtime version, and primary libraries
+- **Development commands** — how to install, build, run tests, and lint
+- **Project layout** — which directories matter and what lives where
+- **Conventions** — coding patterns, naming conventions, and anything that shows up consistently across files
+
+The output is a first-pass scaffold. Claude generates it from what's visible — it may miss conventions that live in undocumented muscle memory, custom workflows that aren't wired into a Makefile target, or project-specific gotchas. The right flow is: run `/init`, read the generated file, correct anything wrong, add whatever's missing, then commit it. That committed CLAUDE.md becomes the persistent context every future session loads.
+
+**What it doesn't cover:** tool permissions and hooks — those live in `.claude/settings.json`, which `/init` leaves alone. If you want to allow specific commands without prompts or add pre-commit hooks, you configure those separately.
+
+**Limit:** CLAUDE.md content is loaded on every turn. Keep it focused on what Claude actually needs: build commands, test commands, file layout, non-obvious conventions. A ten-page design doc slows every session down.
+
+**Sources:** [Memory — core concepts — code.claude.com](https://code.claude.com/docs/en/core-concepts/memory) · [Claude Code routines guide — Betterstack](https://betterstack.com/community/guides/ai/claude-code-routines/)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-17-02-chroma-cloud-reads-end-december-22-export-migrate-chromadb</guid>
+    <title><![CDATA[Chroma Cloud Reads End December 22 — Five Days to Export Your Data Before the Hosted Service Closes]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-02-chroma-cloud-reads-end-december-22-export-migrate-chromadb</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 04:04:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>Developer Tools</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Replit acquired Chroma in October 2026; writes stopped November 22; reads end December 22. Self-hosted ChromaDB is unaffected and open-source under Apache 2.0. Five days left to export.]]></description>
+    <content:encoded><![CDATA[**Chroma Cloud, the hosted vector-database service, shuts down reads on December 22 — five days from now. If your application connects to Chroma's managed endpoint, export your collections before the deadline.**
+
+Timeline:
+- **October 2026**: Replit acquired Chroma
+- **November 22, 2026**: writes to Chroma Cloud stopped
+- **December 22, 2026**: reads end; the hosted service goes dark
+
+**What's affected:** only Chroma Cloud — the managed service at `api.trychroma.com`. ChromaDB the open-source library is unaffected; it's Apache 2.0 and continues under Replit's stewardship.
+
+**To export:** use the Chroma Python client to query your collections and write them to a local store before December 22:
+
+```python
+import chromadb
+
+client = chromadb.HttpClient(host="api.trychroma.com", ...)
+collection = client.get_collection("my-collection")
+# get() with no filter returns all documents
+results = collection.get(include=["documents", "embeddings", "metadatas"])
+```
+
+Then stand up a self-hosted ChromaDB instance (`pip install chromadb`, then `chroma run`) or migrate to another vector store.
+
+**Migration targets:** pgvector (PostgreSQL extension — good if you already run Postgres), Qdrant (open-source, Rust, strong filtering), Weaviate (GraphQL API, managed and self-hosted), Pinecone (managed only). The main decision is managed vs. self-hosted and whether you need metadata filtering performance.
+
+**Sources:** [Chroma joins Replit — trychroma.com](https://www.trychroma.com/blog/replit) · [Replit buys Chroma — DealRoom](https://dealroom.co/news/167742-replit-buys-chroma-to-give-its-agents-memory-shuts-cloud-in-60-days) · [What to do — ExplainX](https://explainx.ai/blog/chroma-joins-replit-chroma-cloud-60-day-wind-down-chromadb-apache-2-what-to-do-2026)]]></content:encoded>
+  </item>
+  <item>
+    <guid isPermaLink="false">2026-12-17-01-langgraph-adaptive-rag-document-grader-query-rewriter-retrieval-loop</guid>
+    <title><![CDATA[Your RAG Pipeline Retrieves and Answers Without Checking Whether the Documents Actually Answer the Question — Add a Document Grader and Query Rewriter]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-17-01-langgraph-adaptive-rag-document-grader-query-rewriter-retrieval-loop</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Thu, 17 Dec 2026 04:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>RAG</category>
+    <category>Best Practices</category>
+    <category>Building AI Products</category>
+    <description><![CDATA[Standard RAG silently returns irrelevant chunks. LangGraph's adaptive RAG pattern adds a grader that scores each retrieved document and a rewriter that improves the query when too many fail.]]></description>
+    <content:encoded><![CDATA[**Standard RAG has a silent failure mode: the retriever returns chunks, the LLM gets them, and the LLM answers — even when none of the chunks actually address the question. The adaptive RAG pattern breaks the pipeline into two feedback loops that catch this before the answer is generated.**
+
+The pattern, introduced in [Adaptive-RAG (Jeong et al., 2403.14403)](https://arxiv.org/abs/2403.14403) and implemented in LangGraph, works like this:
+
+1. **Retrieve** as usual — vector similarity, BM25, hybrid, whatever your retriever uses
+2. **Grade each document** — a small LLM call (or a classifier) scores each chunk as relevant or not for this specific question
+3. **Route based on the grade distribution:**
+   - Enough relevant docs → generate the answer
+   - Too few relevant docs → rewrite the query and retrieve again
+   - Still failing after rewrite → fall back to a web search, then generate
+
+**The grader is a simple classifier:**
+
+```python
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_core.pydantic_v1 import BaseModel, Field
+
+class GradeDocuments(BaseModel):
+    binary_score: str = Field(description="'yes' if relevant, 'no' if not")
+
+grader_prompt = ChatPromptTemplate.from_messages([
+    ("system", "You are a grader. Assess whether this document is relevant to the question."),
+    ("human", "Document: {document}\nQuestion: {question}")
+])
+grader = grader_prompt | llm.with_structured_output(GradeDocuments)
+```
+
+**The query rewriter improves the original question:**
+
+```python
+rewrite_prompt = ChatPromptTemplate.from_messages([
+    ("system", "Rewrite the question to improve vector-store retrieval. Output only the rewritten question."),
+    ("human", "Original question: {question}")
+])
+```
+
+In LangGraph, the routing logic lives in a conditional edge: the grader node sets a `grade` field on the state, and the edge function dispatches to `generate`, `rewrite`, or `web_search` based on its value.
+
+**Cost:** each retrieval loop adds N+1 LLM calls (one per document graded, one for the rewrite if needed). For short documents and fast models this is tens of milliseconds. For long chunks or slow models it compounds. The pattern pays off in factual Q&A — where a wrong-document answer is worse than a slow one — and is overkill for summarization tasks where any context is useful.
+
+**Sources:** [LangGraph adaptive RAG tutorial](https://langchain-ai.github.io/langgraph/tutorials/rag/langgraph_adaptive_rag/) · [Adaptive-RAG paper — arxiv.org/abs/2403.14403](https://arxiv.org/abs/2403.14403) · [Analytics Vidhya — Adaptive RAG LangGraph](https://www.analyticsvidhya.com/blog/2025/03/adaptive-rag-systems-with-langgraph/)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-16-05-write-tool-descriptions-for-decision-layer-trigger-condition-wrong-call-example</guid>
     <title><![CDATA[Your Tool Descriptions Use Names — Write Them for the Decision Layer: Trigger Condition, Wrong-Call Case, One Example]]></title>
@@ -6254,129 +6374,9 @@ response = await client.messages.create(
   </item>
 
 
-  <item>
-  <title><![CDATA[Your Document Q&A Returns Claims With No Source — The Citations API Returns the Exact Sentence It Pulled]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-29-07-anthropic-citations-api-document-grounding-exact-sentences</link>
-  <guid isPermaLink="false">2026-11-29-07-anthropic-citations-api-document-grounding-exact-sentences</guid>
-  <pubDate>Sun, 29 Nov 2026 20:04:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[Add "citations": {"enabled": true} to any document content block and Claude returns the exact sentence-level passages that back each claim — no prompt engineering, no post-processing.]]></description>
-  <category>AI</category>
-  <category>Workflow</category>
-  <category>Agents</category>
-  <category>Best Practices</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**Add `"citations": {"enabled": true}` to any document content block and Claude returns the exact sentence-level passages that back each claim — no prompt engineering, no post-processing, no guessing which chunk was used.**
-
-RAG pipelines typically return an answer alongside "retrieved chunks." The reader has to trust that the chunks are related to the answer; there's no structured link between a specific claim and the sentence that supports it. The Citations API solves that at the API level.
-
-**Setup:**
-```python
-response = client.messages.create(
-    model="claude-sonnet-5-5",
-    max_tokens=1024,
-    messages=[{
-        "role": "user",
-        "content": [
-            {
-                "type": "document",
-                "source": {"type": "text", "media_type": "text/plain", "data": "Refunds take 5 business days..."},
-                "citations": {"enabled": True}
-            },
-            {"type": "text", "text": "What is the refund policy?"}
-        ]
-    }]
-)
-```
-
-The response contains `content` blocks of type `text` and `citations_delta`. Each citation block carries the referenced start/end character position in the original document, so you can highlight exact passages in a UI.
-
-**Works with:** files uploaded via the Files API (`source.type: "file"`, `source.file_id: "..."`), base64 PDFs, and plain-text documents. Also compatible with prompt caching and batch processing.
-
-**Limits:**
-- Cannot be combined with `structured_output` — returns a 400. If you need both, see [LangChain's `.with_structured_output()` with citations](https://cloudcodetree.com/ai-news/2026-11-07-05-langchain-cited-answer-structured-output-rag-citations).
-- Citation blocks add overhead to response size; for large documents with many retrieved chunks the citation payload can be large.
-- Supported on current Claude 5.x models on the Anthropic API, Bedrock, and Vertex. Check the docs for the full model list — not all versions support it.
-
-**Sources:** [Citations — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/citations) · [Citations cookbook — platform.claude.com](https://platform.claude.com/cookbook/misc-using-citations) · [Citations API and PDF support in Bedrock — aws.amazon.com](https://aws.amazon.com/about-aws/whats-new/2025/06/citations-api-pdf-claude-models-amazon-bedrock/) · [Citations — PromptLayer](https://www.promptlayer.com/glossary/claude-citations)
-]]></content:encoded>
-  </item>
-
-  <item>
-  <title><![CDATA[Claude Sonnet 4.5 Retires Tomorrow — Run Grep for the Model ID Before November 30]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-29-06-claude-sonnet-4-5-november-30-retirement-migrate-sonnet-5-5</link>
-  <guid isPermaLink="false">2026-11-29-06-claude-sonnet-4-5-november-30-retirement-migrate-sonnet-5-5</guid>
-  <pubDate>Sun, 29 Nov 2026 20:03:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[claude-sonnet-4-5 and its versioned ID retire November 30 — same day as Opus 4.8 fast mode. Run the grep now; calls fail with no fallback after the deadline.]]></description>
-  <category>AI</category>
-  <category>News</category>
-  <category>LLM</category>
-  <category>Developer Tools</category>
-  <content:encoded><![CDATA[**Two Anthropic API changes land November 30: `claude-sonnet-4-5` retires alongside Opus 4.8 fast mode (covered [yesterday](https://cloudcodetree.com/ai-news/2026-11-28-02-opus-4-8-fast-mode-removal-november-30-error)). If you haven't audited for Sonnet 4.5, do it now — calls to both the versioned ID and the alias fail after the deadline, with no silent fallback.**
-
-```bash
-grep -r "claude-sonnet-4-5\|sonnet-4-5-20250929" ~/.claude/ .claude/ .env* *.json *.yaml 2>/dev/null
-```
-
-Migrate to `claude-sonnet-5-5` or `claude-sonnet-5-5-20251022`. The switch is a model ID change; the API interface is identical.
-
-Side note: Anthropic's [engineering post from November 25](https://anthropic.com/research/migrating-api-to-rust) covers moving the Messages API backend to Rust — Anthropic reports roughly 40–50% CPU reduction per request and 10–20% faster time to first token (figures from the Latent Space podcast, not independently benchmarked). The external API interface is unchanged.
-
-**Why it matters:** The Sonnet 4.5 retirement arrived with 61 days' notice — close to Anthropic's stated floor. If you're on Sonnet 4.5 for cost reasons, verify that Sonnet 5.5 stays within budget before switching.
-
-**Sources:** [Model deprecations — platform.claude.com](https://platform.claude.com/docs/en/about-claude/model-deprecations) · [Sonnet 4.5 retirement — codersera.com](https://codersera.com/blog/claude-sonnet-4-5-retirement-migration-2026/) · [Migrating the Messages API to Rust — anthropic.com](https://anthropic.com/research/migrating-api-to-rust)
-]]></content:encoded>
-  </item>
-
-  <item>
-  <title><![CDATA[Your Local RAG Dev Stack Needs a Vector Database That Starts in One Line — ChromaDB Runs In-Memory or Persistent Without a Server]]></title>
-  <link>https://cloudcodetree.com/ai-news/2026-11-29-08-chromadb-python-vector-database-local-persistent-rag</link>
-  <guid isPermaLink="false">2026-11-29-08-chromadb-python-vector-database-local-persistent-rag</guid>
-  <pubDate>Sun, 29 Nov 2026 20:02:00 +0000</pubDate>
-  <dc:creator>Chris Harper</dc:creator>
-  <description><![CDATA[ChromaDB persists to SQLite, filters by metadata, and starts with one import — filling the gap between FAISS (no persistence) and pgvector (requires Postgres) for local RAG dev.]]></description>
-  <category>AI</category>
-  <category>Tutorial</category>
-  <category>RAG</category>
-  <category>Embeddings</category>
-  <category>Building AI Products</category>
-  <content:encoded><![CDATA[**What you'll be able to do after this:** Store and query embeddings in a persistent local Chroma collection, then swap to an HTTP server for staging — no extra infrastructure required during development.
-
-pgvector (covered [here](https://cloudcodetree.com/ai-news/2026-11-18-01-pgvector-postgresql-vector-search-rag)) requires a running Postgres instance. FAISS (covered [here](https://cloudcodetree.com/ai-news/2026-11-20-03-faiss-index-type-rag-embeddings)) is a pure-compute index with no built-in persistence or metadata filtering. Chroma fills the middle ground: persists to SQLite on disk, filters by metadata, and starts in a single import.
-
-**Three-line quickstart:**
-```python
-import chromadb
-
-client = chromadb.PersistentClient(path="./chroma_db")
-collection = client.get_or_create_collection("docs")
-
-collection.add(
-    ids=["doc1", "doc2"],
-    documents=["Refunds take 5 business days.", "Contact support@example.com."],
-    metadatas=[{"source": "policy"}, {"source": "contact"}]
-)
-
-results = collection.query(query_texts=["how long does a refund take?"], n_results=2)
-print(results["documents"])
-```
-
-Chroma handles embedding internally (default: `all-MiniLM-L6-v2` via sentence-transformers); pass a custom embedding function to use a different model.
-
-**Three persistence modes:**
-- `chromadb.Client()` — in-memory, lost on restart; fine for unit tests
-- `chromadb.PersistentClient(path=…)` — SQLite-backed on disk; the default for local dev
-- `chromadb.HttpClient(host=…)` — connects to a running `chroma run --path ./chroma_db` server; use this in staging and production
-
-**Limits:** The default embedding model loads at startup and runs synchronously — slow for batches over a few hundred documents. For production, pre-compute embeddings with your own pipeline and pass the vectors directly instead of letting Chroma embed at query time. Chroma Cloud is available for hosted production use but not covered here.
-
-**Resource:** [ChromaDB + Python — Real Python](https://realpython.com/chromadb-vector-database) (written for ChromaDB 1.5, Python 3.12+; pinned package versions; covers concepts, PersistentClient, and RAG integration end-to-end)
-
-**Sources:** [ChromaDB + Python — Real Python](https://realpython.com/chromadb-vector-database) · [ChromaDB step-by-step guide — DataCamp](https://www.datacamp.com/tutorial/chromadb-tutorial-step-by-step-guide) · [Getting started — docs.trychroma.com](https://docs.trychroma.com/docs/overview/getting-started)
-]]></content:encoded>
-  </item>
-
+  
+  
+  
   
   
   
