@@ -10,7 +10,89 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 19 Dec 2026 04:05:00 +0000</lastBuildDate>
+    <lastBuildDate>Sun, 20 Dec 2026 04:12:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-20-01-vllm-structured-outputs-migrate-guided-decoding-params-removed</guid>
+    <title><![CDATA[Your vLLM Structured-Output Code Uses guided_json and GuidedDecodingParams — Both Were Removed, Here Is the structured_outputs Migration]]></title>
+    <link>https://cloudcodetree.com/ai-news/2026-12-20-01-vllm-structured-outputs-migrate-guided-decoding-params-removed</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Sun, 20 Dec 2026 04:12:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Tutorial</category>
+    <category>Self-Hosting</category>
+    <category>LLM</category>
+    <description><![CDATA[vLLM's current docs replace guided_json and GuidedDecodingParams with structured_outputs. Online and offline examples, a migration table, and the limits to check.]]></description>
+    <content:encoded><![CDATA[**vLLM removed the `guided_*` request fields and `GuidedDecodingParams`; constrained JSON, choice and regex now go through `structured_outputs`, and old code fails or silently loses its constraint.**
+
+**What you'll be able to do after this:** get schema-valid output from a vLLM-served model with the current API, and migrate code written against the old `guided_json` / `GuidedDecodingParams` names.
+
+- Online: pass `response_format` (JSON schema) or `extra_body={"structured_outputs": {...}}` to the OpenAI client.
+- Offline: build `StructuredOutputsParams` and hand it to `SamplingParams(structured_outputs=...)`.
+- Delete `guided_decoding_backend` from requests; the backend is now a server flag, default `auto`.
+
+Our [October walk-through](https://cloudcodetree.com/ai-news/2026-10-23-01-vllm-guideddecodingparams-json-schema-constrained-output) used `GuidedDecodingParams`. Per vLLM's current docs, those names were removed in v0.12.0, so treat that snippet as out of date.
+
+## Online: the OpenAI client against `vllm serve`
+
+```python
+from openai import OpenAI
+from pydantic import BaseModel
+
+class CarDescription(BaseModel):
+    brand: str
+    model: str
+
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="-")
+
+# JSON schema via the standard response_format
+resp = client.chat.completions.create(
+    model="HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    messages=[{"role": "user", "content": "Describe a classic car as JSON."}],
+    response_format={
+        "type": "json_schema",
+        "json_schema": {"name": "car-description",
+                        "schema": CarDescription.model_json_schema()},
+    },
+)
+
+# Closed set of answers
+resp = client.chat.completions.create(
+    model="HuggingFaceTB/SmolLM2-1.7B-Instruct",
+    messages=[{"role": "user", "content": "Sentiment of: great battery, awful screen"}],
+    extra_body={"structured_outputs": {"choice": ["positive", "negative"]}},
+)
+```
+
+## Offline: `LLM` class
+
+```python
+from vllm import LLM, SamplingParams
+from vllm.sampling_params import StructuredOutputsParams
+
+llm = LLM(model="HuggingFaceTB/SmolLM2-1.7B-Instruct")
+params = SamplingParams(
+    structured_outputs=StructuredOutputsParams(choice=["Positive", "Negative"])
+)
+print(llm.generate(["Classify: slow and buggy"], params)[0].outputs[0].text)
+```
+
+## Migration cheat sheet
+
+| Old | New |
+|---|---|
+| `guided_json=...` | `{"structured_outputs": {"json": ...}}` or `StructuredOutputsParams(json=...)` |
+| `guided_regex`, `guided_choice`, `guided_grammar` | same key names under `structured_outputs` |
+| `guided_decoding_backend` | remove; set `--structured-outputs-config.backend` on `vllm serve` if you must pin one |
+
+## Limits to check before you ship
+
+- Backends use Rust-style regex, not Python's `re`. The docs advise validating existing patterns and schemas before migrating.
+- Reasoning models need `--structured-outputs-config.enable_in_reasoning=True`, and the docs say this path cannot reopen an unconstrained thinking block afterwards.
+- The OpenAI SDK's automatic Pydantic parsing is marked beta in the docs; parsing the returned JSON yourself is the safer default.
+- I did not benchmark any backend. Red Hat's write-up describes the feature but its performance claims are the vendor's own.
+
+**Sources:** [vLLM structured outputs docs (latest)](https://docs.vllm.ai/en/latest/features/structured_outputs.html); [Red Hat Developer: Structured outputs in vLLM](https://developers.redhat.com/articles/2025/06/03/structured-outputs-vllm-guiding-ai-responses); [vLLM docs v0.9.2 for the old field names](https://docs.vllm.ai/en/v0.9.2/features/structured_outputs.html)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-19-01-smolswarm-filter-own-trajectories-sft-assistant-only-loss-trl</guid>
     <title><![CDATA[Your Agent Transcripts Are Training Data Only If You Filter Them First — Keep the Clean Wins, Mask Everyone Else's Turns, Then SFT With TRL]]></title>
@@ -5887,62 +5969,7 @@ Check the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard) for
 
 **Sources:** [Semantic Search — sbert.net](https://sbert.net/examples/applications/semantic-search) · [Semantic Textual Similarity — sbert.net](https://sbert.net/docs/usage/semantic_textual_similarity.html) · [sentence-transformers FAQ search tutorial — DZone](https://dzone.com/articles/sentence-transformers-semantic-search-tutorial)]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Batch Eval Run Waits for Output Tokens One at a Time — Add `speed: "fast"` to Your API Request and Anthropic Reports Up to 2.5x Throughput for the Same Model]]></title>
-    <link>https://cloudcodetree.com/ai-news/2026-12-01-04-anthropic-speed-fast-api-throughput-batch-generation</link>
-    <guid isPermaLink="false">2026-12-01-04-anthropic-speed-fast-api-throughput-batch-generation</guid>
-    <pubDate>Tue, 01 Dec 2026 12:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[speed: "fast" routes your request to higher-throughput infrastructure; Anthropic reports up to 2.5x output tokens per second at premium cost — right for batch generation, wrong for interactive latency.]]></description>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**`speed: "fast"` routes your request to higher-throughput infrastructure; Anthropic reports up to 2.5x output tokens per second at a higher per-token price — the right switch for batch evals, bulk generation, and document processing chains where TTFT isn't the bottleneck.**
-
-Throughput-heavy workloads have a different constraint than interactive ones. For long document summarization chains, bulk eval runs, and batch classification pipelines, the constraint is total output tokens per second, not time-to-first-token. This morning's Message Threads post reduces the latency of sending new turns in a long conversation. `speed: "fast"` is the complement: it increases raw generation throughput for workloads that spend most of their time waiting for output tokens to arrive.
-
-**How it works:** One field, one beta header:
-
-```python
-import anthropic
-
-client = anthropic.Anthropic()
-
-response = client.messages.create(
-    model="claude-sonnet-5-5",
-    max_tokens=2048,
-    messages=[{"role": "user", "content": "Summarize this document: ..."}],
-    speed="fast",                        # request fast-mode routing
-    extra_headers={"anthropic-beta": "fast-mode-2026-02-01"},
-)
-
-# Confirm the mode was honored
-print(response.usage.speed)              # "fast" if honored, "standard" if not
-```
-
-The `usage.speed` field tells you whether the request was actually served from faster infrastructure or fell back — useful for monitoring.
-
-**What it costs:** Fast mode carries higher per-token pricing than standard. Anthropic's pricing page carries the current differential; the numbers change. Measure throughput improvement on your workload before committing, because the speedup depends on request shape — output-heavy workloads benefit most; short responses see less gain.
-
-**When to reach for it:**
-- Bulk document summarization pipelines (high max_tokens, long contexts)
-- Dataset annotation and synthetic data generation runs
-- LLM-as-judge evaluation loops that process hundreds of items in sequence
-- Any offline workload where you want results faster and cost per item is acceptable
-
-**When NOT to use it:** Interactive user-facing chat, streaming UIs where TTFT drives perceived responsiveness, and anything where the premium per-token cost would outweigh the throughput gain. For reducing TTFT on long conversation histories, use Message Threads instead — they solve a different bottleneck.
-
-**Limits:**
-- Beta API: the beta header string may change before GA; pin it and test after SDK updates.
-- Not all models support fast mode — `usage.speed` in the response tells you whether it was honored. If it comes back "standard", your model doesn't support it in that configuration.
-- Anthropic's 2.5x throughput figure is their own benchmark on representative workloads, not independently verified. Measure on your own traffic before treating it as a guarantee.
-- Not available on all API plans; check your plan's access before building a dependency on it.
-- Fast mode was deprecated for Claude Opus 4.8 on Nov 30, 2026 — if you depend on it for a specific model, verify model support before using.
-
-**Sources:** [Fast mode — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/fast-mode) · [Claude Code fast mode — code.claude.com](https://code.claude.com/docs/en/fast-mode) · [Vercel AI Gateway fast mode — vercel.com](https://vercel.com/docs/ai-gateway/models-and-providers/fast-mode)]]></content:encoded>
-  </item>
-            
+              
   
   
 
