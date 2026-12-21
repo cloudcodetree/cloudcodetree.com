@@ -10,7 +10,30 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Sun, 20 Dec 2026 04:12:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 04:14:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-21-01-anthropic-next-opus-blocks-llm-pretraining-research-api-fallback-opt-in</guid>
+    <title><![CDATA[Anthropic's Next Opus Will Block LLM Pretraining Research — Blocked Requests Fall Back to an Older Model, and API Users Must Opt In]]></title>
+    <link>https://www.anthropic.com/news/expanding-safeguards-ai-research</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 21 Dec 2026 04:14:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>LLM</category>
+    <category>Policy</category>
+    <description><![CDATA[Starting with the next Opus model, Claude will block research on LLM pretraining data, tokenizers, architectures, optimizers and scaling. Fine-tuning and ordinary ML work are not named in the blocks.]]></description>
+    <content:encoded><![CDATA[**Anthropic says its next Opus model will refuse LLM pretraining research, with blocked work falling back to an earlier Claude model; most RL and kernel work is not blocked yet.**
+
+In a [December 18 post](https://www.anthropic.com/news/expanding-safeguards-ai-research), co-founder Sam McCandlish said the blocks cover "pretraining data, tokenizers, model architectures, optimizers, and scaling, at all model sizes." Per Anthropic, they apply to all users by default and are visible: in Anthropic's apps, blocked work falls back automatically to an earlier model, and API developers can opt in to that fallback. The post gives no further API detail.
+
+What is *not* blocked, per the post: coding and ML work on non-LLM models (financial models, recommenders, fraud detection) and, on the next Opus, most reinforcement-learning and kernel work. Anthropic says later models may add blocks, possibly including RL. It also says Fable 5.2 was trained to improve less at pretraining methods, architectures and kernels, and that this is built into the model rather than triggered per request.
+
+Limits Anthropic concedes: the blocks "won't be perfect," may flag LLM-training work it did not mean to block, and sometimes unrelated work. Its own internal models are not subject to them. The company reports Fable 5.2 scored 1,137 vs 1,118 Elo on honesty against a version without the training changes, with hallucination and general coding within noise — an internal evaluation, not independent. CNBC reports [criticism from Hugging Face's CEO, Elon Musk and an Nvidia account](https://www.cnbc.com/2026/12/20/anthropic-ai-claude.html).
+
+**Why it matters:** if your Claude Code or API workflow touches tokenizers, data pipelines or training loops for LLMs, expect visible fallbacks to an older model; test your own pipeline before the next Opus becomes your default, and keep a non-Claude path for that work.
+
+**Sources:** [Anthropic — Expanding our safeguards on AI research](https://www.anthropic.com/news/expanding-safeguards-ai-research) · [CNBC](https://www.cnbc.com/2026/12/20/anthropic-ai-claude.html)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-20-01-vllm-structured-outputs-migrate-guided-decoding-params-removed</guid>
     <title><![CDATA[Your vLLM Structured-Output Code Uses guided_json and GuidedDecodingParams — Both Were Removed, Here Is the structured_outputs Migration]]></title>
@@ -5900,76 +5923,7 @@ No flags. The session resumes from the summary on the next turn.
 
 **Sources:** [Claude Code memory — code.claude.com](https://code.claude.com/docs/en/memory) · [Claude Code power user guide — support.claude.com](https://support.claude.com/en/articles/14554000-claude-code-power-user-) · [CLAUDE.md best practices 2026 — DEV Community](https://dev.to/nishilbhave/claudemd-best-practices-the-complete-2026-guide-435j)]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Minimal RAG Tutorial Used sentence-transformers but Skipped What encode() Returns — Here's What Embeddings Are Geometrically and How util.semantic_search Uses Them]]></title>
-    <link>https://cloudcodetree.com/ai-news/2026-12-01-06-sentence-transformers-encode-semantic-search-cosine-similarity</link>
-    <guid isPermaLink="false">2026-12-01-06-sentence-transformers-encode-semantic-search-cosine-similarity</guid>
-    <pubDate>Tue, 01 Dec 2026 20:02:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[Understand what sentence-transformers.encode() produces geometrically, run semantic search with util.semantic_search in 10 lines, and know when to swap in a vector database.]]></description>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Embeddings</category>
-    <category>RAG</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Before you add a vector database, sentence-transformers' `encode()` + `util.semantic_search` lets you find semantically similar documents in pure Python — the same math every vector DB runs internally.**
-
-**What you'll be able to do after this:**
-- Understand what an embedding vector is geometrically and why similar texts cluster together
-- Generate embeddings with `SentenceTransformer.encode()` and check similarity with `util.cos_sim`
-- Run a full semantic search over a small corpus without a vector database
-
-An embedding is a dense vector — a list of floats — where the direction in high-dimensional space encodes meaning. Models trained with contrastive objectives place semantically similar sentences near each other and dissimilar ones far apart. Cosine similarity measures the angle between two vectors: a score near 1.0 means the sentences point in the same direction (similar meaning); near 0 means unrelated.
-
-Here's the full working pattern — no vector database, no server:
-
-```python
-from sentence_transformers import SentenceTransformer, util
-
-model = SentenceTransformer("all-MiniLM-L6-v2")  # 384-dimensional, fast
-
-corpus = [
-    "How do I cancel my subscription?",
-    "What payment methods do you accept?",
-    "I need to update my billing information.",
-    "How long does shipping take?",
-    "Where is my order?",
-]
-
-# Encode the corpus once; reuse the tensor for every query
-corpus_embeddings = model.encode(corpus, convert_to_tensor=True)
-
-query = "Change my payment details"
-query_embedding = model.encode(query, convert_to_tensor=True)
-
-hits = util.semantic_search(query_embedding, corpus_embeddings, top_k=3)
-for hit in hits[0]:
-    print(f"{hit['score']:.4f}  {corpus[hit['corpus_id']]}")
-```
-
-Output:
-```
-0.7843  I need to update my billing information.
-0.6421  What payment methods do you accept?
-0.4812  How do I cancel my subscription?
-```
-
-`util.semantic_search` batches cosine similarity across the corpus and returns ranked results. `convert_to_tensor=True` moves computation to GPU when available; drop it for small CPU-only tasks.
-
-**When this is enough:** Corpora up to roughly 100K documents run fast in memory this way — encode the corpus once and reuse the tensor. Beyond that scale, or when you need persistence, filtered search, or concurrent access from multiple processes, replace the in-memory tensor with a vector database like ChromaDB or pgvector.
-
-**When it breaks down:** Cosine similarity alone misses keyword matches and fails on domain-specific jargon the base model hasn't seen. For those gaps, hybrid search (BM25 + vectors) or domain-specific fine-tuning solve the problem — both covered in earlier posts.
-
-**Model choices:**
-- `all-MiniLM-L6-v2` (384d) — fast, 22ms/sentence on CPU; good general-purpose baseline
-- `all-mpnet-base-v2` (768d) — stronger, ~5× slower; better if quality matters more than speed
-- For asymmetric search (short query, long document): `msmarco-MiniLM-L6-cos-v5`, trained on query-document pairs
-
-Check the [MTEB leaderboard](https://huggingface.co/spaces/mteb/leaderboard) for scores on your specific domain before committing to a model.
-
-**Sources:** [Semantic Search — sbert.net](https://sbert.net/examples/applications/semantic-search) · [Semantic Textual Similarity — sbert.net](https://sbert.net/docs/usage/semantic_textual_similarity.html) · [sentence-transformers FAQ search tutorial — DZone](https://dzone.com/articles/sentence-transformers-semantic-search-tutorial)]]></content:encoded>
-  </item>
-              
+                
   
   
 
