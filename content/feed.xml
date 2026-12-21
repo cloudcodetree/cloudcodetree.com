@@ -10,7 +10,60 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 21 Dec 2026 04:14:00 +0000</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 20:10:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-21-02-mcp-tool-hook-onfailure-block-fail-closed-security-scan</guid>
+    <title><![CDATA[Your Security-Scan Hook Silently Stops Guarding Writes When Its MCP Server Drops — Set `onFailure: "block"` So It Fails Closed]]></title>
+    <link>https://code.claude.com/docs/en/hooks</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Mon, 21 Dec 2026 20:10:00 +0000</pubDate>
+    <category>AI</category>
+    <category>Workflow</category>
+    <category>Claude Code</category>
+    <category>MCP</category>
+    <description><![CDATA[An mcp_tool hook that calls your scanner is a gate only if a dead server stops the action. Without onFailure "block", a failed hook is a non-blocking error and the tool call proceeds.]]></description>
+    <content:encoded><![CDATA[**A Claude Code `mcp_tool` hook that calls your scanner only acts as a gate if you set `"onFailure": "block"`; by default a failed hook lets the action through.**
+
+Claude Code hooks can call a tool on an MCP server directly (`"type": "mcp_tool"`), so a scanner you already run as an MCP server can check every edit. The trap is the failure path. Per the [hooks docs](https://code.claude.com/docs/en/hooks), without `onFailure` a tool that returns `isError: true` produces a non-blocking error and execution continues. A server that isn't connected counts as a failure too, so a crashed or unauthenticated scanner means unchecked edits, with only a transcript error to show for it.
+
+**Fail closed on the events that can block:**
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "my_server",
+            "tool": "policy_check",
+            "input": { "command": "${tool_input.command}" },
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+(`server`, `tool` and `onFailure` are the documented fields; `policy_check` is a placeholder for your own tool.)
+
+**What to know before relying on it**
+
+- `"block"` also counts a non-empty answer as a failure unless it is `{}` or sets a hook output field other than `reason`, so return exactly the JSON output object and nothing else, as one text item.
+- Hooks on events that can't block, such as `Stop`, ignore `onFailure`. Put the gate on `PreToolUse` or `UserPromptSubmit`. A `PostToolUse` scan can only report after the edit has landed.
+- Hooks on `SessionStart` at launch and on `Setup` run before MCP servers exist, so their `mcp_tool` hooks are skipped. Use a `command` hook for anything that must run at launch.
+- The hook does not start an OAuth flow. Authenticate the server in `/mcp` first, or a protected server will fail and, with `"block"`, stop every matching call.
+- Claude Code 2.1.353 [changed](https://code.claude.com/docs/en/changelog) `mcp_tool` hooks so they can block the action when their server connection is lost; set `"onFailure": "continue"` to let it proceed. The fail-open default is still the one to check in older configs.
+- The cost is availability: a flaky scanner now blocks real work, so give it a `timeout` and watch its uptime.
+
+Treat what the scanner server sends back as untrusted input too: the MCP project's [security best practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) cover how a connected server's output can be turned against the client.
+
+**Sources:** [Claude Code hooks reference](https://code.claude.com/docs/en/hooks) · [Claude Code changelog](https://code.claude.com/docs/en/changelog) · [MCP security best practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-21-01-anthropic-next-opus-blocks-llm-pretraining-research-api-fallback-opt-in</guid>
     <title><![CDATA[Anthropic's Next Opus Will Block LLM Pretraining Research — Blocked Requests Fall Back to an Older Model, and API Users Must Opt In]]></title>
@@ -5883,47 +5936,7 @@ The right CI split: run these deterministic tests on every commit; run real-API 
 
 **Sources:** [Tool use overview — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use) · [LangChain unit testing guide — docs.langchain.com](https://docs.langchain.com/oss/langchain/test/unit-testing) · [How to test AI agent tool calls with pytest — dev.to](https://dev.to/nebulagg/how-to-test-ai-agent-tool-calls-with-pytest-ol8)]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Claude Code Session Gets Worse as It Runs Long — /compact Summarizes the Conversation History and Resets the Working Context Without Starting Over]]></title>
-    <link>https://cloudcodetree.com/ai-news/2026-12-01-07-claude-code-compact-session-context-refresh</link>
-    <guid isPermaLink="false">2026-12-01-07-claude-code-compact-session-context-refresh</guid>
-    <pubDate>Tue, 01 Dec 2026 20:03:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[/compact summarizes the conversation history and resets the working context — the right tool when a long session starts forgetting constraints or repeating earlier mistakes, without discarding your goal.]]></description>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <content:encoded><![CDATA[**When Claude Code's context window fills, response quality quietly drops — `/compact` summarizes the entire session into a fresh context so you can continue without starting over.**
-
-Claude Code sessions run against a fixed context limit. As the window fills, the model starts losing track of earlier work: it repeats suggestions it already gave, misses constraints you stated at the start, or begins ignoring file paths it previously knew. The session doesn't error — it just quietly gets worse.
-
-`/compact` runs a summarization pass on the conversation history, collapses it to a dense summary, and resets the active working context. You stay in the same session with the same goal; the token budget is freed.
-
-**When to use it:**
-- After completing a major subtask: a feature is merged, a refactor is done, a bug is closed
-- When you notice Claude repeating earlier mistakes or ignoring constraints you set at the start
-- Before switching to a different area of the codebase in the same session
-- When the UI shows a warning about approaching the context limit
-
-**Usage:**
-```
-/compact
-```
-No flags. The session resumes from the summary on the next turn.
-
-**What it preserves:** Current goals, file paths, key decisions, and current state — enough to continue. What it loses: the verbatim wording of earlier exchanges and intermediate reasoning steps. If you need a specific earlier decision to survive compact, copy it to `CLAUDE.md` or a note file first.
-
-**When /compact isn't the right tool:**
-- If the session has already hit its limit before you compact, use `/clear` and start from a handoff note file you prepared
-- For multi-day or multi-session work, writing task state to a `todo.md` or `CLAUDE.md` is more reliable than compact — compact summarizes history but can't create shared state between separate sessions
-- Very large sessions where the summary itself is large: break into scoped sub-sessions with explicit handoff notes rather than a single mega-session
-
-**Limit:** Compact trades detailed history for a concise summary — it does not give you back tokens in total. If the session covered a lot of ground, the summary can itself be large and the problem recurs. The durable fix is working in scoped sessions with explicit state files, not compacting indefinitely.
-
-**Sources:** [Claude Code memory — code.claude.com](https://code.claude.com/docs/en/memory) · [Claude Code power user guide — support.claude.com](https://support.claude.com/en/articles/14554000-claude-code-power-user-) · [CLAUDE.md best practices 2026 — DEV Community](https://dev.to/nishilbhave/claudemd-best-practices-the-complete-2026-guide-435j)]]></content:encoded>
-  </item>
-                
+                  
   
   
 

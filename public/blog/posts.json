@@ -1,5 +1,23 @@
 [
   {
+    "id": "2026-12-21-02-mcp-tool-hook-onfailure-block-fail-closed-security-scan",
+    "title": "Your Security-Scan Hook Silently Stops Guarding Writes When Its MCP Server Drops — Set `onFailure: \"block\"` So It Fails Closed",
+    "excerpt": "An mcp_tool hook that calls your scanner is a gate only if a dead server stops the action. Without onFailure \"block\", a failed hook is a non-blocking error and the tool call proceeds.",
+    "author": "Chris Harper",
+    "date": "12-21-2026",
+    "publishedAt": "2026-12-21T20:10:00.000Z",
+    "tags": [
+      "AI",
+      "Workflow",
+      "Claude Code",
+      "MCP"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://code.claude.com/docs/en/hooks",
+    "content": "**A Claude Code `mcp_tool` hook that calls your scanner only acts as a gate if you set `\"onFailure\": \"block\"`; by default a failed hook lets the action through.**\n\nClaude Code hooks can call a tool on an MCP server directly (`\"type\": \"mcp_tool\"`), so a scanner you already run as an MCP server can check every edit. The trap is the failure path. Per the [hooks docs](https://code.claude.com/docs/en/hooks), without `onFailure` a tool that returns `isError: true` produces a non-blocking error and execution continues. A server that isn't connected counts as a failure too, so a crashed or unauthenticated scanner means unchecked edits, with only a transcript error to show for it.\n\n**Fail closed on the events that can block:**\n\n```json\n{\n  \"hooks\": {\n    \"PreToolUse\": [\n      {\n        \"matcher\": \"Bash\",\n        \"hooks\": [\n          {\n            \"type\": \"mcp_tool\",\n            \"server\": \"my_server\",\n            \"tool\": \"policy_check\",\n            \"input\": { \"command\": \"${tool_input.command}\" },\n            \"onFailure\": \"block\"\n          }\n        ]\n      }\n    ]\n  }\n}\n```\n\n(`server`, `tool` and `onFailure` are the documented fields; `policy_check` is a placeholder for your own tool.)\n\n**What to know before relying on it**\n\n- `\"block\"` also counts a non-empty answer as a failure unless it is `{}` or sets a hook output field other than `reason`, so return exactly the JSON output object and nothing else, as one text item.\n- Hooks on events that can't block, such as `Stop`, ignore `onFailure`. Put the gate on `PreToolUse` or `UserPromptSubmit`. A `PostToolUse` scan can only report after the edit has landed.\n- Hooks on `SessionStart` at launch and on `Setup` run before MCP servers exist, so their `mcp_tool` hooks are skipped. Use a `command` hook for anything that must run at launch.\n- The hook does not start an OAuth flow. Authenticate the server in `/mcp` first, or a protected server will fail and, with `\"block\"`, stop every matching call.\n- Claude Code 2.1.353 [changed](https://code.claude.com/docs/en/changelog) `mcp_tool` hooks so they can block the action when their server connection is lost; set `\"onFailure\": \"continue\"` to let it proceed. The fail-open default is still the one to check in older configs.\n- The cost is availability: a flaky scanner now blocks real work, so give it a `timeout` and watch its uptime.\n\nTreat what the scanner server sends back as untrusted input too: the MCP project's [security best practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices) cover how a connected server's output can be turned against the client.\n\n**Sources:** [Claude Code hooks reference](https://code.claude.com/docs/en/hooks) · [Claude Code changelog](https://code.claude.com/docs/en/changelog) · [MCP security best practices](https://modelcontextprotocol.io/docs/tutorials/security/security_best_practices)"
+  },
+  {
     "id": "2026-12-21-01-anthropic-next-opus-blocks-llm-pretraining-research-api-fallback-opt-in",
     "title": "Anthropic's Next Opus Will Block LLM Pretraining Research — Blocked Requests Fall Back to an Older Model, and API Users Must Opt In",
     "excerpt": "Starting with the next Opus model, Claude will block research on LLM pretraining data, tokenizers, architectures, optimizers and scaling. Fine-tuning and ordinary ML work are not named in the blocks.",
