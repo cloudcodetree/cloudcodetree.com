@@ -10,7 +10,43 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 21 Dec 2026 20:10:00 +0000</lastBuildDate>
+    <lastBuildDate>Tue, 22 Dec 2026 04:03:00 +0000</lastBuildDate>
+  <item>
+    <guid isPermaLink="false">2026-12-22-01-opus-5-6-sonnet-5-6-claude-code-default-effort-medium-pin-model</guid>
+    <title><![CDATA[Claude Code Just Moved Your 5.5 Model to 5.6 With Medium Effort — Pin the Model and Effort Before You Compare Results]]></title>
+    <link>https://platform.claude.com/docs/en/about-claude/models/overview</link>
+    <dc:creator>Chris Harper</dc:creator>
+    <pubDate>Tue, 22 Dec 2026 04:03:00 +0000</pubDate>
+    <category>AI</category>
+    <category>News</category>
+    <category>Claude Code</category>
+    <category>LLM</category>
+    <description><![CDATA[Opus 5.6 and Sonnet 5.6 shipped Dec 21; Claude Code 2.1.354 migrates 5.5 selections and starts effort at medium. How to pin model and effort so your evals stay comparable.]]></description>
+    <content:encoded><![CDATA[**Opus 5.6 and Sonnet 5.6 are out, and Claude Code 2.1.354 quietly moves your 5.5 selections to them with effort reset to medium — pin the model and set effort explicitly if you want reproducible runs.**
+
+Anthropic [announced Claude Opus 5.6 and Sonnet 5.6](https://www.anthropic.com/news) on Dec 21. The [models overview](https://platform.claude.com/docs/en/about-claude/models/overview) lists API IDs `claude-opus-5-6` and `claude-sonnet-5-6`, 1M-token context, 128K max output, and the same list prices as their 5.5 predecessors ($4/$20 and $2/$10 per MTok). Anthropic's own description is "more intelligent models for coding, analysis, and visual work"; no independent benchmark was available when this ran, so treat quality claims as unverified.
+
+**What changes in your setup:**
+
+- [Claude Code 2.1.354](https://code.claude.com/docs/en/changelog) makes the 5.6 models the default on most plans and providers, and **Opus 5.5 / Sonnet 5.5 selections now move to 5.6** automatically.
+- Effort **starts at medium** on the 5.6 models (API default is also `medium`). If you tuned prompts or evals against a higher default, results can shift without any config change.
+- The same release adds `sandbox.filesystem.ask` (paths sandboxed commands can't open until you approve) and reverts the `SubagentStop` hook change from 2.1.353 — if you adapted a hook to that change, re-check it.
+
+**To keep runs reproducible:**
+
+```bash
+# CI / scripts: pin the model and effort explicitly
+claude -p --model claude-sonnet-5-6 "run the migration checks"
+```
+
+In API code, send an explicit `model` ID and effort level instead of relying on defaults, then re-run your eval set before switching a production agent from 5.5 to 5.6.
+
+**Limits:** the knowledge-cutoff and retirement dates (not sooner than Dec 21, 2027) are Anthropic's statements, and the docs flag extra data-retention requirements for zero-data-retention orgs on Opus 5.6.
+
+**Why it matters:** your default model changed under you today; pin it where results need to be comparable and re-run evals before trusting the new defaults.
+
+**Sources:** [Anthropic news](https://www.anthropic.com/news) · [Models overview](https://platform.claude.com/docs/en/about-claude/models/overview) · [Claude Code changelog](https://code.claude.com/docs/en/changelog)]]></content:encoded>
+  </item>
   <item>
     <guid isPermaLink="false">2026-12-21-02-mcp-tool-hook-onfailure-block-fail-closed-security-scan</guid>
     <title><![CDATA[Your Security-Scan Hook Silently Stops Guarding Writes When Its MCP Server Drops — Set `onFailure: "block"` So It Fails Closed]]></title>
@@ -174,7 +210,7 @@ print(llm.generate(["Classify: slow and buggy"], params)[0].outputs[0].text)
     <title><![CDATA[Your Agent Transcripts Are Training Data Only If You Filter Them First — Keep the Clean Wins, Mask Everyone Else's Turns, Then SFT With TRL]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-19-01-smolswarm-filter-own-trajectories-sft-assistant-only-loss-trl</link>
     <dc:creator>Chris Harper</dc:creator>
-    <pubDate>Sat, 19 Dec 2026 04:05:00 +0000</pubDate>
+    <pubDate>Sat, 19 Dec 2026 04:03:00 +0000</pubDate>
     <category>AI</category>
     <category>Tutorial</category>
     <category>Fine-Tuning</category>
@@ -223,7 +259,7 @@ The [SFTTrainer docs](https://huggingface.co/docs/trl/sft_trainer) say `assistan
     <title><![CDATA[Claude Code Can Now Deny One MCP Tool Parameter — But Only From the CLI Flag; a settings.json Rule With Parentheses Is Silently Skipped]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-18-03-mcp-tool-parameter-deny-rule-disallowedtools-not-settings-json</link>
     <dc:creator>Chris Harper</dc:creator>
-    <pubDate>Fri, 18 Dec 2026 04:05:00 +0000</pubDate>
+    <pubDate>Fri, 18 Dec 2026 04:03:00 +0000</pubDate>
     <category>AI</category>
     <category>Workflow</category>
     <category>Claude Code</category>
@@ -534,7 +570,7 @@ Claude Code will call the MCP server to look up:
     <title><![CDATA[Your New Codebase Gets Generic Claude Sessions Because Claude Has Never Seen It — Run /init to Generate a CLAUDE.md From the Code Itself]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-17-03-claude-code-init-generate-claude-md-codebase-conventions-commands</link>
     <dc:creator>Chris Harper</dc:creator>
-    <pubDate>Thu, 17 Dec 2026 04:05:00 +0000</pubDate>
+    <pubDate>Thu, 17 Dec 2026 04:03:00 +0000</pubDate>
     <category>AI</category>
     <category>Workflow</category>
     <category>Claude Code</category>
@@ -1384,7 +1420,7 @@ Install `rank-bm25` first: `pip install rank-bm25`. The BM25Retriever builds an 
     <title><![CDATA[Claude Design Moved Into claude.ai Today — Update Your CLAUDE.md, /design-sync Commands, and Project Links]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-14-04-claude-design-artifacts-projects-workflow-after-migration</link>
     <dc:creator>Chris Harper</dc:creator>
-    <pubDate>Mon, 14 Dec 2026 04:05:00 +0000</pubDate>
+    <pubDate>Mon, 14 Dec 2026 04:03:00 +0000</pubDate>
     <category>AI</category>
     <category>Workflow</category>
     <category>Design</category>
@@ -1824,7 +1860,7 @@ If you've built a feature twice because the first direction was wrong, the probl
     <title><![CDATA[Claude Code v2.1.334 Changed Your Default Context Compaction Threshold to ~400K Tokens — Run `/autocompact 1M` Before Long Tasks]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-13-03-claude-code-autocompact-400k-default-restore-1m-context-window</link>
     <guid isPermaLink="false">2026-12-13-03-claude-code-autocompact-400k-default-restore-1m-context-window</guid>
-    <pubDate>Sun, 13 Dec 2026 04:05:00 +0000</pubDate>
+    <pubDate>Sun, 13 Dec 2026 04:03:00 +0000</pubDate>
     <dc:creator>Chris Harper</dc:creator>
     <category>AI</category>
     <category>Workflow</category>
@@ -2287,7 +2323,7 @@ Add `"allowManagedHooksOnly": true` to block developer-local hooks and enforce o
     <title><![CDATA[Claude Duet Out of Preview (Dec 10) and Can Start Claude Code Sessions; GPT-6.3 Astra in the API (Dec 11); OpenAI Self-Serve Fine-Tuning Closes Dec 15]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-12-02-claude-duet-exits-preview-gpt63-astra-api-openai-finetune-dec15</link>
     <guid isPermaLink="false">2026-12-12-02-claude-duet-exits-preview-gpt63-astra-api-openai-finetune-dec15</guid>
-    <pubDate>Sat, 12 Dec 2026 04:05:00 +0000</pubDate>
+    <pubDate>Sat, 12 Dec 2026 04:03:00 +0000</pubDate>
     <dc:creator>Chris Harper</dc:creator>
     <category>AI</category>
     <category>News</category>
@@ -5772,7 +5808,7 @@ The postprocessor runs after retrieval, before the LLM call. It reads `metadata[
     <title><![CDATA[Structure Claude Agent Sessions for Cache Hits: Put System Prompt and Tools First]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-02-03-claude-agent-static-prefix-cache-layout-tools-system-prompt-first</link>
     <guid isPermaLink="false">2026-12-02-03-claude-agent-static-prefix-cache-layout-tools-system-prompt-first</guid>
-    <pubDate>Wed, 02 Dec 2026 04:05:00 +0000</pubDate>
+    <pubDate>Wed, 02 Dec 2026 04:03:00 +0000</pubDate>
     <dc:creator>Chris Harper</dc:creator>
     <description><![CDATA[The pattern behind Claude Code's high cache hit rate — static content (system prompt, tool definitions) goes before the cache breakpoint; dynamic content (project files, conversation) goes after.]]></description>
     <category>AI</category>
@@ -5847,96 +5883,7 @@ The papers describe a quantum algorithm that, in theory, solves the structured l
 
 **Sources:** [Anthropic: Claude found theoretical crack in post-quantum encryption — Quartz](https://qz.com/anthropic-claude-post-quantum-encryption-theoretical-crack-120126) · [Can AI break post-quantum encryption? — Malwarebytes](https://www.malwarebytes.com/blog/ai/2026/12/can-ai-break-post-quantum-encryption-heres-what-anthropic-found) · [After Musk's RSA rumor, Anthropic says unreleased Claude found a theoretical post-quantum attack — Fortune](https://fortune.com/2026/12/01/elon-musk-rsa-encryption-rumor-anthropic-claude-post-quantum-lattice-cryptography/)]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Test Your Agent's Tool Dispatch Without the API: Deterministic pytest Mocks for Claude Tool Calls]]></title>
-    <link>https://cloudcodetree.com/ai-news/2026-12-02-01-pytest-mock-claude-tool-dispatch-unit-test</link>
-    <guid isPermaLink="false">2026-12-02-01-pytest-mock-claude-tool-dispatch-unit-test</guid>
-    <pubDate>Wed, 02 Dec 2026 04:03:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[Mock the Anthropic SDK's Messages response to verify tool routing, argument extraction, and error handling deterministically — no API calls, no cost, no flakiness.]]></description>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Agents</category>
-    <category>Best Practices</category>
-    <content:encoded><![CDATA[**Mock the Anthropic SDK's Messages response to verify tool routing, argument extraction, and error handling deterministically — no API calls, no cost, no flakiness.**
-
-**What you'll be able to do after this:**
-- Write pytest tests for your agent's dispatch loop that run in milliseconds with zero API cost
-- Verify how your code handles unexpected tool call arguments and error responses
-- Build a regression fixture set for your dispatch logic, free of LLM non-determinism
-
-## The separation that makes testing possible
-
-Claude's tool use arrives as `tool_use` blocks in `response.content`. Your dispatch loop — the code that maps `block.name` to real function calls — is regular Python. The LLM decides *which* tool to request; your code decides *how* to call it. That second half is completely testable without the API.
-
-## Setup
-
-```python
-import pytest
-from unittest.mock import MagicMock
-
-
-def dispatch_tools(response, tools: dict) -> list:
-    # Route each tool_use block to the matching function.
-    results = []
-    for block in response.content:
-        if block.type != "tool_use":
-            continue
-        if block.name not in tools:
-            raise ValueError(f"Unknown tool: {block.name}")
-        results.append(tools[block.name](**block.input))
-    return results
-
-
-def _mock_response(tool_name: str, tool_input: dict, tool_id: str = "toolu_01"):
-    # Build a fake Anthropic Messages response with one tool_use block.
-    block = MagicMock()
-    block.type = "tool_use"
-    block.name = tool_name
-    block.input = tool_input
-    block.id = tool_id
-
-    response = MagicMock()
-    response.stop_reason = "tool_use"
-    response.content = [block]
-    return response
-
-
-def test_dispatches_known_tool():
-    get_weather = MagicMock(return_value="72°F in Portland")
-    response = _mock_response("get_weather", {"city": "Portland"})
-
-    results = dispatch_tools(response, {"get_weather": get_weather})
-
-    assert results == ["72°F in Portland"]
-    get_weather.assert_called_once_with(city="Portland")
-
-
-def test_raises_on_unknown_tool():
-    response = _mock_response("nonexistent_tool", {})
-    with pytest.raises(ValueError, match="Unknown tool"):
-        dispatch_tools(response, {})
-
-
-def test_passes_arguments_verbatim():
-    # Confirm input dict is unpacked, not modified.
-    echo = MagicMock(side_effect=lambda **kw: str(kw))
-    response = _mock_response("echo", {"a": 1, "b": "two"})
-    dispatch_tools(response, {"echo": echo})
-    echo.assert_called_once_with(a=1, b="two")
-```
-
-## What this doesn't cover
-
-- **Which tool Claude selects.** Tool selection depends on the model and your prompt; test it with real API calls and an evaluator, not a mock.
-- **Schema validation.** The mock returns whatever input dict you give it. If your production tool schemas are mismatched, these tests won't catch it — verify with integration tests that make real API calls.
-- **`isinstance` checks.** If your dispatch code uses `isinstance(block, anthropic.types.ToolUseBlock)` instead of `block.type == "tool_use"`, the MagicMock will fail type checks. Use `spec=anthropic.types.ToolUseBlock` on the mock or switch to attribute-based routing.
-
-The right CI split: run these deterministic tests on every commit; run real-API eval tests (tool selection accuracy, response quality) on merge to main or nightly.
-
-**Sources:** [Tool use overview — platform.claude.com](https://platform.claude.com/docs/en/agents-and-tools/tool-use) · [LangChain unit testing guide — docs.langchain.com](https://docs.langchain.com/oss/langchain/test/unit-testing) · [How to test AI agent tool calls with pytest — dev.to](https://dev.to/nebulagg/how-to-test-ai-agent-tool-calls-with-pytest-ol8)]]></content:encoded>
-  </item>
-                  
+                    
   
   
 
