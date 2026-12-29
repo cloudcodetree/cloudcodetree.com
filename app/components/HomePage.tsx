@@ -22,32 +22,34 @@ import {
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 
+// Kept in step with the Skills section of public/resume/chris_harper-resume.md.
 const skills = [
-  'Claude Code', 'AI Agents', 'MCP', 'LLMs', 'RAG', 'Embeddings',
-  'Python', 'TypeScript', 'React', 'Node.js', 'AWS', 'Azure', 'GCP',
-  'Docker', 'PostgreSQL', 'DevOps', 'Microservices'
+  'Claude Code', 'GitHub Copilot', 'AI Agents', 'MCP', 'Agent Evals', 'RAG', 'pgvector', 'QLoRA',
+  'TypeScript', 'Python', 'React', 'Next.js', 'React Native', 'Angular', 'Node.js',
+  'AWS', 'Cloudflare Workers', 'Kubernetes', 'Docker', 'PostgreSQL', 'Supabase',
+  'OpenTofu', 'GitHub Actions', 'Azure', 'GCP'
 ];
 
 const services = [
   {
     icon: AIIcon,
-    title: 'AI-Assisted Development',
-    description: 'Building with agentic coding tools — Claude Code, subagents, MCP, and prompt/context engineering — and shipping AI-powered apps. This site’s AI News blog runs on an autonomous research-and-publish pipeline I built.',
+    title: 'Agentic Engineering',
+    description: 'Building with Claude Code and GitHub Copilot: skills, subagents, hooks, MCP servers and context engineering. This site’s AI News runs on a scheduled Claude agent that researches and publishes three times a day.',
+  },
+  {
+    icon: CodeIcon,
+    title: 'Developer Tooling for Teams',
+    description: 'Shared AI toolkits a whole team installs: plugins of skills, agents, hooks and rules, checked in CI. Guardrails for AI-assisted work, agent cost governance and delivery metrics, backed by years of leading and mentoring engineering teams.',
   },
   {
     icon: AgentIcon,
     title: 'Custom Models & Agents',
-    description: 'Hands-on with the model stack — RAG, embeddings, vector search, fine-tuning, and self-hosting — wiring LLMs into real developer workflows.',
+    description: 'Hands-on with the model stack: RAG, vector search, agent evaluation, model routing, fine-tuning and self-hosting. Each one wired into a real developer workflow.',
   },
   {
     icon: CloudIcon,
     title: 'Cloud & Full-Stack',
-    description: 'Cloud-native solutions across AWS/Azure/GCP with modern full-stack delivery — reliable, scalable infrastructure and clean app architecture.',
-  },
-  {
-    icon: CodeIcon,
-    title: 'Engineering & Teams',
-    description: 'Shipping software collaboratively: CI/CD, microservices, and automation, plus mentoring and helping engineering teams grow.',
+    description: 'Cloud platforms on AWS and Cloudflare, with Kubernetes, infrastructure as code and CI/CD. Full-stack delivery in TypeScript and Python, from React and Next.js front ends to serverless back ends.',
   },
 ];
 
@@ -98,7 +100,7 @@ export default function HomePage() {
               fontWeight: 400,
             }}
           >
-            Chris Harper · Engineering team leader
+            Chris Harper · Agentic engineering and developer tooling
           </Typography>
 
           <Typography
@@ -111,9 +113,11 @@ export default function HomePage() {
               color: theme.palette.text.secondary,
             }}
           >
-            Day to day I lead engineering work across cloud and full-stack. The rest of the
-            time I&apos;m deep in agentic coding tools, custom models and automation — publishing
-            the results daily on <Box component={Link} href="/" sx={{ color: '#94bce3', textDecoration: 'none' }}>AI News</Box>.
+            I build the tooling that lets engineering teams ship with AI agents: shared skills
+            and plugins, review and triage workflows, guardrails and delivery metrics. I also
+            ship my own <Box component={Link} href="/projects/" sx={{ color: '#94bce3', textDecoration: 'none' }}>products</Box>,
+            write hands-on <Box component={Link} href="/tutorials/" sx={{ color: '#94bce3', textDecoration: 'none' }}>tutorials</Box>,
+            and publish the day&apos;s AI developments on <Box component={Link} href="/" sx={{ color: '#94bce3', textDecoration: 'none' }}>AI News</Box>.
           </Typography>
 
           <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', flexWrap: 'wrap' }}>
