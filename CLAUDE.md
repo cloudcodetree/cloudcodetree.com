@@ -548,7 +548,7 @@ which fails the build if a routine run's research log claims posts that aren't i
 `content/feed.xml` (guards the "log says published, content missing" bug).
 
 **Research floor (2026-12-29).** The same script stops a run from committing an
-empty section on thin research: a run that publishes nothing must have logged 9
+empty section on thin research: a run that publishes nothing must have logged 10
 searches or fetches (one per source group), 12 once the newest feed item is over
 24 hours old
 (`scripts/lib/research-floor.mjs`). Only the section not yet committed is gated,
@@ -558,6 +558,18 @@ the routine's model changed from Sonnet 4.6 to Sonnet 5.5 on 2026-12-18 (visible
 in the commit trailers): runs dropped from about ten searches to two or three,
 and all 21 runs from 2026-12-23 to 2026-12-29 exited empty. The warning
 `no post published for N hours` in that script's output is the signal to look.
+
+**Who the blog is for (2026-12-29).** Everyone at a SaaS company whose product is
+built on AI, plus the people who train AI. The contract's section 5 holds the role
+map: 22 rows from software engineer to finance, legal and AI enablement. Each row
+has two sides: using AI in the job (tag `AI for Your Role`), and doing the job
+because the product is AI (tag `Building AI Products`). Every how-to is written
+for one row and one side, and a run looks first for a cell the feed has not
+served. News covers developer news, industry
+news and AI hardware. The teachable rotates through eight areas, including AI
+concepts (ontologies first) and AI for every role. None of this is a quota. The
+old rule "do not write for a non-technical reader" is gone: the test is whether
+a technique is left when the product's name is deleted.
 
 **Prior coverage (2026-12-29).** The repeat guard. `node scripts/prior-coverage.mjs
 "<subject>"` ranks the whole archive against a subject (TF-IDF cosine over title +

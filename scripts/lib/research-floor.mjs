@@ -17,10 +17,10 @@
 
 /**
  * Searches or first-party fetches an empty run must log. One per source group
- * in the contract. Six until 2026-12-29, when the industry, hardware and
- * research groups were added.
+ * in the contract. Six until 2026-12-29, when the industry, hardware, research
+ * and every-role groups were added.
  */
-export const RESEARCH_FLOOR = 9;
+export const RESEARCH_FLOOR = 10;
 
 /** Past this many hours without a post the feed counts as stale, and the floor rises. */
 export const STALE_HOURS = 24;
