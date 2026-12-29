@@ -1,5 +1,59 @@
 [
   {
+    "id": "2026-12-29-01-claude-code-sandbox-deny-credentials-not-hidden-by-default",
+    "title": "Your Claude Code Sandbox Hides ~/.aws but Not Your npm or GitHub CLI Logins — Deny Those Yourself",
+    "excerpt": "Claude Code’s sandbox hides SSH and cloud logins by default, but npm, GitHub CLI, Docker, kube and env vars stay readable. Add deny rules.",
+    "author": "Chris Harper",
+    "date": "12-29-2026",
+    "publishedAt": "2026-12-29T20:31:00.000Z",
+    "tags": [
+      "AI",
+      "Workflow",
+      "Claude Code",
+      "Security"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://code.claude.com/docs/en/sandbox-reference",
+    "content": "**Turning on the sandbox hides SSH and cloud logins from shell commands, not your npm, GitHub CLI, Docker or Kubernetes credentials. Deny those yourself.**\n\n[Sandboxing is off until you turn it on](https://code.claude.com/docs/en/sandboxing) (`/sandbox`). Since Claude Code 2.1.341 (December 9), sandboxed commands [can't read a default list](https://code.claude.com/docs/en/sandbox-reference) that includes `~/.ssh`, `~/.aws`, `~/.config/gcloud`, `~/.azure` and `~/.gnupg`. The docs say npm, GitHub CLI, Git over HTTPS, Docker and Kubernetes credentials stay readable, as do environment variables.\n\n**Close the gap** in `~/.claude/settings.json`. Merge this with what you already have:\n\n```json\n{\n  \"sandbox\": {\n    \"enabled\": true,\n    \"credentials\": {\n      \"files\": [\n        {\"path\": \"~/.npmrc\", \"mode\": \"deny\"},\n        {\"path\": \"~/.kube\", \"mode\": \"deny\"}\n      ],\n      \"envVars\": [{\"name\": \"GITHUB_TOKEN\", \"mode\": \"deny\"}]\n    }\n  },\n  \"permissions\": {\n    \"deny\": [\"Read(~/.aws/**)\", \"Read(~/.npmrc)\", \"Read(~/.kube/**)\"]\n  }\n}\n```\n\nAdd entries for the GitHub CLI and Docker if those logins matter to you. The `permissions` block is needed because the sandbox only covers shell commands. Claude's Read tool is not sandboxed. A [practitioner who tested 2.1.341 on macOS](https://hidekazu-konishi.com/entry/what_the_claude_code_sandbox_hides_by_default.html) read a dummy file with Read that sandboxed commands could not, until a `Read` deny rule blocked it. Linux and WSL2 were not tested.\n\n**Limits**\n\n- Anthropic's docs say the sandbox [isn't a security boundary](https://code.claude.com/docs/en/sandboxing). Command hooks and local MCP servers run outside it, and Claude can ask to retry a command unsandboxed. To limit what Claude Code itself can reach, the docs say to run it in a container or VM.\n- Some Claude Desktop Code-tab sessions leave the default locations readable, so list them explicitly there.\n- The docs leave npm, Git and Docker logins readable because everyday commands use them. Deny one and expect commands that need it, such as `npm publish` or `kubectl`, to fail inside the sandbox.\n\n**Backstop for leaks:** as of December 26, GitHub push protection, where enabled, [blocks Anthropic OAuth tokens and client secrets by default](https://github.blog/changelog/2026-12-26-secret-scanning-adds-anthropic-and-baseten-detectors/).\n\n**Sources:** [Sandboxing overview](https://code.claude.com/docs/en/sandboxing) · [Sandbox setup](https://code.claude.com/docs/en/sandbox-setup) · [Sandbox reference](https://code.claude.com/docs/en/sandbox-reference) · [Independent test](https://hidekazu-konishi.com/entry/what_the_claude_code_sandbox_hides_by_default.html) · [GitHub changelog](https://github.blog/changelog/2026-12-26-secret-scanning-adds-anthropic-and-baseten-detectors/)"
+  },
+  {
+    "id": "2026-12-29-02-vllm-0-36-ollama-0-40-26-claude-code-local-serving",
+    "title": "vLLM 0.36.0 and Ollama 0.40.26 Both Touch the Claude Code Path to Local Models",
+    "excerpt": "vLLM 0.36.0 extends its Anthropic Messages endpoint; Ollama 0.40.26 keeps the prompt cache for Claude Code on MLX. Anthropic does not support this route.",
+    "author": "Chris Harper",
+    "date": "12-29-2026",
+    "publishedAt": "2026-12-29T20:30:00.000Z",
+    "tags": [
+      "AI",
+      "News",
+      "Self-Hosting",
+      "LLM"
+    ],
+    "readTime": 1,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://github.com/vllm-project/vllm/releases/tag/v0.36.0",
+    "content": "**If you point Claude Code at your own model server, both big open-source options shipped relevant changes last week.**\n\n- [vLLM 0.36.0](https://github.com/vllm-project/vllm/releases/tag/v0.36.0) (December 25): the Rust frontend's Anthropic `/v1/messages` endpoint now forwards disaggregated prefill/decode parameters and strips Claude Code's billing header. It also removes the frontend's gRPC `Render` service, so check for that before upgrading.\n- [Ollama 0.40.26](https://github.com/ollama/ollama/releases/tag/v0.40.26) (December 24): on the MLX runner, the prompt cache is now kept when a client edits a reply before sending it back, which the notes say speeds up Claude Code. No timing figures are given.\n\nThe catch: Anthropic [doesn't support routing Claude Code to non-Claude models through any gateway](https://code.claude.com/docs/en/llm-gateway), and Ollama's [own guide](https://docs.ollama.com/integrations/claude-code) says of its cloud route that hosted WebSearch and advanced tool controls are not fully supported.\n\n**Why it matters:** local models under Claude Code are workable for experiments, but keep a Claude-backed setup for work you depend on.\n\n**Sources:** [vLLM release](https://github.com/vllm-project/vllm/releases/tag/v0.36.0) · [Ollama release](https://github.com/ollama/ollama/releases/tag/v0.40.26) · [Ollama Claude Code guide](https://docs.ollama.com/integrations/claude-code) · [Claude Code gateway docs](https://code.claude.com/docs/en/llm-gateway)"
+  },
+  {
+    "id": "2026-12-29-03-claude-memory-tool-client-side-handler-path-safety",
+    "title": "Your Agent Forgets Between Runs — Give It a Memory Directory You Own, and Test That It Can’t Escape",
+    "excerpt": "Add Claude’s client-side memory tool to an agent, back it with a local folder, check path traversal offline, and plan for poisoned memories.",
+    "author": "Chris Harper",
+    "date": "12-29-2026",
+    "publishedAt": "2026-12-29T20:29:00.000Z",
+    "tags": [
+      "AI",
+      "Tutorial",
+      "Agents",
+      "Security"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool",
+    "content": "**Claude's memory tool lets an agent keep notes across runs in storage you control. You run every file operation, so you own the safety too.**\n\n**What you'll be able to do after this:**\n\n- Give an API agent memory that survives a new conversation.\n- Check offline that a bad path can't leave the memory folder.\n- Decide what stops a bad \"memory\" from steering later runs.\n\nThe [memory tool](https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool) is one `tools` entry (`{\"type\": \"memory_20250818\", \"name\": \"memory\"}`). Claude requests `view`, `create`, `str_replace`, `insert`, `delete` and `rename`, and your code executes them.\n\n**1. Install.** Use 0.87.0 or later: 0.86.x created [world-readable memory files](https://github.com/advisories/GHSA-q5f5-3gjm-7mfm).\n\n```bash\npip install \"anthropic>=0.87.0\"\n```\n\n**2. Run an agent with the built-in local backend** (needs `ANTHROPIC_API_KEY`; this is the docs' example):\n\n```python\nimport anthropic\nfrom anthropic.tools import BetaLocalFilesystemMemoryTool\n\nclient = anthropic.Anthropic()\nmemory = BetaLocalFilesystemMemoryTool(base_path=\"./memory\")\n\nrunner = client.beta.messages.tool_runner(\n    model=\"claude-opus-5-6\",\n    max_tokens=1024,\n    messages=[\n        {\n            \"role\": \"user\",\n            \"content\": \"Remember that customer Acme Corp prefers email follow-ups.\",\n        }\n    ],\n    tools=[memory],\n)\n\nfinal_message = runner.until_done()\nprint(final_message.content)\n```\n\n**3. Test the fence without calling the API:**\n\n```python\nfrom anthropic.tools import BetaLocalFilesystemMemoryTool\nfrom anthropic.types.beta import BetaMemoryTool20250818ViewCommand as View\n\nmemory = BetaLocalFilesystemMemoryTool(base_path=\"./memory\")\nfor path in [\"/memories/../../secrets.env\", \"/etc/passwd\"]:\n    try:\n        print(memory.execute(View(command=\"view\", path=path)))\n    except Exception as e:\n        print(type(e).__name__, e)\n```\n\nOn anthropic 2.25.0 we got:\n\n```\nToolError memory: path leads outside the root: \"../../secrets.env\"\nToolError Path must start with /memories, got: /etc/passwd\n```\n\nIf you write your own backend, these checks are yours to implement.\n\n**Where it breaks**\n\n- Path checks don't judge content. [OWASP's memory poisoning entry](https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/) recommends scanning writes before commit, isolating users, requiring source attribution, expiring unverified entries and keeping rollback. One folder shared by all users does not isolate them.\n- The API adds an instruction to check memory before doing anything, so expect extra tool calls on small tasks.\n- TypeScript users need `@anthropic-ai/sdk` 0.91.1 or later. That clears both [a path escape](https://github.com/advisories/GHSA-5474-4w2j-mq4c), fixed in 0.81.0, and [insecure default file permissions](https://github.com/advisories/GHSA-p7fg-763f-g4gf), fixed in 0.91.1.\n\n**Sources:** [Memory tool docs](https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool) · [OWASP ASI06](https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/) · [Python advisory](https://github.com/advisories/GHSA-q5f5-3gjm-7mfm) · [TypeScript advisories](https://github.com/advisories/GHSA-5474-4w2j-mq4c)"
+  },
+  {
     "id": "2026-12-22-01-opus-5-6-sonnet-5-6-claude-code-default-effort-medium-pin-model",
     "title": "Claude Code Just Moved Your 5.5 Model to 5.6 With Medium Effort — Pin the Model and Effort Before You Compare Results",
     "excerpt": "Opus 5.6 and Sonnet 5.6 shipped Dec 21; Claude Code 2.1.354 migrates 5.5 selections and starts effort at medium. How to pin model and effort so your evals stay comparable.",
