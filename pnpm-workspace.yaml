@@ -25,7 +25,10 @@ overrides:
   'brace-expansion@<1.1.21': 1.1.21
   'brace-expansion@>=4.0.0 <5.0.12': 5.0.12
   'source-map-js@<1.2.2': 1.2.2
-  'vite@>=8.0.0 <8.2.4': 8.3.5
+  # GHSA-p4f5-76q4-ffq7 (critical): a network-exposed Vite dev server permits
+  # remote code execution in vite >=8.3.0 <8.3.7. Reached via vitest (unit
+  # tests only); nothing ships to the site. 8.3.8 is the newest 8.3.x patch.
+  'vite@>=8.0.0 <8.3.7': 8.3.8
   # GHSA-xjj6-f33q-929c: DoS on excessive content-encodings, fixed in 7.30.1.
   # Reached via wrangler>miniflare (local dev + browser tests only).
   'miniflare>undici': 7.30.1
