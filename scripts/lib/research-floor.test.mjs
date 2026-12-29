@@ -8,6 +8,7 @@ import {
   hoursSinceNewestItem,
   parseRuns,
   pendingRuns,
+  pendingSectionTexts,
   summarizeRun,
 } from './research-floor.mjs';
 
@@ -101,6 +102,22 @@ describe('pendingRuns', () => {
 
   it('is empty when nothing was added, so committed history never fails a build', () => {
     expect(pendingRuns(committed, committed)).toEqual([]);
+  });
+});
+
+describe('pendingSectionTexts', () => {
+  const committed = `# Research log\n\n${emptyRun('04:02 UTC', 2)}`;
+  const current = `${committed}\n${emptyRun('12:02 UTC', 3)}`;
+
+  it('is the raw text of the same sections pendingRuns returns', () => {
+    const pending = pendingSectionTexts(current, committed);
+    expect(pending.map((s) => s.header)).toEqual(pendingRuns(current, committed).map((s) => s.header));
+    expect(pending[0].text).toContain('### Searched');
+    expect(pending[0].text).not.toContain('04:02 UTC');
+  });
+
+  it('is empty when nothing was added', () => {
+    expect(pendingSectionTexts(committed, committed)).toEqual([]);
   });
 });
 

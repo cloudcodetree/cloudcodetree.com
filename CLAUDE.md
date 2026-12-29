@@ -94,6 +94,7 @@ scripts/                      # Blog automation (Node; deps: fast-xml-parser, sh
 ├── publish-post.mjs         # Manual publishing: draft → posts.json entry (content inline)
 ├── normalize-tags.mjs       # One-off: canonicalize tags in feed.xml + posts.json (idempotent)
 ├── trim-feed.mjs            # Keep content/feed.xml to a rolling ~120-item window
+├── prior-coverage.mjs       # "<subject>" → closest posts in the whole archive (repeat guard)
 └── validate-blog.mjs        # Validate posts.json consistency + tag vocabulary
 
 content/                      # Source feed the Desktop task writes (ingested at publish time)
@@ -556,6 +557,21 @@ the routine's model changed from Sonnet 4.6 to Sonnet 5.5 on 2026-12-18 (visible
 in the commit trailers): runs dropped from about ten searches to two or three,
 and all 21 runs from 2026-12-23 to 2026-12-29 exited empty. The warning
 `no post published for N hours` in that script's output is the signal to look.
+
+**Prior coverage (2026-12-29).** The repeat guard. `node scripts/prior-coverage.mjs
+"<subject>"` ranks the whole archive against a subject (TF-IDF cosine over title +
+excerpt, `scripts/lib/prior-coverage.mjs`); `--post <id>` compares a published
+post with everything older. `validate-research-log.mjs` holds each post a run in
+progress publishes to a `prior:` result on its log line: `prior: none`, or
+`prior: <id> (<date>); changed: <what changed> — <url>`. It re-runs the search
+and rejects `prior: none` when an earlier post scores 0.30 or higher, or when the
+post's Sources line cites one of our own articles. Only uncommitted sections are
+checked, so history never fails CI. The contract no longer requires a
+practitioner post every run: the guard outranks every "aim for one", and an empty
+bucket is a valid result. It exists because the feed only remembers 15 days and
+the archive search was a request nothing checked. Post `2026-12-17-07` was the
+26th on git worktrees and cited our own post as its source. The share of posts
+with a close earlier post rose from 14% in May to 57% in December.
 
 ## Tutorials (hand-authored, separate from the blog)
 
