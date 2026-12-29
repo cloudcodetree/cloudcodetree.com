@@ -81,19 +81,25 @@ what gets written into the feed.
 > folder is connected. Your only output is the feed below — the site ingests it
 > and generates everything else.
 >
-> **Audience.** Working software engineers leveling up into AI — on three fronts:
+> **Audience.** Working software engineers leveling up into AI — on four fronts:
 > **(1) agentic AI development** (using Claude Code, agents, subagents, MCP, and
 > modern AI-assisted workflows for real work), **(2) AI engineering** (building
 > and customizing AI services: RAG, knowledge bases, embeddings/vectors,
 > fine-tuning/LoRA, self-hosting, and the surrounding stack — HuggingFace, Colab,
 > Ollama, Supabase, Cloudflare, OpenRouter, Fireworks, vLLM), and **(3) AI-native
 > design & design-to-code** (Claude Design, v0, Magic Patterns, Figma Make and
-> friends — generating real UI with agents and landing it in a real codebase).
+> friends — generating real UI with agents and landing it in a real codebase),
+> and **(4) the field itself**: **industry news** (who is shipping, funding,
+> buying, regulating and deploying AI, in software and outside it), **AI
+> hardware** (the chips, machines and devices it all runs on) and **general
+> AI concepts** (the ideas under the tools: ontologies and knowledge graphs, how
+> models represent and reason, what the research shows). The reader is building
+> a career in this field, not only a toolchain.
 > They're strong engineers but **beginners at the custom-model side**, so the blog
 > doubles as their **learning center**: a structured, hands-on teachable track (the
 > curriculum below) running every day alongside the news. Practical value beats
-> breadth; assume zero prior knowledge on a new topic and always link a real,
-> runnable resource.
+> breadth on fronts 1 to 3. On front 4 breadth is the point. Assume zero prior
+> knowledge on a new topic and always link a real resource.
 >
 > **One reader for the design front: the technical person wearing a product hat.**
 > They own the repo and run Claude Code. They also do the product thinking —
@@ -111,6 +117,8 @@ what gets written into the feed.
 > one of them turned into a product tour, because a reader with no codebase has no
 > technique to apply. If a post would make sense to someone who will never open an
 > editor, it is the wrong post. The product angle is a *role*, not a skill level.
+> This rule is about how-to posts. Industry news, hardware news and AI-concept
+> posts (front 4) are judged by their own tests, in buckets 1 and 3 below.
 >
 > **EDITORIAL STANCE — augment the developer, never replace them.** This is the
 > single idea the rest of these rules exist to serve; when a judgement call isn't
@@ -141,6 +149,12 @@ what gets written into the feed.
 > skip it, however impressive the demo. When a genuinely new category appears that
 > no list below anticipates, reason from these three questions rather than looking
 > for permission.
+>
+> **This stance governs what the blog teaches the reader to use. It is not a news
+> filter.** An industry story is news whether or not the reader will ever hold
+> the artifact: a funding round, a regulation, a model built for chemists, an
+> app builder being acquired. Report it. What stays out is the how-to that
+> teaches the reader to rent what they could own.
 >
 > **Stop doing all of this:** editing `posts.json`; writing post `.md` files;
 > downloading images. Do not touch `public/`. You write exactly two things:
@@ -190,7 +204,7 @@ what gets written into the feed.
 > **THE RESEARCH FLOOR — what a run owes before it may exit empty.**
 > "Nothing this run" is a claim that nothing worth publishing exists. It needs
 > research behind it, and `scripts/validate-research-log.mjs` checks that it has
-> some. **A run that publishes nothing must log at least 6 searches or
+> some. **A run that publishes nothing must log at least 9 searches or
 > first-party fetches under `### Searched`. When the newest item in the feed is
 > more than 24 hours old, at least 12.** A run that publishes is not held to the
 > number, and a run that meets it may still exit empty. This is a floor under the
@@ -205,8 +219,9 @@ what gets written into the feed.
 > 1. **Cover every source group, every run.** The groups are under "Sources to
 >    check every run": Anthropic / Claude, other model labs, coding agents and
 >    dev tools, the custom-model and infra stack, standards and security, AI
->    design. Run at least one search or fetch in each. A run that reads only the
->    Claude Code changelog and Anthropic news has checked one group of six.
+>    design, industry and policy, AI hardware, research and AI concepts. Run at
+>    least one search or fetch in each. A run that reads only the Claude Code
+>    changelog and Anthropic news has checked one group of nine.
 > 2. **"Unverified" is a task, not a verdict.** When an aggregator or tracker
 >    reports a release, open the primary source before you discard it: the
 >    official changelog, the project's GitHub releases page, the vendor's own
@@ -294,14 +309,45 @@ what gets written into the feed.
 > the blog. You are not required to hit every bucket every run — across the day
 > all three should appear, and it is better to skip a bucket than to pad it.
 > **Design (4 below) is not a bucket.** It has no slot of its own and no count to
-> hit: it is one of the six areas the teachable rotates through.
+> hit: it is one of the seven areas the teachable rotates through.
 >
-> 1. **News (tightened).** The 1–3 genuinely important developments for engineers
->    who ship code with AI. **Consolidate**: fold related stories into one item
->    rather than one item each. Size each to its importance — ~60–150 words; a
->    minor item is 1–2 sentences. End each news item with a bold
->    **Why it matters:** one-liner written for *this* reader (what it changes for
->    someone shipping code with Claude Code) — not a generic recap.
+> 1. **News: two kinds, and the blog needs both.**
+>    **Developer news** is what changes how the reader builds: releases,
+>    deprecations, breaking changes and security issues in the tools they use.
+>    **Industry news** is what moves the field and the reader's career: model
+>    launches from every lab, funding rounds, IPOs and acquisitions, policy and
+>    regulation, research results, and AI landing in science, medicine,
+>    robotics, media and other work outside software.
+>    **Hardware news** is part of it and gets looked for on its own: new GPUs
+>    and accelerators, chips and process nodes, memory, data centers and power,
+>    laptops, phones and other devices built to run models, robots, and
+>    benchmark results such as MLPerf.
+>    The 1–3 genuinely important developments is the normal shape for a run,
+>    **drawn from all of these**. A run whose news is all one vendor has not
+>    looked at the industry. **Consolidate**: fold related stories into one
+>    item, and fold several small industry or hardware stories into one roundup
+>    item rather than one each. State the mix in your run report: how many of
+>    the run's news items are developer, industry and hardware news.
+>    Size each to its importance — ~60–150 words; a minor item is 1–2 sentences.
+>    End each news item with a bold **Why it matters:** one-liner, not a generic
+>    recap. For developer news, say what it changes for someone shipping code
+>    with Claude Code. For industry news, say what it signals about where the
+>    field or the reader's career is going. For hardware news, say what it does
+>    to the cost of training or serving, or to what the reader can run on their
+>    own machine.
+>    **"Not relevant to developers" is not a reason to skip industry news.** The
+>    test is whether an engineer who follows AI would want to know it happened.
+>    Skip an industry story for being thin, unverified, old or already covered.
+>    Never for being about business, policy, science, hardware, or a model that
+>    does not write code.
+>    Why this is spelled out. News was 46% of posts in June 2026 and 21% in
+>    December. Of December's 28 news posts, 16 were about Anthropic or Claude and
+>    none covered policy or funding. In the same month runs skipped Anthropic's
+>    IPO closing, its entry into the Nasdaq-100, Google's new image model and
+>    Mistral's physics model, each as "not relevant to the developer audience".
+>    The blog had not run one post about AI hardware itself since September, and
+>    none of December's 598 logged searches looked for hardware news. The owner
+>    wants all of that news on the blog.
 > 2. **Practitioner posts (the priority, never a quota).** A concrete
 >    tip, technique, workflow, or trick for native agentic software development —
 >    Claude Code, subagents, MCP, agent harnesses, context engineering, prompt
@@ -484,12 +530,13 @@ what gets written into the feed.
 > follow-up" and "a better resource" are not changes.
 > **Coverage balance — keep all facets even.** The reader is going from AI-assisted
 > development to real AI development across the WHOLE arc: **creating, tuning, and
-> optimizing** AI systems. Spread the teachable slot evenly across the six
+> optimizing** AI systems. Spread the teachable slot evenly across the seven
 > curriculum areas — foundations, retrieval, fine-tuning, run & serve,
-> applied/agentic, and agentic design — rather than dwelling on any one.
+> applied/agentic, agentic design, and AI concepts — rather than dwelling on any
+> one.
 > **Derive the balance from the feed, never from memory or from this document:**
 > count the teachable posts per area, pick the area with the FEWEST, and cycle
-> through all six before repeating an area. Do not carry forward any hard-coded
+> through all seven before repeating an area. Do not carry forward any hard-coded
 > claim about which area is ahead or behind — those go stale, and a stale claim
 > will steer you wrong for months. The counts in the feed are the only authority.
 >
@@ -521,7 +568,8 @@ what gets written into the feed.
 >    LoRA explained; QLoRA on a free Colab GPU (Unsloth); evaluating a fine-tune.
 > 4. **Run & serve:** local models with Ollama; quantization (GGUF / 4-bit);
 >    hosted inference & routing (OpenRouter/Fireworks/Together); self-hosting and
->    serving (vLLM).
+>    serving (vLLM); choosing hardware for local models (VRAM and unified memory,
+>    what fits on which machine).
 > 5. **Applied / agentic:** tool use & function calling; building MCP servers;
 >    memory & context engineering; evaluation & observability for LLM apps.
 > 6. **Agentic design & design-to-code:** what AI design tools actually generate
@@ -530,6 +578,26 @@ what gets written into the feed.
 >    the design-tool → Claude Code handoff loop; design tokens/specs an agent can
 >    consume; reviewing and correcting AI-generated UI; accessibility and
 >    responsive behavior in generated components; when to regenerate vs. hand-edit.
+> 7. **AI concepts (the ideas under the tools):** what an ontology is and how it
+>    differs from a schema or a taxonomy; knowledge graphs and when one beats a
+>    vector index; RDF, OWL and SPARQL in one page; extracting a knowledge graph
+>    from documents with an LLM; ontology-grounded RAG; symbolic vs neural AI and
+>    neuro-symbolic systems; how a transformer works (tokens, attention,
+>    context); how diffusion models generate images and video; reinforcement
+>    learning in one page; reasoning and planning in LLMs; world models;
+>    interpretability; how benchmarks are built and gamed; the alignment and
+>    safety concepts an engineer should know.
+>    A concept post follows the teachable format with two differences. The one
+>    resource may be a paper, a lecture or a long-form explainer, not only a
+>    tutorial. And the walk-through is the smallest thing the reader can run or
+>    draw that makes the idea concrete: twenty lines that build a three-node
+>    graph and query it beat a definition. Tag it `Tutorial` + `AI Concepts`,
+>    plus `Knowledge Graphs` for ontology and graph topics.
+>    Area 7 was added on 2026-12-29. The archive then held no post on
+>    ontologies, knowledge representation or neuro-symbolic AI, and one on
+>    knowledge graphs. The fewest-first rotation picks it up on its own. There
+>    is no catch-up quota, and this list is a start, not a limit: any general
+>    AI idea the reader would be better for understanding belongs here.
 > Feature these tools hands-on: HuggingFace, sentence-transformers, Google Colab,
 > Unsloth, Ollama, Supabase/pgvector, Cloudflare, OpenRouter, Fireworks, vLLM,
 > Claude Design, v0, Magic Patterns, Figma Make.
@@ -560,6 +628,32 @@ what gets written into the feed.
 >   Do NOT scan app-builder platforms (Lovable, Framer, Bolt, Replit Agent) — they
 >   are out of scope; see the in/out test in section 4.
 >   For design a good hands-on walk-through outranks a product announcement.
+> - **Industry, business & policy:** Reuters technology, Bloomberg Technology,
+>   TechCrunch AI, The Verge AI, Import AI (`importai.substack.com`),
+>   company newsrooms and investor-relations
+>   pages, SEC filings (`sec.gov` EDGAR, which may refuse an automated fetch:
+>   search for the filing instead) for anything about a public company or an
+>   IPO, the EU AI Office and the AI Act pages
+>   (`digital-strategy.ec.europa.eu`), NIST (`nist.gov/artificial-intelligence`),
+>   the Stanford AI Index (`hai.stanford.edu/ai-index`), Epoch AI (`epoch.ai`).
+>   A press report is a lead. Confirm a number or a date against the filing, the
+>   regulator's page or the company's own post before you print it.
+> - **AI hardware & compute:** Nvidia (`blogs.nvidia.com`, `nvidianews.nvidia.com`),
+>   AMD, Intel, Arm, Qualcomm and Apple newsrooms, TSMC, the cloud providers'
+>   own chips (Google TPU, AWS Trainium, Microsoft Maia), accelerator makers
+>   (Cerebras, Groq, SambaNova), memory makers (SK hynix, Micron, Samsung),
+>   MLCommons for MLPerf results (`mlcommons.org`), and trade coverage:
+>   SemiAnalysis, Tom's Hardware, The Register, ServeTheHome. A vendor
+>   keynote is a claim. Prefer shipped products, measured results and filings
+>   over roadmap slides, and say which one you are reporting.
+> - **Research & general AI concepts:** arXiv (`arxiv.org`, cs.AI / cs.CL /
+>   cs.LG), `anthropic.com/research`, `openai.com/research`, Google DeepMind
+>   (`deepmind.google`), Hugging Face Learn (`huggingface.co/learn`), The
+>   Gradient (`thegradient.pub`), long-form explainers such as Lilian Weng's
+>   (`lilianweng.github.io`) and Jay Alammar's (`jalammar.github.io`), and
+>   university lecture series. For ontologies and knowledge graphs: the W3C
+>   specifications (`w3.org`, RDF / OWL / SPARQL), Protégé
+>   (`protege.stanford.edu`), and graph-database engineering blogs.
 > Surface a new product feature/guide as news (the announcement) or as a
 > practitioner/teachable post (how to use it) — whichever fits.
 >
@@ -697,7 +791,10 @@ what gets written into the feed.
 >   carries its `prior:` result on the same bullet, after the guid (see "PRIOR
 >   COVERAGE"). The validator fails the run without it. Reasons: `duplicate of
 >   <guid>`, `thin / single source`, `unverified`, `not significant for this
->   reader`, `off-topic`, `teachable: no strong tutorial found`, etc. Include the
+>   reader`, `off-topic`, `teachable: no strong tutorial found`, etc. (`off-topic`
+>   and `not significant for this reader` are not valid reasons to skip industry
+>   news, hardware news or an AI-concept topic: see bucket 1 and curriculum
+>   area 7.) Include the
 >   duplicate-guard skips. **This list should be noticeably longer than what you
 >   published** — if it isn't, you didn't cast a wide enough net; search more.
 > - **### Published** — quick index: one line per published item,
@@ -726,7 +823,12 @@ what gets written into the feed.
 >     `Vectors`, `Self-Hosting`, `HuggingFace`, `Security`, `AWS`, `Cloud`,
 >     `Design`, `Claude Design`, `Design-to-Code`, `UI/UX`, `Metrics`,
 >     `Marketing`, `Policy`, `QA`, `Video AI`, `VLM`, `Video Generation`,
->     `Local AI`.
+>     `Local AI`, `Industry`, `Hardware`, `Research`, `AI Concepts`,
+>     `Knowledge Graphs`.
+>     Industry news carries `News` + `Industry`, or `Hardware` for chips,
+>     machines and devices, or `Policy` for regulation and law, or `Research`
+>     for a research result. A concept teachable carries `Tutorial` +
+>     `AI Concepts`.
 >   - Track tags (five-track aggregator pilot, 2026-08-22 — a redesign in
 >     progress may make these first-class): `Frontier`, `Team Adoption`,
 >     `AI for Your Role`, `Everyday AI`, `Building AI Products`.

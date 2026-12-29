@@ -548,8 +548,9 @@ which fails the build if a routine run's research log claims posts that aren't i
 `content/feed.xml` (guards the "log says published, content missing" bug).
 
 **Research floor (2026-12-29).** The same script stops a run from committing an
-empty section on thin research: a run that publishes nothing must have logged 6
-searches or fetches, 12 once the newest feed item is over 24 hours old
+empty section on thin research: a run that publishes nothing must have logged 9
+searches or fetches (one per source group), 12 once the newest feed item is over
+24 hours old
 (`scripts/lib/research-floor.mjs`). Only the section not yet committed is gated,
 so a thin run already in history warns and never fails CI. A run that publishes
 is exempt, and a run that meets the floor may still exit empty. It exists because

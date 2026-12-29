@@ -40,6 +40,8 @@ const TOPIC_TAGS = [
   'Frontier', 'Team Adoption', 'AI for Your Role', 'Everyday AI', 'Building AI Products',
   // Topic tags introduced by the pilot run
   'Metrics', 'Marketing', 'Policy', 'QA', 'Video AI', 'VLM', 'Video Generation', 'Local AI',
+  // Industry news, AI hardware and general AI concepts (front 4 of the audience, 2026-12-29)
+  'Industry', 'Hardware', 'Research', 'AI Concepts', 'Knowledge Graphs',
 ];
 const KNOWN_TAGS = new Set(['AI', ...CONTENT_TYPES, ...TOPIC_TAGS]);
 /** Retired tags that must never come back (duplicates that fragment the filter). */
