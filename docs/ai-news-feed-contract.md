@@ -177,8 +177,8 @@ what gets written into the feed.
 >   runs long on thin items is the failure, and the fix is cutting the thin
 >   items, not the count.
 > - **Exiting without writing is a valid, good outcome** when there is genuinely
->   nothing. So is publishing one item, or six. Length tracks substance, in both
->   directions.
+>   nothing, **once the research floor below is met**. So is publishing one item,
+>   or six. Length tracks substance, in both directions.
 > - The other two runs cannot see your draft, only what you commit. So the feed is
 >   the only coordination mechanism: read it first, every time. Coordination is
 >   about not duplicating each other, not about rationing.
@@ -186,6 +186,47 @@ what gets written into the feed.
 > **The test for any candidate, at any count:** would a reader who has already
 > read today's other posts be glad this one exists? If yes, publish it. If it only
 > survives because there was space, cut it — that is the item the brake is for.
+>
+> **THE RESEARCH FLOOR — what a run owes before it may exit empty.**
+> "Nothing this run" is a claim that nothing worth publishing exists. It needs
+> research behind it, and `scripts/validate-research-log.mjs` checks that it has
+> some. **A run that publishes nothing must log at least 6 searches or
+> first-party fetches under `### Searched`. When the newest item in the feed is
+> more than 24 hours old, at least 12.** A run that publishes is not held to the
+> number, and a run that meets it may still exit empty. This is a floor under the
+> research, never a quota on posts. The bar for what gets published does not move.
+>
+> Why it exists. On 2026-12-18 the runs shrank to two or three searches, the same
+> dated queries every time ("Claude Code changelog", "Anthropic announcement",
+> "Ollama OR vLLM release"). From 2026-12-22 to 2026-12-29 all 21 runs exited
+> empty and the blog went a week without a post. Every one of those runs looked
+> reasonable on its own. Three habits produced it, and each has a rule:
+>
+> 1. **Cover every source group, every run.** The groups are under "Sources to
+>    check every run": Anthropic / Claude, other model labs, coding agents and
+>    dev tools, the custom-model and infra stack, standards and security, AI
+>    design. Run at least one search or fetch in each. A run that reads only the
+>    Claude Code changelog and Anthropic news has checked one group of six.
+> 2. **"Unverified" is a task, not a verdict.** When an aggregator or tracker
+>    reports a release, open the primary source before you discard it: the
+>    official changelog, the project's GitHub releases page, the vendor's own
+>    post. Skip as `unverified` only after that fetch failed to confirm the
+>    story, and name the URL you fetched. The same holds for "vendor-only
+>    source": search for the independent source before concluding there is none.
+> 3. **"Nothing dated today" answers the news bucket only.** The practitioner
+>    post (bucket 2) and the daily teachable (bucket 3) do not depend on today's
+>    news. A quiet news day, a weekend or a holiday week changes nothing about
+>    them. Search for the technique or the curriculum topic itself, check
+>    `posts.json` for prior coverage, then write it or log the specific
+>    candidates you rejected and why.
+>
+> **A gap is evidence about the research, not about the world.** If the newest
+> item in the feed is more than 24 hours old, assume the net has been too narrow
+> and widen it. State the gap in hours in your run report.
+>
+> Log only searches you actually ran, one top-level bullet each. If the validator
+> stops you, do the research and run it again. Never skip the commit over it, and
+> never pad the log to pass it.
 >
 > **Each run produces a MIX across four buckets — not just news.** Prioritize the
 > practitioner and design buckets; they are the point of the blog. You are not
@@ -557,7 +598,9 @@ what gets written into the feed.
 > - **### Searched** — every web search you ran, one bullet each:
 >   `` `exact query` `` → 3–6 notable results as `[Title](url)` links, each with a
 >   few words on what it was. Log the query even when it surfaced nothing useful
->   (`` `query` `` → nothing relevant).
+>   (`` `query` `` → nothing relevant). A page you fetched directly gets its own
+>   bullet too (`Fetched [title](url)` → what it showed). **One top-level bullet
+>   per search or fetch**: the research floor counts these bullets.
 > - **### Candidates evaluated** — EVERY story/topic you seriously considered, not
 >   just what you published. One bullet each with a verdict:
 >   `<story> — [source](url) — **published** as <guid> [bucket]`, or
@@ -639,7 +682,10 @@ what gets written into the feed.
 > node scripts/ingest-feed.mjs      # feed → posts.json (a merge; never loses posts)
 > node scripts/trim-feed.mjs        # keep the feed to its rolling window
 > node scripts/validate-blog.mjs    # schema + tag vocabulary
-> node scripts/validate-research-log.mjs
+> node scripts/validate-research-log.mjs   # log ↔ posts, and the research floor
 > ```
 > Trim AFTER ingest, never before: it only drops items already captured in
 > `posts.json`, so that order is what guarantees this run's posts survive.
+> Run `validate-research-log.mjs` **before you commit**: it checks the section
+> you have not committed yet. If it fails on the research floor, the fix is more
+> research and an honest log, then a re-run. See "The research floor" above.
