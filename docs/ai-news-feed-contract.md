@@ -808,7 +808,7 @@ what gets written into the feed.
 >   and enablement: Harvard Business Review (`hbr.org`), MIT Sloan Management
 >   Review (`sloanreview.mit.edu`), First Round Review
 >   (`review.firstround.com`), a16z (`a16z.com`), One Useful Thing
->   (`oneusefulthing.org`), Every (`every.to`), Anthropic's courses
+>   (`www.oneusefulthing.org`), Every (`every.to`), Anthropic's courses
 >   (`anthropic.com/learn`). Several of these are vendors selling AI features:
 >   use them for the technique and the data, never for the product.
 >   For the product side (building, testing, selling and governing an AI
