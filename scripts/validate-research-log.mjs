@@ -34,6 +34,15 @@
  * never fail CI or hold up an unrelated deploy. A run that publishes is never
  * held to the floor, and a run that meets it may still exit empty.
  *
+ * Third guard, prior coverage (scripts/lib/prior-coverage.mjs). Every post a run
+ * in progress publishes needs a "prior:" result on its line in the log: either
+ * "prior: none", or the earlier post plus what changed since and a source for
+ * the change. "prior: none" fails when the archive holds a close earlier post
+ * or the new post links to one of our own. The archive search used to be a
+ * request in the contract that nothing checked, and on 2026-12-17 the blog
+ * published its 26th worktree post, sourced from its own 25th. Like the floor,
+ * this reads only sections that are not committed yet, so history never fails.
+ *
  * Runs in CI next to validate-blog.mjs.
  */
 import { execFileSync } from 'node:child_process';
@@ -41,6 +50,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildIndex, checkPriorClaims } from './lib/prior-coverage.mjs';
 import {
   STALE_HOURS,
   belowFloor,
@@ -48,6 +58,7 @@ import {
   hoursSinceNewestItem,
   parseRuns,
   pendingRuns,
+  pendingSectionTexts,
   summarizeRun,
 } from './lib/research-floor.mjs';
 
@@ -78,26 +89,69 @@ function warn(message) {
 }
 
 /**
+ * The log files this run touched, each with its working-tree text and the text
+ * at HEAD: `{ rel, current, committed }`. Null when git is unavailable. Then
+ * there is no way to tell a run in progress from history, and the gates that
+ * depend on it stand down rather than guess.
+ */
+async function touchedLogs() {
+  const status = git(['status', '--porcelain', '--untracked-files=all', '--', LOG_REL]);
+  if (status === null) return null;
+  const touched = status.split('\n').map((l) => l.slice(3).trim()).filter((f) => /\/\d{4}-\d{2}-\d{2}\.md$/.test(f));
+  return Promise.all(touched.map(async (rel) => ({
+    rel,
+    current: await readFile(path.join(ROOT, rel), 'utf8').catch(() => ''),
+    committed: git(['show', `HEAD:${rel}`]) ?? '',
+  })));
+}
+
+/**
+ * Prior coverage. Returns error lines for each post the run in progress
+ * publishes without an honest "prior:" result. History is never checked.
+ */
+function checkPriorCoverage(posts, touched) {
+  if (touched === null) {
+    warn('prior coverage not checked: git is unavailable here');
+    return [];
+  }
+  const errors = [];
+  let index = null;
+  for (const { rel, current, committed } of touched) {
+    for (const { header, text } of pendingSectionTexts(current, committed)) {
+      index ??= buildIndex(posts);
+      const found = checkPriorClaims({ sectionText: text, posts, index });
+      if (found.length) errors.push(`  in ${rel}, section "${header}":`, ...found);
+    }
+  }
+  if (errors.length) {
+    errors.push(
+      '  The archive is public/blog/posts.json, not the 15-day feed. Search it for the subject before writing:',
+      '    node scripts/prior-coverage.mjs "<subject>"',
+      '  Fix the log line. Or take the repeat out: delete its <item> from content/feed.xml, run',
+      '    git checkout -- public/blog/posts.json',
+      '  (ingest is a merge and never deletes), mark the candidate "**skipped**: duplicate of <id>", and run the',
+      '  finish commands again. Never skip the commit over this: an honest "prior:" line always passes.',
+      '  See "PRIOR COVERAGE" in docs/ai-news-feed-contract.md.',
+    );
+  }
+  return errors;
+}
+
+/**
  * The research floor. Returns error lines for a run in progress that exits empty
  * below the floor, and warns (never fails) about history and a stale feed.
  */
-async function checkResearchFloor(files) {
+async function checkResearchFloor(files, touched) {
   const errors = [];
   const age = existsSync(FEED) ? hoursSinceNewestItem(await readFile(FEED, 'utf8'), Date.now()) : null;
   const stale = age !== null && age > STALE_HOURS;
   const floor = floorFor(age);
   const ageText = age === null ? '' : `${age} hours (${(age / 24).toFixed(1)} days)`;
 
-  // Log files this run touched. No git, no way to tell a run in progress from
-  // history, so the gate stands down rather than guess.
-  const status = git(['status', '--porcelain', '--untracked-files=all', '--', LOG_REL]);
-  if (status === null) {
+  if (touched === null) {
     warn('research floor not checked: git is unavailable here');
   } else {
-    const touched = status.split('\n').map((l) => l.slice(3).trim()).filter((f) => /\/\d{4}-\d{2}-\d{2}\.md$/.test(f));
-    for (const rel of touched) {
-      const current = await readFile(path.join(ROOT, rel), 'utf8').catch(() => '');
-      const committed = git(['show', `HEAD:${rel}`]) ?? '';
+    for (const { rel, current, committed } of touched) {
       const run = summarizeRun(pendingRuns(current, committed));
       if (!belowFloor(run, floor)) continue;
       errors.push(
@@ -171,10 +225,14 @@ async function main() {
     for (const x of missing) console.error('   - ' + x);
   }
 
-  const floorErrors = await checkResearchFloor(files);
+  const touched = await touchedLogs();
+  const floorErrors = await checkResearchFloor(files, touched);
   for (const line of floorErrors) console.error(line);
 
-  if (missing.length || floorErrors.length) process.exit(1);
+  const priorErrors = checkPriorCoverage(posts, touched);
+  for (const line of priorErrors) console.error(line);
+
+  if (missing.length || floorErrors.length || priorErrors.length) process.exit(1);
   console.log('✓ research-log OK — every published guid exists in posts.json');
 }
 

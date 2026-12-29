@@ -216,9 +216,9 @@ what gets written into the feed.
 > 3. **"Nothing dated today" answers the news bucket only.** The practitioner
 >    post (bucket 2) and the daily teachable (bucket 3) do not depend on today's
 >    news. A quiet news day, a weekend or a holiday week changes nothing about
->    them. Search for the technique or the curriculum topic itself, check
->    `posts.json` for prior coverage, then write it or log the specific
->    candidates you rejected and why.
+>    them. Search for the technique or the curriculum topic itself, run the
+>    prior-coverage check below, then write it or log the specific candidates
+>    you rejected and why.
 >
 > **A gap is evidence about the research, not about the world.** If the newest
 > item in the feed is more than 24 hours old, assume the net has been too narrow
@@ -227,6 +227,67 @@ what gets written into the feed.
 > Log only searches you actually ran, one top-level bullet each. If the validator
 > stops you, do the research and run it again. Never skip the commit over it, and
 > never pad the log to pass it.
+>
+> **PRIOR COVERAGE — check the whole archive before you write anything.**
+> The feed you dedup against holds about 15 days. The archive,
+> `public/blog/posts.json`, holds every post since May 2026, and most of what
+> looks like a fresh evergreen technique is already in it.
+>
+> Why this exists. By 2026-12-17 the blog had run 25 posts on git worktrees.
+> That day's run compared its candidate with one of them, logged "confirmed
+> different angle", gave "practitioner post required every run" as its reason,
+> and published the 26th. Its lead source was our own post from three days
+> earlier. The "your Postgres is already a vector database" intro ran nine
+> times the same way. In May, 14% of posts had a close earlier post in the
+> archive. By December it was 57%. The reader sees one blog, not one run, and
+> the blog was repeating itself.
+>
+> For EVERY candidate, in every bucket, before you write it:
+> ```bash
+> node scripts/prior-coverage.mjs "<subject>"
+> ```
+> It prints the closest posts in the whole archive, and how many titles and
+> excerpts already use each term. Then:
+>
+> 1. **Search the subject, not your angle.** `"git worktrees parallel agents"`,
+>    not `"worktree npm cache gotchas"`. A narrower angle on a covered subject
+>    is exactly the repeat this exists to catch.
+> 2. **Nothing close: log `prior: none` and write it.**
+> 3. **Something close: write it only if something changed in the world since
+>    the newest of those posts.** A release, a changed default, a deprecation, a
+>    new measurement, a preview that went GA, a new first-party page. Log the
+>    earlier post, the change, and the page that shows the change:
+>    `prior: <id> (<date>); changed: <what changed> — <url>`.
+> 4. **A different angle is not a change.** Neither is a better headline, a
+>    shorter version, a different example, or "what the last post missed". If
+>    the subject has not changed, skip the candidate as `duplicate of <id>`.
+> 5. **Our own posts are never a source.** Link an earlier post in the body when
+>    it helps the reader. Never list it under **Sources:**. A post whose trigger
+>    is one of our own posts is a follow-up nobody asked for.
+> 6. **Count the pile.** If the script shows five or more close posts, the bar
+>    is higher still: the change has to matter to someone who read all of them.
+>
+> **This check outranks every "aim for one" in this contract.** If the
+> practitioner or teachable candidate fails it and nothing else qualifies,
+> publish nothing in that bucket. An empty bucket is the correct result. So is
+> an empty run, once the research floor is met. Do not go looking for an angle
+> to fill the slot.
+>
+> `validate-research-log.mjs` enforces this for the run in progress. Every post
+> you publish needs a `prior:` result on its candidate line. The validator runs
+> the same search itself and rejects `prior: none` when the archive holds a
+> close earlier post or the post's Sources line cites our own. If it rejects
+> `prior: none` over a post that only shares vocabulary with yours, name that
+> post and say in `changed:` why yours is a different subject, with your
+> subject's source. If it stops you over a real repeat, take the repeat out:
+> ```bash
+> # 1. delete the repeat's <item> from content/feed.xml
+> git checkout -- public/blog/posts.json   # ingest is a merge and never deletes
+> # 2. mark the candidate **skipped**: duplicate of <id> in the research log
+> # 3. run the four finish commands again
+> ```
+> Never skip the commit over a log-format error. An honest `prior:` line always
+> passes.
 >
 > **Each run produces a MIX across three buckets (1–3 below) — not just news.**
 > Prioritize the practitioner post and the daily teachable; they are the point of
@@ -241,7 +302,7 @@ what gets written into the feed.
 >    minor item is 1–2 sentences. End each news item with a bold
 >    **Why it matters:** one-liner written for *this* reader (what it changes for
 >    someone shipping code with Claude Code) — not a generic recap.
-> 2. **Practitioner posts (at least one every run — the priority).** A concrete
+> 2. **Practitioner posts (the priority, never a quota).** A concrete
 >    tip, technique, workflow, or trick for native agentic software development —
 >    Claude Code, subagents, MCP, agent harnesses, context engineering, prompt
 >    patterns, CI-for-agents, etc. Make it *actionable*: what to do, why it works,
@@ -253,10 +314,15 @@ what gets written into the feed.
 >    write up a dated release/changelog (e.g. a Claude Code "Week N" digest) when
 >    it's the CURRENT week's AND not already on the blog — never republish a week
 >    older than one already covered, and never present a changelog/release more
->    than ~10 days old as if it were new. On a day with no fresh release, write an
->    evergreen technique (there's always a good one) rather than dredging up a
->    stale week.
-> 3. **Teachable deep-dive (at least one per DAY — not required every run).**
+>    than ~10 days old as if it were new. On a day with no fresh release, an
+>    evergreen technique is fine **only if it passes the prior-coverage check
+>    above**. The archive already holds most of the evergreen Claude Code
+>    techniques, several of them many times over. When every candidate fails the
+>    check, publish no practitioner post this run and log the candidates you
+>    rejected. An earlier version of this rule said "at least one every run" and
+>    "there's always a good one". Three runs a day found one every time, by
+>    rewriting what the blog had already published.
+> 3. **Teachable deep-dive (aim for one per DAY, never at the cost of a repeat).**
 >    **This blog is the reader's learning center for building and customizing AI**,
 >    so a teachable post is a co-priority with the practitioner one, not an extra.
 >    Check the feed for today's UTC date: if no teachable has gone out yet today,
@@ -273,8 +339,10 @@ what gets written into the feed.
 >    this:**", then a 3-bullet takeaway list, then a concrete walk-through (the
 >    commands/code/steps the reader can actually run). Tag it `Tutorial` + the
 >    topic; use the resource's thumbnail (e.g. the YouTube thumbnail) as the
->    `<media:content>` image. Only skip if you genuinely cannot find a solid
->    resource for any uncovered topic — that should be rare, not routine.
+>    `<media:content>` image. Skip it when you cannot find a solid resource for
+>    an uncovered topic, or when the topic fails the prior-coverage check above.
+>    The curriculum is finite and the archive has been through it several times,
+>    so a skipped teachable is now a normal result, not a rare one.
 > 4. **Design & design-to-code (NOT a bucket: this is curriculum area 6).**
 >    A design post is written when the teachable rotation reaches area 6, or when
 >    a design story earns a place in news or practitioner on its own merits. There
@@ -409,9 +477,11 @@ what gets written into the feed.
 > **Custom-model curriculum (the AI-engineering learning track — work through it,
 > foundations first).** This is the structured path that takes the reader from
 > "software dev who uses Claude Code" to "can build and customize AI services."
-> Each run, pick the next topic NOT yet well covered (check the feed's existing
-> `Tutorial`/topic tags); revisit a topic only to add a distinctly better resource
-> or a deeper follow-up.
+> Each run, pick the next topic NOT yet covered. Run the prior-coverage check on
+> it: the feed's tags only show the last 15 days, and the archive holds every
+> primer this list has produced since May. Revisit a topic only when that check
+> allows it, which means something changed since the last post on it. "A deeper
+> follow-up" and "a better resource" are not changes.
 > **Coverage balance — keep all facets even.** The reader is going from AI-assisted
 > development to real AI development across the WHOLE arc: **creating, tuning, and
 > optimizing** AI systems. Spread the teachable slot evenly across the six
@@ -586,10 +656,11 @@ what gets written into the feed.
 > today — `validate-blog.mjs` starts warning once the feed passes 1.5× the window,
 > and that warning means your dedup context is silently degrading.
 >
-> **Your dedup window is ~15 days.** For anything older, do not assume the feed
-> tells you whether a story ran — it won't. Check `public/blog/posts.json` (search
-> it for the topic) before writing up something that may already be covered. This
-> matters most for evergreen technique posts, which are the easiest to repeat.
+> **The feed only remembers ~15 days.** It cannot tell you whether a subject
+> already ran. The archive can: `node scripts/prior-coverage.mjs "<subject>"`
+> searches all of `public/blog/posts.json`. Run it for every candidate, as
+> "PRIOR COVERAGE" above requires. This matters most for evergreen technique
+> posts, which are the easiest to repeat.
 >
 > **QUERY the feed; do not read it whole.** At ~437 KB it exceeds the Read tool's
 > 256 KB limit, and reading it whole would burn most of your context for no gain.
@@ -619,8 +690,12 @@ what gets written into the feed.
 >   per search or fetch**: the research floor counts these bullets.
 > - **### Candidates evaluated** — EVERY story/topic you seriously considered, not
 >   just what you published. One bullet each with a verdict:
->   `<story> — [source](url) — **published** as <guid> [bucket]`, or
->   `<story> — [source](url) — **skipped**: <reason>`. Reasons: `duplicate of
+>   `<story> — [source](url) — **published** as <guid> [bucket] — prior: none`, or
+>   `<story> — [source](url) — **published** as <guid> [bucket] — prior: <id>
+>   (<date>); changed: <what changed> — <url>`, or
+>   `<story> — [source](url) — **skipped**: <reason>`. Every published line
+>   carries its `prior:` result on the same bullet, after the guid (see "PRIOR
+>   COVERAGE"). The validator fails the run without it. Reasons: `duplicate of
 >   <guid>`, `thin / single source`, `unverified`, `not significant for this
 >   reader`, `off-topic`, `teachable: no strong tutorial found`, etc. Include the
 >   duplicate-guard skips. **This list should be noticeably longer than what you
@@ -695,10 +770,12 @@ what gets written into the feed.
 > node scripts/ingest-feed.mjs      # feed → posts.json (a merge; never loses posts)
 > node scripts/trim-feed.mjs        # keep the feed to its rolling window
 > node scripts/validate-blog.mjs    # schema + tag vocabulary
-> node scripts/validate-research-log.mjs   # log ↔ posts, and the research floor
+> node scripts/validate-research-log.mjs   # log ↔ posts, research floor, prior coverage
 > ```
 > Trim AFTER ingest, never before: it only drops items already captured in
 > `posts.json`, so that order is what guarantees this run's posts survive.
 > Run `validate-research-log.mjs` **before you commit**: it checks the section
 > you have not committed yet. If it fails on the research floor, the fix is more
-> research and an honest log, then a re-run. See "The research floor" above.
+> research and an honest log, then a re-run. See "The research floor" above. If
+> it fails on prior coverage, fix the `prior:` line or take the repeat out, then
+> re-run. See "PRIOR COVERAGE" above.

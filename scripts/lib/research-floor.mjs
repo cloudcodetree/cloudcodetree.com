@@ -86,6 +86,20 @@ export function pendingRuns(currentText, committedText) {
 }
 
 /**
+ * The raw text of the same sections `pendingRuns` returns: `{ header, text }`
+ * for each "## <header>" section not committed yet. For checks that need to
+ * read a run's own lines, such as the prior-coverage results.
+ */
+export function pendingSectionTexts(currentText, committedText) {
+  const committed = new Set(parseRuns(committedText).map((s) => s.header));
+  return String(currentText ?? '')
+    .split(/^##\s+(?!#)/m)
+    .slice(1)
+    .map((text) => ({ header: text.split('\n')[0].trim(), text }))
+    .filter((s) => !committed.has(s.header));
+}
+
+/**
  * One run, from the sections it wrote. A run may spread over several sections
  * (its research, then a "Run complete" summary), so they are added together.
  */
