@@ -30,6 +30,8 @@ const html = `<!doctype html>
   h1 + p + p { text-align: center; font-size: 10.5pt; margin: 0 0 6pt; }
   h2 { font-size: 11.5pt; text-transform: uppercase; letter-spacing: 0.04em; border-bottom: 1px solid #999; margin: 10pt 0 4pt; padding-bottom: 1pt; }
   h3 { font-size: 10.5pt; margin: 7pt 0 0; break-after: avoid; }
+  /* The current role fills page one; earlier roles always start page two. */
+  h3:nth-of-type(2) { break-before: page; }
   h3 + p { margin: 0 0 2pt; color: #444; }
   p { margin: 0 0 4pt; }
   ul { margin: 0 0 4pt; padding-left: 14pt; }
