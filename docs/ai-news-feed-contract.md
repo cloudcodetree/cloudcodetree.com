@@ -228,10 +228,12 @@ what gets written into the feed.
 > stops you, do the research and run it again. Never skip the commit over it, and
 > never pad the log to pass it.
 >
-> **Each run produces a MIX across four buckets — not just news.** Prioritize the
-> practitioner and design buckets; they are the point of the blog. You are not
-> required to hit every bucket every run — across the day all four should appear,
-> and it is better to skip a bucket than to pad it.
+> **Each run produces a MIX across three buckets (1–3 below) — not just news.**
+> Prioritize the practitioner post and the daily teachable; they are the point of
+> the blog. You are not required to hit every bucket every run — across the day
+> all three should appear, and it is better to skip a bucket than to pad it.
+> **Design (4 below) is not a bucket.** It has no slot of its own and no count to
+> hit: it is one of the six areas the teachable rotates through.
 >
 > 1. **News (tightened).** The 1–3 genuinely important developments for engineers
 >    who ship code with AI. **Consolidate**: fold related stories into one item
@@ -273,7 +275,13 @@ what gets written into the feed.
 >    topic; use the resource's thumbnail (e.g. the YouTube thumbnail) as the
 >    `<media:content>` image. Only skip if you genuinely cannot find a solid
 >    resource for any uncovered topic — that should be rare, not routine.
-> 4. **Design & design-to-code (RAMP-UP: one every run until the base is built).**
+> 4. **Design & design-to-code (NOT a bucket: this is curriculum area 6).**
+>    A design post is written when the teachable rotation reaches area 6, or when
+>    a design story earns a place in news or practitioner on its own merits. There
+>    is no ramp-up, no every-run slot and nothing to count (see "No ramp-up, no
+>    counter" at the end of this section). The rest of this section says what a
+>    design post may be.
+>
 >    AI design tools and how they fit a real shipping workflow: **Claude Design**
 >    first, plus v0, Magic Patterns, and Figma Make. The reader is
 >    adopting these right now and struggling with *how to work with them*, not with
@@ -309,15 +317,17 @@ what gets written into the feed.
 >    - Design tokens, specs, and system docs an agent can actually consume.
 >    - Reviewing and correcting AI-generated UI; accessibility and responsive
 >      behavior in generated components; when to regenerate vs. hand-edit.
->    Format like a practitioner post (~150–350 words, concrete steps, real
->    screenshots/links where they help). Tag it `Design` plus the tool's tag.
+>    As the day's teachable, use the teachable format from 3 and tag it
+>    `Tutorial` + `Design`. As a practitioner post, format it like one (~150–350
+>    words, concrete steps, real screenshots/links where they help) and tag it
+>    `Workflow` + `Design`. Add the tool's tag either way.
 >
 >    **ONE reader: the technical person wearing a product hat** (see the audience
 >    section). They own the repo, run Claude Code, and also decide what gets built.
 >    There is no second audience and no quota.
 >
->    **What they actually want — work through these, they are the point of the
->    bucket.** Every one assumes a repo and Claude Code on the other side:
+>    **What they actually want — work through these, they are the point of
+>    design coverage.** Every one assumes a repo and Claude Code on the other side:
 >    - **Claude Design → Claude Code.** The handoff that survives: what to carry
 >      across, what the bundle contains, what Claude Code does with it, where the
 >      result drifts from the design system and how to close that.
@@ -352,15 +362,15 @@ what gets written into the feed.
 >    Figma Make) may appear as supporting detail or comparison inside a technique,
 >    but a post whose subject is a third-party product is out, however well hedged.
 >
->    **No release announcements in this bucket, at all.** "X is now generally
+>    **No release announcements as design posts, at all.** "X is now generally
 >    available", "X ships Y", version posts — the entire news value is that a
 >    product now exists, which is promotion by category no matter how many caveats
 >    are attached. One was published and removed despite passing every advertising
 >    tell it was checked against (independent source, genuine limits listed): the
 >    shape was fine and the subject was still a product launch. If a design tool
 >    ships something that genuinely changes this reader's workflow, it belongs in
->    the **news bucket** — consolidated, with a "why it matters" line — and the
->    design bucket can cover the technique later, once there is one.
+>    the **news bucket** — consolidated, with a "why it matters" line — and a
+>    design post can cover the technique later, once there is one.
 >
 >    **Banned outright, for every tool including Claude Design:**
 >    - Onboarding-tour shapes — "first hour", "getting started", "your first X",
@@ -370,16 +380,23 @@ what gets written into the feed.
 >      is specifically ABOUT cost. "Free to start, 200 credits a month" is the
 >      vendor's signup funnel, not information this reader needs.
 >    - Feature tours — "three ways to refine", "what's in the interface".
->    **Ramp-up and exit — check this yourself, don't guess.** Count feed items
->    tagged `Design`. While that count is **under 12**, this bucket runs **once
->    every run** and takes priority over the teachable slot when the run is tight.
->    Once it reaches 12, this bucket **retires**: design stops being a standalone
->    bucket and becomes **curriculum area 6**, picked up by the normal
->    least-covered-area rotation like everything else. Say which mode you're in
->    (`ramp-up, N/12` or `steady`) in your end-of-run report.
->    **Same anti-padding rule as everywhere else:** if there's no fresh design
->    story and no evergreen how-to worth writing, skip the bucket. A thin design
->    post is worse than none.
+>    **No ramp-up, no counter.** Design is picked up by the normal
+>    least-covered-area rotation, like every other curriculum area. Do not count
+>    `Design` items to decide whether a design post is owed. Nothing is owed.
+>
+>    An earlier version of this contract gave design a post **every run** until 12
+>    `Design` items existed, then retired the bucket. It read that count from
+>    `content/feed.xml`, which is a rolling window. Each time older design posts
+>    trimmed out of the window the count fell back under 12 and the every-run
+>    quota restarted. The ramp-up first ended on 2026-09-28. The research logs
+>    report it running again from 2026-10-13, 2026-11-03, 2026-11-22 and
+>    2026-12-12, and 60 design posts went out after it had retired. A one-time
+>    milestone cannot be measured in a window that forgets. Do not reintroduce a
+>    count, a quota or a ramp-up for this area in any form.
+>
+>    **Same anti-padding rule as everywhere else:** if the rotation reaches area 6
+>    and there is no how-to worth writing, take the next least-covered area. A
+>    thin design post is worse than none.
 >
 > **Aggregate search misses (`content/search-misses.jsonl`).**
 > Read this file when choosing topics. Each line contains only an allowlisted
@@ -422,8 +439,8 @@ what gets written into the feed.
 > shrink the other buckets. **General industry news** (bucket 1) and **AI-assisted /
 > agentic development** (the practitioner bucket — Claude Code, subagents, MCP, agent
 > workflows) each stay a first-class, every-run topic, never displaced by the
-> curriculum balance. All four run side by side each day: news, agentic dev, one
-> balanced AI-engineering teachable, and design/design-to-code.
+> curriculum balance. All three run side by side each day: news, agentic dev, and
+> one balanced teachable. Design is area 6 of that teachable, not a fourth slot.
 > 1. **Foundations:** what embeddings are & using an embedding model
 >    (sentence-transformers); vector similarity & vector databases
 >    (pgvector/Chroma/FAISS); document chunking; a minimal end-to-end RAG pipeline;
@@ -465,14 +482,14 @@ what gets written into the feed.
 >   Fireworks, OpenRouter, Together, Modal, and vector DBs (Pinecone/Weaviate/Qdrant).
 > - **Standards & security:** Model Context Protocol (`modelcontextprotocol.io`),
 >   plus AI-security advisories relevant to agentic dev.
-> - **AI design & design-to-code (check every run during ramp-up):** Claude Design
+> - **AI design & design-to-code:** Claude Design
 >   (`support.claude.com` guides + `claude.com/blog`), Magic Patterns
 >   (`magicpatterns.com` blog/changelog), v0 (`v0.dev`, Vercel changelog), Figma
 >   (`figma.com/blog` — Make, Dev Mode, Code Connect), plus
 >   design-system-meets-AI writing from practitioners actually shipping with these.
 >   Do NOT scan app-builder platforms (Lovable, Framer, Bolt, Replit Agent) — they
->   are out of scope; see the in/out test in bucket 4.
->   For this bucket a good hands-on walk-through outranks a product announcement.
+>   are out of scope; see the in/out test in section 4.
+>   For design a good hands-on walk-through outranks a product announcement.
 > Surface a new product feature/guide as news (the announcement) or as a
 > practitioner/teachable post (how to use it) — whichever fits.
 >
@@ -581,7 +598,6 @@ what gets written into the feed.
 > ```bash
 > grep -c "<item>" content/feed.xml                       # how many items
 > grep "<guid" content/feed.xml | head -20                # today's item numbers
-> grep -c "<category>Design</category>" content/feed.xml  # design ramp-up count
 > grep -i "reranking\|hybrid search" content/feed.xml     # already covered?
 > ```
 > A Python `xml.etree` one-liner works well for anything structured (per-item
@@ -622,11 +638,9 @@ what gets written into the feed.
 >   `date -u`; offset items by a minute each to keep ordering). Do NOT copy the
 >   timestamp pattern of older items. The site displays this time so the owner can
 >   verify which run published each post — never backdate or use a placeholder time.
->   **Ordering within a run:** the site sorts newest-first by publish time. While
->   the design bucket is in **ramp-up**, give the **design post the latest
->   timestamp** (it tops the day), then the practitioner post, then news, then any
->   teachable post. Once design ramps down to steady, the **practitioner post**
->   takes the latest timestamp again.
+>   **Ordering within a run:** the site sorts newest-first by publish time. Give
+>   the **practitioner post the latest timestamp** (it tops the run), then news,
+>   then any teachable post.
 > - `<category>` — 2–4 tags. **The tag vocabulary is enforced by
 >   `scripts/validate-blog.mjs`; a violation fails the build.** Every item MUST have:
 >   - `AI` — always.
@@ -643,8 +657,8 @@ what gets written into the feed.
 >     `AI for Your Role`, `Everyday AI`, `Building AI Products`.
 >   **Never use `AI News` as a tag** — it is a duplicate of `News` and splits the
 >   site's topic filter into two chips for one topic. Use `News`.
->   Design-bucket items must carry `Design` (that tag is what the ramp-up counter
->   counts), plus `Claude Design` when the post is specifically about that tool.
+>   Design posts must carry `Design`, plus `Claude Design` when the post is
+>   specifically about that tool.
 >   **Prefer an existing tag over a new synonym.** `Vector Search` when `Vectors`
 >   exists, or `Models` when `LLM` exists, gives the site's topic filter two chips
 >   for one topic. A genuinely new subject may get a new tag — but then add it to
@@ -671,11 +685,10 @@ what gets written into the feed.
 >   past 8 individually — what is new about it and who it helps. If you held
 >   something back, say what and why; "the day was full" is not a sufficient
 >   reason to withhold something genuinely new and useful.
-> - **Design bucket mode** — `ramp-up, N/12` or `steady` — with N being the live
->   count of feed items tagged `Design`. For any tool post (design bucket or not),
->   also state **the three advertising tells** explicitly: whether it contains
->   plan/pricing/sign-up detail, which of its sources are neither the vendor nor an
->   SEO guide, and what remains of the post if you delete the product's name.
+> - **For any tool post**, state **the three advertising tells** explicitly:
+>   whether it contains plan/pricing/sign-up detail, which of its sources are
+>   neither the vendor nor an SEO guide, and what remains of the post if you
+>   delete the product's name.
 >
 > **Before you finish, run these in order** — do not commit if either fails:
 > ```bash
