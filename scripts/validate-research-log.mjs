@@ -21,12 +21,35 @@
  * entry to its post, so a genuinely-dropped post (no matching prefix in the feed)
  * still fails — while harmless slug drift no longer blocks the deploy.
  *
+ * Second guard, the research floor (scripts/lib/research-floor.mjs). A run that
+ * is about to commit an EMPTY section, having logged fewer searches than the
+ * floor, fails here. "Nothing worth publishing" is a claim about the world and a
+ * couple of searches cannot support it: from 2026-12-22 to 2026-12-29 every run
+ * exited empty after two or three, and the blog went a week without a post while
+ * this script stayed green.
+ *
+ * The floor is checked only on sections that are NOT committed yet, which is
+ * exactly the run in progress (the routine runs this before it commits). A thin
+ * run that is already in history prints a warning and nothing more, so it can
+ * never fail CI or hold up an unrelated deploy. A run that publishes is never
+ * held to the floor, and a run that meets it may still exit empty.
+ *
  * Runs in CI next to validate-blog.mjs.
  */
+import { execFileSync } from 'node:child_process';
 import { readFile, readdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  STALE_HOURS,
+  belowFloor,
+  floorFor,
+  hoursSinceNewestItem,
+  parseRuns,
+  pendingRuns,
+  summarizeRun,
+} from './lib/research-floor.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOG_DIR = path.join(ROOT, 'content', 'research-log');
@@ -35,6 +58,75 @@ const POSTS_JSON = path.join(ROOT, 'public', 'blog', 'posts.json');
 // one of these is accurate history, not the "log says published, content missing"
 // bug this guard exists to catch — so they count as accounted for.
 const TOMBSTONES = path.join(ROOT, 'content', 'removed-posts.json');
+const FEED = path.join(ROOT, 'content', 'feed.xml');
+const LOG_REL = 'content/research-log';
+const IN_ACTIONS = process.env.GITHUB_ACTIONS === 'true';
+
+/** A git command's stdout, or null when git or the repository is unavailable. */
+function git(args) {
+  try {
+    return execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return null;
+  }
+}
+
+/** Print a warning. In GitHub Actions it also becomes an annotation on the run. */
+function warn(message) {
+  console.warn(`! ${message}`);
+  if (IN_ACTIONS) console.log(`::warning title=AI News research log::${message}`);
+}
+
+/**
+ * The research floor. Returns error lines for a run in progress that exits empty
+ * below the floor, and warns (never fails) about history and a stale feed.
+ */
+async function checkResearchFloor(files) {
+  const errors = [];
+  const age = existsSync(FEED) ? hoursSinceNewestItem(await readFile(FEED, 'utf8'), Date.now()) : null;
+  const stale = age !== null && age > STALE_HOURS;
+  const floor = floorFor(age);
+  const ageText = age === null ? '' : `${age} hours (${(age / 24).toFixed(1)} days)`;
+
+  // Log files this run touched. No git, no way to tell a run in progress from
+  // history, so the gate stands down rather than guess.
+  const status = git(['status', '--porcelain', '--untracked-files=all', '--', LOG_REL]);
+  if (status === null) {
+    warn('research floor not checked: git is unavailable here');
+  } else {
+    const touched = status.split('\n').map((l) => l.slice(3).trim()).filter((f) => /\/\d{4}-\d{2}-\d{2}\.md$/.test(f));
+    for (const rel of touched) {
+      const current = await readFile(path.join(ROOT, rel), 'utf8').catch(() => '');
+      const committed = git(['show', `HEAD:${rel}`]) ?? '';
+      const run = summarizeRun(pendingRuns(current, committed));
+      if (!belowFloor(run, floor)) continue;
+      errors.push(
+        `✗ research floor: this run exits with nothing published after ${run.searches} search(es). The floor is ${floor}.`,
+        `    run: ${rel}, section "${run.headers.join('", "')}"`,
+        ...(stale ? [`    the newest post in content/feed.xml is ${ageText} old, so the floor is ${floor}, not the usual ${floorFor(0)}`] : []),
+        '  An empty run claims that nothing worth publishing exists. That few searches cannot support it.',
+        '  Do not commit yet. Do the research the contract asks for (docs/ai-news-feed-contract.md, "THE RESEARCH FLOOR"):',
+        '    1. Check every source group, not only the Claude Code changelog and Anthropic news.',
+        '    2. Open the primary source for each item marked "unverified" before discarding it.',
+        '    3. "Nothing dated today" answers the news bucket only. The practitioner post and the',
+        '       daily teachable do not depend on today\'s news.',
+        '  Log every search you actually run as its own bullet under "### Searched", then re-run this script.',
+        '  Never log a search you did not run. Once the floor is met, exiting empty is a valid outcome.',
+      );
+    }
+  }
+
+  // History: say it, never fail on it.
+  const newest = files.slice().sort().at(-1);
+  if (newest) {
+    const lastRun = parseRuns(await readFile(path.join(LOG_DIR, newest), 'utf8')).filter((s) => s.isRun).at(-1);
+    if (lastRun && !errors.length && belowFloor(summarizeRun([lastRun]), floor)) {
+      warn(`newest run (${newest} "${lastRun.header}") exited empty after ${lastRun.searches} search(es); the floor is ${floor}`);
+    }
+  }
+  if (stale) warn(`no post published for ${ageText}; the newest item in content/feed.xml is that old`);
+  return errors;
+}
 
 // A blog guid: YYYY-MM-DD-NN-slug
 const GUID = /\b(\d{4}-\d{2}-\d{2}-\d{2}-[a-z0-9-]+)\b/g;
@@ -77,8 +169,12 @@ async function main() {
     console.error(`✗ research-log claims ${missing.length} published post(s) NOT present in public/blog/posts.json`);
     console.error('  (a run committed its log but dropped the feed/posts content, OR the log is inaccurate):');
     for (const x of missing) console.error('   - ' + x);
-    process.exit(1);
   }
+
+  const floorErrors = await checkResearchFloor(files);
+  for (const line of floorErrors) console.error(line);
+
+  if (missing.length || floorErrors.length) process.exit(1);
   console.log('✓ research-log OK — every published guid exists in posts.json');
 }
 

@@ -546,6 +546,17 @@ The `rehost-images` CI job also runs `node scripts/validate-research-log.mjs`,
 which fails the build if a routine run's research log claims posts that aren't in
 `content/feed.xml` (guards the "log says published, content missing" bug).
 
+**Research floor (2026-12-29).** The same script stops a run from committing an
+empty section on thin research: a run that publishes nothing must have logged 6
+searches or fetches, 12 once the newest feed item is over 24 hours old
+(`scripts/lib/research-floor.mjs`). Only the section not yet committed is gated,
+so a thin run already in history warns and never fails CI. A run that publishes
+is exempt, and a run that meets the floor may still exit empty. It exists because
+the routine's model changed from Sonnet 4.6 to Sonnet 5.5 on 2026-12-18 (visible
+in the commit trailers): runs dropped from about ten searches to two or three,
+and all 21 runs from 2026-12-23 to 2026-12-29 exited empty. The warning
+`no post published for N hours` in that script's output is the signal to look.
+
 ## Tutorials (hand-authored, separate from the blog)
 
 `/tutorials` is a **hand-written, interactive** learning section, fully decoupled
