@@ -10,7 +10,41 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 30 Dec 2026 04:05:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 15:08:00 +0000</lastBuildDate>
+    <item>
+      <guid isPermaLink="false">2026-12-30-03-claude-3d-builds-printable-model-stress-test-one-part-at-a-time</guid>
+      <title>Claude 3D Builds Designs Parts You Can Print. Its Stress Test Checks One Part at a Time</title>
+      <link>https://claude.com/resources/articles/claude-3d-builds</link>
+      <pubDate>Wed, 30 Dec 2026 15:08:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>News</category>
+      <category>Industry</category>
+      <description>Anthropic's 3D Builds beta turns a description, photo or sketch into a model you can export as STL, 3MF or STEP. Its stress test is an estimate that checks single parts, not joints or tipping.</description>
+      <content:encoded><![CDATA[**Claude 3D Builds turns a description, photo or sketch into a model you can print or open in CAD. Its stress test only estimates, one part at a time.**
+
+Anthropic [shipped Claude 3D Builds](https://claude.com/resources/articles/claude-3d-builds) in beta on December 21, the same day as Opus 5.6 and Sonnet 5.6. It is a new kind of artifact in the Claude apps. Anthropic describes three stages:
+
+- **Design it.** Describe the object, or attach a photo, sketch or CAD file. Ask for changes in chat, type an exact size, or restore an earlier version.
+- **Try it.** Handle the design in simulated physics. Ask for a stress test under a load.
+- **Build it.** Get parts and assembly steps. Export STL or 3MF for a 3D printer, or STEP for other CAD software. With no printer, it can plan the build in other materials, with printable templates.
+
+The [help article](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) says what a request needs: what the object is for, the sizes it has to fit, and how you will make it. Its example: "Use 3D Builds to design a headphone hook that clips onto a 25 mm desk. I'll print it in PLA."
+
+Where it stops:
+
+- Anthropic's own warning: "Simulations and stress tests are estimates, and a design that passes can still fail." Stress tests "check one part at a time, and don't account for joints, tipping, or sudden impacts."
+- A STEP export carries a design's shapes "but not its feature history".
+- It is slow. [Jahanzaib Ahmed](https://www.jahanzaib.ai/blog/claude-3d-builds) ran ten designs on launch day. Nine took "roughly 8 to 27 minutes" and the tenth was still running after 90. Ahmed simulated them and built none. The estimated safety factor of one desk hanger fell from 6.6 to 3.4 once the clamp's squeeze was counted.
+- The beta is listed for individual paid plans. Anthropic says each design uses more of a plan's limit than a typical chat.
+- [TechCrunch](https://techcrunch.com/2026/12/21/anthropic-releases-new-sonnet-and-opus-models-with-enhanced-3d-skills/) says it "remains to be seen" how it will "stack up against specialized software in practice".
+
+**Why it matters:** a general-purpose model now hands someone with no CAD training a printable first draft of a physical part. The checking stays with the builder: print it, load it, and have a qualified person review anything that could hurt someone if it fails.
+
+**Sources:** [Anthropic: Claude 3D Builds](https://claude.com/resources/articles/claude-3d-builds); [Claude changelog, December 21](https://claude.com/changelog/design-3d-parts-in-claude); [Claude Help Center](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds); [Jahanzaib Ahmed](https://www.jahanzaib.ai/blog/claude-3d-builds); [TechCrunch](https://techcrunch.com/2026/12/21/anthropic-releases-new-sonnet-and-opus-models-with-enhanced-3d-skills/)]]></content:encoded>
+      <media:content url="https://assets.claude.com/084273f14fd5e8f31a4df1a442b6220d65bcbff8.png?rect=0%2C72%2C3840%2C2016&amp;w=1200&amp;h=630&amp;fit=crop" medium="image"/>
+      <media:thumbnail url="https://assets.claude.com/084273f14fd5e8f31a4df1a442b6220d65bcbff8.png?rect=0%2C72%2C3840%2C2016&amp;w=1200&amp;h=630&amp;fit=crop"/>
+    </item>
     <item>
       <guid isPermaLink="false">2026-12-30-02-openai-voyager-gpt-ada-gated-access-critical-cyber</guid>
       <title>OpenAI Puts Its Strongest Model Behind an Application Form: Voyager and GPT-Ada</title>
@@ -5748,54 +5782,7 @@ Always pair these general benchmarks with a **task-specific hold-out set** — e
 **Sources:** [EleutherAI lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) · [How to Evaluate an LLM: Benchmarks, Metrics, and Practical Workflows — machinelearningplus](https://machinelearningplus.com/nlp/llm-evaluation-benchmark-model/) · [LitGPT evaluation tutorial](https://github.com/Lightning-AI/litgpt/blob/main/tutorials/evaluation.md)
 ]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Claude Code Workflow Lives in Terminal — `/install-github-app` Connects It to GitHub So `@claude` Turns Issues and PR Comments Into Committed Code]]></title>
-    <link>https://code.claude.com/docs/en/github-actions</link>
-    <guid isPermaLink="false">2026-12-03-04-claude-code-github-actions-install-app-claude-at-mentions</guid>
-    <pubDate>Thu, 03 Dec 2026 12:10:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[Run `/install-github-app` in Claude Code to wire your repo to GitHub Actions. After that, `@claude` in any issue or PR comment triggers the full agent loop — tools, file edits, and a commit pushed back to the branch.]]></description>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**One command in Claude Code installs a GitHub App, writes a workflow file, and lets you trigger a full Claude Code agent run from any issue or PR comment by typing `@claude`.**
-
-If you use Claude Code for local development, there is a gap: every GitHub issue still requires you to open a terminal, pull the branch, provide context, and run Claude yourself. The `anthropics/claude-code-action` GitHub Action closes that gap.
-
-**Setup**
-
-Inside a repository where you have admin access, run:
-
-```
-/install-github-app
-```
-
-This walks you through installing the Claude GitHub App, adds an authentication secret (API key or subscription token), and creates a `.github/workflows/claude.yml` file. It takes about five minutes. Manual setup (without running Claude Code locally) works via the docs.
-
-**What you get**
-
-Mention `@claude` in any issue or PR comment with a task:
-
-> `@claude This component doesn't handle the loading state — fix it and push a commit.`
-
-Claude Code reads the codebase, makes the changes, and pushes a commit back to the branch. For issues, it can open a PR. The agent runs with the same tools it has in your terminal.
-
-**Automatic PR review (separate product)**
-
-The setup wizard offers a second workflow: a PR review that fires on every pull request without a trigger comment. That is the [Code Review](https://code.claude.com/docs/en/code-review.md) product, not the action. If you install it, Claude posts inline comments on each finding. Code Review is currently for team and enterprise plans.
-
-**Limits:**
-- `/install-github-app` only works with github.com repositories — not GitLab or Bitbucket (there is a separate GitLab CI/CD path in the docs)
-- Each workflow run draws from your Anthropic API key or subscription token
-- The command requires local Claude Code; manual setup is available if you don't run it locally
-- Claude skips draft PRs for the automatic review workflow
-
-**Sources:** [Claude Code GitHub Actions docs — code.claude.com](https://code.claude.com/docs/en/github-actions) · [claude-code-action repo — github.com/anthropics](https://github.com/anthropics/claude-code-action) · [Claude Code Action — GitHub Marketplace](https://github.com/marketplace/actions/pr-autofix-with-claude-code)
-]]></content:encoded>
-  </item>
-                                        
+                                          
   
   
 

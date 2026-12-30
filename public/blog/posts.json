@@ -1,5 +1,22 @@
 [
   {
+    "id": "2026-12-30-03-claude-3d-builds-printable-model-stress-test-one-part-at-a-time",
+    "title": "Claude 3D Builds Designs Parts You Can Print. Its Stress Test Checks One Part at a Time",
+    "excerpt": "Anthropic's 3D Builds beta turns a description, photo or sketch into a model you can export as STL, 3MF or STEP. Its stress test is an estimate that checks single parts, not joints or tipping.",
+    "author": "Chris Harper",
+    "date": "12-30-2026",
+    "publishedAt": "2026-12-30T15:08:00.000Z",
+    "tags": [
+      "AI",
+      "News",
+      "Industry"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://claude.com/resources/articles/claude-3d-builds",
+    "content": "**Claude 3D Builds turns a description, photo or sketch into a model you can print or open in CAD. Its stress test only estimates, one part at a time.**\n\nAnthropic [shipped Claude 3D Builds](https://claude.com/resources/articles/claude-3d-builds) in beta on December 21, the same day as Opus 5.6 and Sonnet 5.6. It is a new kind of artifact in the Claude apps. Anthropic describes three stages:\n\n- **Design it.** Describe the object, or attach a photo, sketch or CAD file. Ask for changes in chat, type an exact size, or restore an earlier version.\n- **Try it.** Handle the design in simulated physics. Ask for a stress test under a load.\n- **Build it.** Get parts and assembly steps. Export STL or 3MF for a 3D printer, or STEP for other CAD software. With no printer, it can plan the build in other materials, with printable templates.\n\nThe [help article](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds) says what a request needs: what the object is for, the sizes it has to fit, and how you will make it. Its example: \"Use 3D Builds to design a headphone hook that clips onto a 25 mm desk. I'll print it in PLA.\"\n\nWhere it stops:\n\n- Anthropic's own warning: \"Simulations and stress tests are estimates, and a design that passes can still fail.\" Stress tests \"check one part at a time, and don't account for joints, tipping, or sudden impacts.\"\n- A STEP export carries a design's shapes \"but not its feature history\".\n- It is slow. [Jahanzaib Ahmed](https://www.jahanzaib.ai/blog/claude-3d-builds) ran ten designs on launch day. Nine took \"roughly 8 to 27 minutes\" and the tenth was still running after 90. Ahmed simulated them and built none. The estimated safety factor of one desk hanger fell from 6.6 to 3.4 once the clamp's squeeze was counted.\n- The beta is listed for individual paid plans. Anthropic says each design uses more of a plan's limit than a typical chat.\n- [TechCrunch](https://techcrunch.com/2026/12/21/anthropic-releases-new-sonnet-and-opus-models-with-enhanced-3d-skills/) says it \"remains to be seen\" how it will \"stack up against specialized software in practice\".\n\n**Why it matters:** a general-purpose model now hands someone with no CAD training a printable first draft of a physical part. The checking stays with the builder: print it, load it, and have a qualified person review anything that could hurt someone if it fails.\n\n**Sources:** [Anthropic: Claude 3D Builds](https://claude.com/resources/articles/claude-3d-builds); [Claude changelog, December 21](https://claude.com/changelog/design-3d-parts-in-claude); [Claude Help Center](https://support.claude.com/en/articles/19151300-get-started-with-claude-3d-builds); [Jahanzaib Ahmed](https://www.jahanzaib.ai/blog/claude-3d-builds); [TechCrunch](https://techcrunch.com/2026/12/21/anthropic-releases-new-sonnet-and-opus-models-with-enhanced-3d-skills/)"
+  },
+  {
     "id": "2026-12-30-02-openai-voyager-gpt-ada-gated-access-critical-cyber",
     "title": "OpenAI Puts Its Strongest Model Behind an Application Form: Voyager and GPT-Ada",
     "excerpt": "OpenAI's Voyager program gives a small set of approved partners GPT-Ada, rated Critical for cybersecurity under its Preparedness Framework. Benchmark claims are mostly OpenAI's own; pricing is not…",
