@@ -309,6 +309,27 @@ what gets written into the feed.
 >    is one of our own posts is a follow-up nobody asked for.
 > 6. **Count the pile.** If the script shows five or more close posts, the bar
 >    is higher still: the change has to matter to someone who read all of them.
+> 7. **A launch is several stories. `duplicate of` answers one of them.** A lab
+>    that ships a model ships other things the same day: a product, a new
+>    artifact type, an API behavior change, a price change, a safeguard, a
+>    deprecation. Read the whole announcement and the vendor's changelog for
+>    that date. Give each separate thing its own candidate line, published or
+>    skipped with its own reason. `duplicate of <id>` is true only when that
+>    post covers the thing you are skipping, so open the post and check before
+>    you write it. A date, an announcement and a vendor are not subjects.
+>
+>    Why this is spelled out. On 2026-12-21 Anthropic shipped Opus 5.6 and
+>    Sonnet 5.6. Its product changelog (`claude.com/changelog`) carries ten
+>    entries for that day. One is Claude 3D Builds, a new product that turns a
+>    description into a printable 3D model. Three are API behavior changes on
+>    the new models, one of them structured outputs no longer guaranteeing a
+>    schema match. The next run published `2026-12-22-01` about the models'
+>    Claude Code defaults. From 12-24 to 12-30, five runs skipped "the 5.6
+>    launch" as `duplicate of 2026-12-22-01`. That post mentions neither 3D
+>    Builds nor the structured-outputs change, and no run from 12-22 to 12-30
+>    listed either as a candidate. One run cited `claude.com/changelog` and
+>    logged a single Claude Code line from it. The owner found the 3D Builds
+>    gap nine days later.
 >
 > **This check outranks every "aim for one" in this contract.** If the
 > practitioner or teachable candidate fails it and nothing else qualifies,
@@ -344,7 +365,7 @@ what gets written into the feed.
 >    **Developer news** is what changes how the reader builds: releases,
 >    deprecations, breaking changes and security issues in the tools they use.
 >    **Industry news** is what moves the field and the reader's career: model
->    launches from every lab, funding rounds, IPOs and acquisitions, policy and
+>    and product launches from every lab, funding rounds, IPOs and acquisitions, policy and
 >    regulation, research results, and AI landing in science, medicine,
 >    robotics, media and other work outside software.
 >    **Hardware news** is part of it and gets looked for on its own: new GPUs
@@ -367,8 +388,9 @@ what gets written into the feed.
 >    **"Not relevant to developers" is not a reason to skip industry news.** The
 >    test is whether an engineer who follows AI would want to know it happened.
 >    Skip an industry story for being thin, unverified, old or already covered.
->    Never for being about business, policy, science, hardware, or a model that
->    does not write code.
+>    Never for being about business, policy, science, hardware, a model that
+>    does not write code, or a product that is not a developer tool. A new
+>    product from a major lab is news on the day it ships.
 >    Why this is spelled out. News was 46% of posts in June 2026 and 21% in
 >    December. Of December's 28 news posts, 16 were about Anthropic or Claude and
 >    none covered policy or funding. In the same month runs skipped Anthropic's
@@ -765,9 +787,15 @@ what gets written into the feed.
 > Scan these for new releases, features, and guides; the audience's most relevant
 > updates land here first. Not exhaustive — follow primary links wherever a story
 > leads.
-> - **Anthropic / Claude:** `anthropic.com/news`, `claude.com/blog`,
+> - **Anthropic / Claude:** `anthropic.com/news`, **`claude.com/changelog`** (the
+>   changelog for every Claude product, not only Claude Code: read each entry
+>   dated after the feed's newest item, and give each one worth a post its own
+>   candidate line), `claude.com/resources/articles` (launch articles),
+>   `claude.com/blog`,
 >   **`support.claude.com`** (product + "get started" guides, e.g. *Get started
 >   with Claude Design*), `code.claude.com/docs` (esp. `/whats-new`), `docs.claude.com`.
+>   The Claude Code changelog (`code.claude.com/docs/en/changelog`) lists Claude
+>   Code releases only. A new Claude product never appears there.
 > - **Other model labs:** OpenAI (`openai.com/blog`, `platform.openai.com/docs/changelog`),
 >   Google (`blog.google`, `ai.google.dev`, `deepmind.google`), Meta AI
 >   (`ai.meta.com/blog`), Mistral, Cohere, xAI.
@@ -985,7 +1013,9 @@ what gets written into the feed.
 >   reader`, `off-topic`, `teachable: no strong tutorial found`, etc. (`off-topic`
 >   and `not significant for this reader` are not valid reasons to skip industry
 >   news, hardware news, an AI-concept topic or a technique for a row of the
->   role map: see bucket 1, curriculum area 7 and section 5.) Include the
+>   role map: see bucket 1, curriculum area 7 and section 5.) `duplicate of
+>   <guid>` names a post that covers this exact subject, not one written the
+>   same day about the same launch (see "PRIOR COVERAGE", point 7). Include the
 >   duplicate-guard skips. **This list should be noticeably longer than what you
 >   published** — if it isn't, you didn't cast a wide enough net; search more.
 > - **### Published** — quick index: one line per published item,
