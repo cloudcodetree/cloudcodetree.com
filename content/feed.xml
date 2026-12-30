@@ -10,7 +10,48 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 30 Dec 2026 15:08:00 +0000</lastBuildDate>
+    <lastBuildDate>Wed, 30 Dec 2026 20:30:14 +0000</lastBuildDate>
+    <item>
+      <guid isPermaLink="false">2026-12-30-04-claude-5-6-check-stop-reason-structured-outputs-thinking-changes</guid>
+      <title>Check stop_reason Before You Parse: Three API Changes in Claude Opus 5.6 and Sonnet 5.6</title>
+      <link>https://claude.com/changelog/structured-outputs-v2</link>
+      <pubDate>Wed, 30 Dec 2026 20:30:14 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>News</category>
+      <category>LLM</category>
+      <category>Developer Tools</category>
+      <description>Opus 5.6 and Sonnet 5.6 can return HTTP 200 with output that misses your schema. Sonnet 5.6 rejects thinking-off requests, and thinking summaries no longer stream. What to change in your code.</description>
+      <content:encoded><![CDATA[**Claude Opus 5.6 and Sonnet 5.6 can return output that misses your schema, with HTTP 200. Check `stop_reason` before you parse. Two thinking changes also need code updates.**
+
+All three changes shipped with the models on December 21, nine days before this post. Models numbered 5.5 or lower keep the old behavior. An alias or default fallback [won't move a schema request](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models#aliases-and-fallbacks) to 5.6.
+
+**1. A schema match is no longer guaranteed (both models).** The changelog calls it "[a breaking change](https://claude.com/changelog/structured-outputs-v2): the API no longer guarantees that a response matches your schema." It covers JSON outputs and strict tool use. A miss ends with a new stop reason, `schema_enforcement_failed`. [Per the docs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting#schema-enforcement-failed), `content` can be empty, the SDK doesn't retry, and you are billed. Amazon Bedrock returns a 400 instead. Batch results still say `succeeded`.
+
+```python
+if response.stop_reason == "end_turn":
+    text = [b.text for b in response.content if b.type == "text"][-1]
+    data = json.loads(text)
+else:  # schema_enforcement_failed, max_tokens, refusal...
+    print(f"No usable output: {response.stop_reason}")
+```
+
+On `schema_enforcement_failed`, discard the response, run none of its tool calls, and cap your retries. Run strict tools only when the stop reason is `tool_use`.
+
+**2. Thinking is always on in Sonnet 5.6.** Sonnet 5.5 let you skip up-front thinking with `thinking: {"type": "between_tools"}`. Sonnet 5.6 [returns a 400](https://claude.com/changelog/claude-sonnet-5-6-thinking-always-on) for it. Send `adaptive` and set `output_config.effort` to `low`. Thinking bills as output and counts toward `max_tokens`, so [raise that limit](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide#thinking-off-use-cases): Anthropic suggests about 1,024 more for classifiers and chat, 16,000 for coding and agents. Responses can now open with a thinking block, so select text by type, as above.
+
+**3. Thinking summaries no longer stream (both models).** Each one [arrives when its thinking block finishes](https://claude.com/changelog/thinking-summaries-no-longer-stream). A live "thinking" panel will sit still until then. Response text still streams. The replacements, [thinking titles or an estimated token count](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/blocks#summaries-that-dont-stream), are both in beta. Reset idle timeouts on every stream event, not only on text.
+
+**How often does a schema miss happen?** Anthropic says "rare" and gives no rate in these docs. Outside reports disagree. A Roboflow developer [saw about 7%](https://www.techcityauthority.com/2026/12/claude-5-6-drops-json-sche.html) on an image segmentation job. [Sulat](https://news.sulat.com/2026/12/23/claude-structured-outputs/) got none in 146 requests with simple schemas.
+
+**Your framework may hide it.** [LeanZero](https://leanzero.net/blog/claude-structured-outputs-schema-enforcement-failed) fed a simulated failure to several libraries. LangChain named the stop reason. LiteLLM 1.115.0 reported a normal `stop`. LiteLLM has [merged a fix](https://github.com/BerriAI/litellm/pull/60612), but it is not in 1.116.0, the stable release as of December 30.
+
+**Why it matters:** code that reads HTTP 200 as "valid JSON" now has a silent failure path. Add the check before you change the model ID. Then test it with the impossible schema on Anthropic's troubleshooting page, which fails on purpose and is billed.
+
+**Sources:** [Claude changelog: structured outputs](https://claude.com/changelog/structured-outputs-v2); [Claude changelog: thinking always on](https://claude.com/changelog/claude-sonnet-5-6-thinking-always-on); [Claude changelog: thinking summaries](https://claude.com/changelog/thinking-summaries-no-longer-stream); [Claude docs: troubleshooting structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting); [LeanZero](https://leanzero.net/blog/claude-structured-outputs-schema-enforcement-failed); [Sulat](https://news.sulat.com/2026/12/23/claude-structured-outputs/); [Tech City Authority](https://www.techcityauthority.com/2026/12/claude-5-6-drops-json-sche.html)]]></content:encoded>
+      <media:content url="https://assets.claude.com/445c59b8fedd1e584c43993462678567a4beadc7.png?rect=0%2C72%2C3840%2C2016&amp;w=1200&amp;h=630&amp;fit=crop" medium="image"/>
+      <media:thumbnail url="https://assets.claude.com/445c59b8fedd1e584c43993462678567a4beadc7.png?rect=0%2C72%2C3840%2C2016&amp;w=1200&amp;h=630&amp;fit=crop"/>
+    </item>
     <item>
       <guid isPermaLink="false">2026-12-30-03-claude-3d-builds-printable-model-stress-test-one-part-at-a-time</guid>
       <title>Claude 3D Builds Designs Parts You Can Print. Its Stress Test Checks One Part at a Time</title>
@@ -5712,77 +5753,7 @@ AWS reports finding 800+ bugs across 22 popular open-source projects, including 
 **Sources:** [Amazon: Shared Kiro Crew](https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise) · [Kiro docs: shared crews](https://kiro.dev/docs/crew/shared-crews/) · [Amazon: Project C2](https://aboutamazon.com/news/aws/aws-project-c2-finds-bugs-ai-models-miss) · [The Next Web](https://thenextweb.com/news/aws-project-c2-ai-bug-finder) · [eWeek](https://www.eweek.com/news/aws-project-c2-bug-finder/)
 ]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Fine-Tuned Model Gets Better Scores on Your Training Data — Run lm-evaluation-harness on Base and Adapter to See What You Gained and What You Lost]]></title>
-    <link>https://github.com/EleutherAI/lm-evaluation-harness</link>
-    <guid isPermaLink="false">2026-12-03-06-lm-eval-harness-fine-tune-benchmark-delta-mmlu-hellaswag-lora-adapter</guid>
-    <pubDate>Thu, 03 Dec 2026 20:12:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[After fine-tuning, run lm_eval on both the base model and your LoRA adapter with the same benchmark tasks. The delta in acc_norm shows whether you specialized your model or degraded it.]]></description>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Fine-Tuning</category>
-    <category>HuggingFace</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Run `lm_eval` on your base model and your LoRA adapter with the same benchmark tasks; the delta in `acc_norm` across MMLU and Hellaswag shows whether you specialized your model or degraded it — a 2–3+ point general drop is a warning sign worth investigating before you ship.**
-
-**What you'll be able to do after this:**
-- Run automated benchmarks against any HuggingFace model or LoRA adapter checkpoint in one command
-- Compare base vs. fine-tuned scores to separate healthy specialization from catastrophic forgetting
-- Build a check into your fine-tuning loop so you don't deploy a model that regressed on general tasks
-
-After fine-tuning, you typically have one number: validation loss. That tells you whether training converged, not whether the model actually improved at your task — and it tells you nothing about whether it regressed on tasks it previously handled well. Catastrophic forgetting is real: a successful LoRA run can silently knock 5 points off MMLU while improving your specific task by 10.
-
-**Install**
-```bash
-pip install "lm_eval[hf]"
-```
-
-**Run on the base model**
-```bash
-lm_eval --model hf \
-  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct \
-  --tasks mmlu,hellaswag \
-  --device cuda:0 --batch_size 4 \
-  --output_path ./eval/base
-```
-
-**Run on your fine-tuned LoRA adapter**
-```bash
-lm_eval --model hf \
-  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct,peft=./my_adapter_checkpoint \
-  --tasks mmlu,hellaswag \
-  --device cuda:0 --batch_size 4 \
-  --output_path ./eval/finetuned
-```
-The `peft=` argument loads a LoRA adapter via HuggingFace PEFT without merging weights. For a fully merged model checkpoint, use `pretrained=./merged_model` with no `peft=`.
-
-**Compare the delta**
-```python
-import json
-
-base = json.load(open('./eval/base/results.json'))['results']
-ft   = json.load(open('./eval/finetuned/results.json'))['results']
-
-for task in base:
-    b = base[task].get('acc_norm,none', base[task].get('acc,none', 0))
-    f = ft[task].get('acc_norm,none', ft[task].get('acc,none', 0))
-    print(f'{task}: {b:.3f} → {f:.3f}  Δ={f-b:+.3f}')
-```
-
-**What the delta means**
-- **Near-zero general delta + improved task-specific score**: healthy specialization — the fine-tune added capability without erasing general knowledge.
-- **2–3+ point drop on MMLU or Hellaswag**: catastrophic forgetting; consider reducing learning rate, adding more LoRA dropout, or using a smaller rank.
-- **Improved general benchmarks**: common with broad instruction-tuning; means the base was under-tuned for this task family.
-
-Always pair these general benchmarks with a **task-specific hold-out set** — examples the model never saw during training. A model that holds MMLU but fails your real use-case samples has the wrong training signal; this combination reveals that failure before deployment.
-
-**Limits**: Running all 57 MMLU subtasks takes 20–40 minutes on a single GPU; use `--tasks mmlu_stem` or `--tasks hellaswag` alone during iterative development. The `peft=` argument is in the HuggingFace backend only — older forks that use `hf-causal-experimental` as the model name use different syntax. Check the main README for the current adapter-loading argument before relying on community examples.
-
-**Sources:** [EleutherAI lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) · [How to Evaluate an LLM: Benchmarks, Metrics, and Practical Workflows — machinelearningplus](https://machinelearningplus.com/nlp/llm-evaluation-benchmark-model/) · [LitGPT evaluation tutorial](https://github.com/Lightning-AI/litgpt/blob/main/tutorials/evaluation.md)
-]]></content:encoded>
-  </item>
-                                          
+                                            
   
   
 
