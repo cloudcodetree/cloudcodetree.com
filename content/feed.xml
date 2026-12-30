@@ -3626,7 +3626,7 @@ results = docs.query(
 ]]></content:encoded>
   </item>
   <item>
-    <title><![CDATA[Your Claude API Code Parses JSON Strings by Hand After Every Call — `output_config.format` Guarantees a Schema-Valid JSON Object Natively, No Library Required]]></title>
+    <title><![CDATA[Your Claude API Code Begs for JSON in the Prompt — `output_config.format` Takes Your Schema Natively, but Check `stop_reason` Before You Parse]]></title>
     <link>https://cloudcodetree.com/ai-news/2026-12-09-07-output-config-format-json-schema-native-structured-output</link>
     <guid isPermaLink="false">2026-12-09-07-output-config-format-json-schema-native-structured-output</guid>
     <pubDate>Wed, 09 Dec 2026 20:04:00 +0000</pubDate>
@@ -3636,10 +3636,12 @@ results = docs.query(
     <category>Agents</category>
     <category>Best Practices</category>
     <category>Building AI Products</category>
-    <description><![CDATA[Pass `output_config.format` with a JSON Schema and Claude returns a schema-valid JSON object every time — no Instructor library or beta header required; known schema limitations apply.]]></description>
-    <content:encoded><![CDATA[**Pass `output_config.format` with a JSON Schema and the Anthropic API guarantees a schema-valid JSON object — no third-party library, no manual `json.loads`, no beta header.**
+    <description><![CDATA[Pass output_config.format with a JSON Schema and Claude returns JSON in that shape, with no extra library or beta header. Check stop_reason first: Opus 5.6 and Sonnet 5.6 don't guarantee a match.]]></description>
+    <content:encoded><![CDATA[**Pass `output_config.format` with a JSON Schema and Claude returns JSON in that shape, with no third-party library and no beta header. Check `stop_reason` before you parse it.**
 
-The [Instructor library](https://cloudcodetree.com/ai-news/2026-12-02-07-instructor-anthropic-pydantic-structured-output-validated-python-objects) wraps Pydantic + tool_choice to get structured output. It's the right tool for complex schemas and automatic validation retries. But if you're already on the Anthropic SDK and want structured JSON without an extra dependency, `output_config.format` does it natively and is now GA.
+**Corrected December 30, 2026:** This post first said the API guarantees a schema match. [On Claude Opus 5.6 and Sonnet 5.6](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting#schema-enforcement-failed), released December 21, it doesn't. The first code sample also didn't match the docs: it used the wrong key for the schema, left out `additionalProperties`, and set a number range that the API rejects. The notes on Bedrock, `$ref` and `allOf` were wrong too. All of it is fixed below.
+
+The [Instructor library](https://cloudcodetree.com/ai-news/2026-12-02-07-instructor-anthropic-pydantic-structured-output-validated-python-objects) gets structured output by wrapping Pydantic around tool calling or JSON Schema, and it retries when validation fails. If you're already on the Anthropic SDK and want structured JSON without another dependency, `output_config.format` does it natively and is generally available.
 
 **The request shape:**
 
@@ -3653,44 +3655,60 @@ SCHEMA = {
     "properties": {
         "summary":    {"type": "string"},
         "sentiment":  {"type": "string", "enum": ["positive", "negative", "neutral"]},
-        "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+        "confidence": {"type": "number", "description": "From 0 to 1"}
     },
-    "required": ["summary", "sentiment", "confidence"]
+    "required": ["summary", "sentiment", "confidence"],
+    "additionalProperties": False
 }
 
 response = client.messages.create(
     model="claude-sonnet-5-5",
-    max_tokens=512,
+    max_tokens=4096,  # thinking counts toward this limit
     output_config={
         "format": {
             "type": "json_schema",
-            "json_schema": SCHEMA
+            "schema": SCHEMA
         }
     },
     messages=[{"role": "user", "content": "Review: 'The build runs in 2 seconds now.'"}]
 )
 
-data = json.loads(response.content[0].text)
-# data is guaranteed to match SCHEMA
+if response.stop_reason == "end_turn":
+    text = [b.text for b in response.content if b.type == "text"][-1]
+    data = json.loads(text)
+else:
+    raise RuntimeError(f"No usable output: {response.stop_reason}")
 ```
 
-No beta header needed. The older `output_format` path required `structured-outputs-2025-11-13`; `output_config.format` is the stable replacement.
+Read the last `text` block, not `content[0]`. Sonnet 5.5 thinks by default, so a thinking block can come first.
 
-**Three places Instructor still wins:**
-1. Automatic retry on validation failure — `output_config.format` doesn't retry; Claude returns an error if it can't satisfy the schema.
-2. Nested Pydantic models — Instructor generates the JSON Schema from your class definition, including custom validators and field descriptions.
-3. Streaming with partial validation.
+The API's older `output_format` field is deprecated and still needs the `structured-outputs-2025-11-13` beta header.
 
-**Known limits — read these before shipping:**
-- JSON Schema support is partial: `$ref`, `allOf`, and `if/then/else` aren't supported.
-- AWS Bedrock's `bedrock-mantle` endpoint rejects `output_config.format` with a 400; use the Instructor workaround on Bedrock.
-- Schema validation is at the API level: `minLength` and `pattern` constraints may pass validation while Claude still produces edge-case outputs on unusual inputs — test on a real sample of your inputs before treating the guarantee as absolute.
+**When `stop_reason` isn't `end_turn`:**
+- `max_tokens`: the JSON was cut off. Retry with a higher limit.
+- `refusal`: Claude declined the request, and the output might not match your schema.
+- `schema_enforcement_failed` (Opus 5.6 and Sonnet 5.6): discard the response and send the request again. On Amazon Bedrock, this is a 400 error instead.
+
+**Where Instructor still helps:**
+1. It retries for you when validation fails. With `output_config.format`, you write the retry.
+2. It gives you one interface across several model providers.
+3. It can stream partly filled objects as they arrive.
+
+You don't need it for Pydantic models. The Python SDK's `client.messages.parse()` takes a Pydantic model, sends its schema, and validates the reply. It raises a validation error if the JSON was cut off, so catch that.
+
+**Known limits:**
+- [JSON Schema support is partial](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules#json-schema-limitations). `minimum`, `maximum`, `oneOf`, `not` and recursive schemas return a 400 error. `$ref` and `allOf` work, with some limits.
+- Every object needs `"additionalProperties": false`.
+- `minLength` and `maxLength` are accepted but not enforced. Check lengths and number ranges in your own code.
+- `pattern` handles simple regular expressions. Lookaheads and backreferences aren't supported.
+- On Claude 5.5 and earlier, an enum value [can come back with different capitalization](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models#enum-value-casing), so compare without case.
+- [Amazon Bedrock supports it](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html), including on the `bedrock-mantle` endpoint. Turning on citations in the same request returns a 400 error.
 
 **When to pick each path:**
-- Native `output_config.format`: simple schemas, no extra dependencies, Anthropic API only.
-- Instructor: complex Pydantic models, automatic retry, multi-provider codebase, Bedrock.
+- Native `output_config.format`: you only call Claude and want no extra dependency.
+- Instructor: you want automatic retries, or your code calls several providers.
 
-**Sources:** [Structured outputs — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Structured outputs on the Claude Developer Platform — claude.com/blog](https://claude.com/blog/structured-outputs-on-the-claude-developer-platform) · [Vercel AI Gateway: structured outputs — vercel.com/docs](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-messages-api/structured-outputs) · [AWS Bedrock structured output — docs.aws.amazon.com](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html)
+**Sources:** [Structured outputs — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) · [Troubleshooting structured outputs — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting) · [Structured outputs on the Claude Developer Platform — claude.com/blog](https://claude.com/blog/structured-outputs-on-the-claude-developer-platform) · [Vercel AI Gateway: structured outputs — vercel.com/docs](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-messages-api/structured-outputs) · [AWS Bedrock structured output — docs.aws.amazon.com](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html) · [Instructor: Anthropic integration — python.useinstructor.com](https://python.useinstructor.com/integrations/anthropic/)
 ]]></content:encoded>
   </item>
   <item>
@@ -5479,20 +5497,22 @@ export default [
     <guid isPermaLink="false">2026-12-04-03-adaptive-thinking-output-config-effort-claude-5-agent-steps</guid>
     <pubDate>Fri, 04 Dec 2026 04:04:00 +0000</pubDate>
     <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[Claude 5 models don't accept thinking: {budget_tokens: N}. The new interface is output_config: {effort: "auto"|"low"|"high"|"xhigh"|"max"}. Here's the migration and how to set effort per agent step.]]></description>
+    <description><![CDATA[Claude 5 models don't accept thinking: {budget_tokens: N}. The new interface is output_config: {effort: "low"|"medium"|"high"|"xhigh"|"max"}. Here's the migration and how to set effort per step.]]></description>
     <category>AI</category>
     <category>Workflow</category>
     <category>Claude Code</category>
     <category>Best Practices</category>
     <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Claude 5 models don't accept `thinking: {budget_tokens: N}` — that API is for Claude 4. The new interface is `output_config: {"effort": "auto" | "low" | "high" | "xhigh" | "max"}` and the model decides whether and how much to think at each effort level.**
+    <content:encoded><![CDATA[**Claude 5 models don't accept `thinking: {budget_tokens: N}`. Use `output_config: {"effort": "low" | "medium" | "high" | "xhigh" | "max"}` instead, and the model decides whether and how much to think at that level.**
 
-If you upgraded from `claude-sonnet-4-6` to `claude-sonnet-5-5` and kept the same `budget_tokens` block, you are likely getting a 400 or falling back to no thinking at all. The old and new interfaces are not compatible.
+**Corrected December 30, 2026:** This post first listed an `"auto"` effort level. [There isn't one](https://platform.claude.com/docs/en/build-with-claude/effort#effort-levels), so it's gone from the text and both code samples. The post also left out `"medium"`, and was wrong about interleaved thinking, `tool_choice` and the Opus 4.5 beta header. All of it is fixed below.
+
+If you upgraded from `claude-sonnet-4-6` to `claude-sonnet-5-5` and kept the same `budget_tokens` block, [the request returns a 400 error](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration#thinking-types-by-model). Opus 4.7 and 4.8 reject it too.
 
 **Migration:**
 
 ```python
-# Old (Claude 4 / budget_tokens — fails on Claude 5)
+# Old (budget_tokens): returns a 400 error on Claude 5
 response = client.messages.create(
     model="claude-sonnet-5-5",
     thinking={"type": "enabled", "budget_tokens": 8000},
@@ -5500,29 +5520,34 @@ response = client.messages.create(
     messages=messages,
 )
 
-# New (Claude 5 — adaptive thinking, model decides how much to think)
+# New (adaptive thinking): the model decides how much to think
 response = client.messages.create(
     model="claude-sonnet-5-5",
-    output_config={"effort": "auto"},  # or "low", "high", "xhigh", "max"
+    output_config={"effort": "medium"},  # or "low", "high", "xhigh", "max"
     max_tokens=16000,
     messages=messages,
 )
 ```
 
+Adaptive thinking is on by default on Claude 5 models, so the new call needs no `thinking` field. On Opus 4.6, 4.7 and 4.8 and Sonnet 4.6, thinking is off unless you also send `thinking={"type": "adaptive"}`.
+
 **Effort levels:**
-- `"auto"` — model decides whether to think and how much. Good default; use this unless you have a cost or quality problem.
-- `"low"` — minimal thinking, faster and cheaper. Right for routing decisions, simple classification, or steps where you have measured that thinking does not improve quality.
-- `"high"` / `"xhigh"` / `"max"` — progressively more thinking tokens. Reserve `"max"` for the hardest steps in your pipeline. `"max"` costs significantly more — test on a sample set before enabling at scale.
+- `"low"`: fastest and cheapest. Right for routing decisions, simple classification, or steps where you have measured that more effort does not improve quality.
+- `"medium"`: a balance of speed, cost and quality. The default on Opus 5.5, Opus 5.6, Sonnet 5.6 and Haiku 5.5.
+- `"high"`: for complex reasoning and hard coding problems. The default on every other model, including Sonnet 5.5.
+- `"xhigh"` and `"max"`: for the hardest or longest steps in your pipeline. Test on a sample set before enabling them at scale.
 
-**Agent-workflow pattern — set effort per step, not globally:**
+Effort affects every output token, including text and tool calls, not only thinking. The default differs by model, so set it explicitly.
 
-Not every step in an agent pipeline has the same difficulty. A file-routing decision runs fine at `"low"`. A multi-document synthesis step benefits from `"high"` or `"xhigh"`.
+**Agent-workflow pattern: set effort per step, not globally.**
+
+Not every step in an agent pipeline has the same difficulty. A file-routing decision can run at `"low"`. A multi-document synthesis step can benefit from `"high"` or `"xhigh"`.
 
 ```python
 steps = [
     ("route files to agents",          "low"),
     ("generate implementation plan",    "xhigh"),
-    ("write unit tests for the plan",   "auto"),
+    ("write unit tests for the plan",   "medium"),
     ("synthesize final report",         "high"),
 ]
 for task, effort in steps:
@@ -5534,9 +5559,14 @@ for task, effort in steps:
     )
 ```
 
-**Limits:** `output_config.effort` requires Claude 4.6 or later; Opus 4.5 needs an `effort-2025-11-24` beta header and is being retired January 22, 2027. Interleaved thinking (thinking mid-tool-call) only activates at `"high"` and above. When using `tool_choice: required` with high effort, thinking tokens fire before the tool call and add cost — test on a sample first. `output_config` cannot be combined with the deprecated `structured_output` parameter; use LangChain's `.with_structured_output()` as an alternative.
+**Limits:**
+- Effort works on Claude 4.6 and later, and on Opus 4.5, [which retires January 22, 2027](https://platform.claude.com/docs/en/about-claude/model-deprecations#2026-11-23-claude-opus-4-5-model). No beta header is needed. `"xhigh"` needs Claude 4.7 or later.
+- [Interleaved thinking](https://platform.claude.com/docs/en/build-with-claude/thinking/interleaved), which is thinking between tool calls, is part of adaptive thinking and isn't tied to one effort level. If Claude moves on too fast after a tool result, raise the effort.
+- [Forcing a tool call](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use) with `tool_choice` type `any` or `tool` returns a 400 error on Sonnet 5.5 and 5.6, Opus 5.5 and 5.6, and Fable 5.1 and 5.2.
+- To use structured outputs in the same call, put `format` next to `effort` inside `output_config`.
 
-**Sources:** [Anthropic: Steering thinking with adaptive effort — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [LiteLLM: Anthropic effort parameter](https://docs.litellm.ai/docs/providers/anthropic_effort.md) · [Vercel AI Gateway: Anthropic reasoning modes](https://vercel.com/docs/ai-gateway/models-and-providers/reasoning/anthropic)]]></content:encoded>
+**Sources:** [Anthropic: Adaptive thinking — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [Anthropic: Effort — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/effort) · [Vercel AI Gateway: Anthropic reasoning modes](https://vercel.com/docs/ai-gateway/models-and-providers/reasoning/anthropic) · [Vercel AI Gateway: structured outputs](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-messages-api/structured-outputs)
+]]></content:encoded>
   </item>
   <item>
     <title><![CDATA[Anthropic Pauses Pre-Training of Its Next Frontier Model Until January — No Criteria for Lifting the Hold Have Been Published]]></title>
