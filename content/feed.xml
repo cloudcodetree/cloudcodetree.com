@@ -12,6 +12,27 @@
     <language>en-us</language>
     <lastBuildDate>Wed, 30 Dec 2026 04:05:00 +0000</lastBuildDate>
     <item>
+      <guid isPermaLink="false">2026-12-30-02-openai-voyager-gpt-ada-gated-access-critical-cyber</guid>
+      <title>OpenAI Puts Its Strongest Model Behind an Application Form: Voyager and GPT-Ada</title>
+      <link>https://openai.com/index/voyager/</link>
+      <pubDate>Wed, 30 Dec 2026 12:03:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>News</category>
+      <category>Industry</category>
+      <category>LLM</category>
+      <description>OpenAI's Voyager program gives a small set of approved partners GPT-Ada, rated Critical for cybersecurity under its Preparedness Framework. Benchmark claims are mostly OpenAI's own; pricing is not stated.</description>
+      <content:encoded><![CDATA[**OpenAI announced Voyager on December 21: a gated program where approved companies get models that are not publicly available, starting with GPT-Ada. There is no public release date and no stated price.**
+
+[OpenAI's page](https://openai.com/index/voyager/) says access goes to a small group of companies and research organizations that apply, granted per use case, through Codex, the API and partner platforms. Named partners include AMD, Shopify, Higgsfield, Epic Games and Diode Computers. Under its Preparedness Framework OpenAI rates GPT-Ada at the Critical threshold for cybersecurity and High for biological and chemical capabilities and for AI self-improvement.
+
+The performance figures are OpenAI's claims. It reports 37.1 on a chip-design benchmark (GDPx) against 15.6 for Claude Fable 5.2, and says SemiAnalysis validated some benchmarks; we have not seen an independent run of the rest. [Secondary coverage](https://letsdatascience.com/news/openai-launches-voyager-program-giving-select-partners-gpt-a-16acfa4a) adds that Greg Brockman said the models will be charged for, and that unnamed-source reports describe some businesses viewing the offers as coercive. OpenAI told Axios its commitment to broadly accessible AI is unchanged.
+
+**Why it matters:** The strongest model is no longer the one you can call from the API, so if you build on frontier models, plan for a gap between what labs use internally or with partners and what you can ship against.
+
+**Sources:** [OpenAI: Voyager](https://openai.com/index/voyager/); [Lets Data Science](https://letsdatascience.com/news/openai-launches-voyager-program-giving-select-partners-gpt-a-16acfa4a)]]></content:encoded>
+    </item>
+    <item>
       <guid isPermaLink="false">2026-12-30-01-anthropic-14-day-speed-limit-pilot-model-8-capabilities-research</guid>
       <title>Anthropic Held Its New Model Out of Capabilities Research for 14 Days — and Says the Rule Could Not Be Fully Enforced</title>
       <link>https://anthropic.com/news/piloting-a-speed-limit</link>
@@ -5774,74 +5795,7 @@ The setup wizard offers a second workflow: a PR review that fires on every pull 
 **Sources:** [Claude Code GitHub Actions docs — code.claude.com](https://code.claude.com/docs/en/github-actions) · [claude-code-action repo — github.com/anthropics](https://github.com/anthropics/claude-code-action) · [Claude Code Action — GitHub Marketplace](https://github.com/marketplace/actions/pr-autofix-with-claude-code)
 ]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Anthropic API Agent Calls Finish With No Cost Breakdown — Langfuse Traces Every Span With Token Count and Dollar Cost, and You Can Self-Host It Free]]></title>
-    <link>https://langfuse.com/integrations/model-providers/anthropic</link>
-    <guid isPermaLink="false">2026-12-03-05-langfuse-anthropic-traces-cost-token-production-open-source</guid>
-    <pubDate>Thu, 03 Dec 2026 12:09:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[Langfuse (open-source MIT) instruments your Anthropic SDK with one OpenTelemetry setup call — surfaces per-trace token cost, latency by span, and prompt/response content. Runs on Docker Compose or the free cloud tier.]]></description>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Agents</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Langfuse is an open-source MIT-licensed LLM observability platform. Add one OpenTelemetry instrumentor at startup to trace every Anthropic API call with token cost, latency, and prompt/response content — self-hosted for free or on the cloud at 50K observations/month.**
-
-**What you'll be able to do after this:**
-- Trace a multi-turn agent run so you can see which call cost $0.08 and which one took 4 seconds
-- Break down token usage and cost per trace, per span, and per model in a web dashboard
-- Run the same stack on your own infrastructure with one `docker compose up`
-
----
-
-This blog has covered Arize Phoenix (LLM-judge span evaluation) and LangSmith (CI regression testing). Langfuse fills a different slot: **production monitoring**. When an agent finishes, you want to know the total cost, where the latency went, and what the prompts looked like — not just whether the output passed an eval.
-
-**Setup (Python + OpenTelemetry path, Langfuse v4)**
-
-```bash
-pip install langfuse opentelemetry-instrumentation-anthropic
-```
-
-Set three environment variables:
-
-```bash
-LANGFUSE_PUBLIC_KEY=pk-lf-...
-LANGFUSE_SECRET_KEY=sk-lf-...
-LANGFUSE_BASE_URL=https://cloud.langfuse.com   # or your own host
-```
-
-Then instrument at app startup:
-
-```python
-from opentelemetry.instrumentation.anthropic import AnthropicInstrumentor
-AnthropicInstrumentor().instrument()
-# Every subsequent Anthropic SDK call is traced automatically
-```
-
-Langfuse calculates cost from the model name and usage metadata that the Anthropic SDK includes in the response. For multi-turn loops, each turn appears as a child span under the root trace.
-
-**Self-hosting**
-
-Langfuse is MIT-licensed and self-hosts on Postgres + ClickHouse:
-
-```bash
-git clone https://github.com/langfuse/langfuse
-docker compose up
-```
-
-This is the right choice if you can't send prompt content to a third-party host. The cloud tier's free limit is 50K observations/month; self-hosting removes that.
-
-**Limits:**
-- If the instrumentation doesn't capture `usage` from the Anthropic response, Langfuse shows no token count or cost — confirm usage appears in your first trace before relying on it
-- The older Python SDK v2.x used `langfuse.trace()` context managers; they are deprecated as of v3. If you find blog posts using `@observe` decorators versus OTel instrumentors, check which SDK version they target
-- Langfuse was acquired by ClickHouse in January 2026 — currently still open-source MIT, but verify the license before committing to a large deployment
-- For high-volume production, `flush()` before process exit or the last traces may not ship: `langfuse.flush()`
-
-**Sources:** [Anthropic integration — langfuse.com](https://langfuse.com/integrations/model-providers/anthropic) · [Token and cost tracking — langfuse.com](https://langfuse.com/docs/observability/features/token-and-cost-tracking) · [Self-hosting Langfuse with Docker Compose — ssdnodes.com](https://www.ssdnodes.com/learn/self-host-langfuse-agent-tracing)
-]]></content:encoded>
-  </item>
-                                      
+                                        
   
   
 

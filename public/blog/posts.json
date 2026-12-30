@@ -1,5 +1,23 @@
 [
   {
+    "id": "2026-12-30-02-openai-voyager-gpt-ada-gated-access-critical-cyber",
+    "title": "OpenAI Puts Its Strongest Model Behind an Application Form: Voyager and GPT-Ada",
+    "excerpt": "OpenAI's Voyager program gives a small set of approved partners GPT-Ada, rated Critical for cybersecurity under its Preparedness Framework. Benchmark claims are mostly OpenAI's own; pricing is not…",
+    "author": "Chris Harper",
+    "date": "12-30-2026",
+    "publishedAt": "2026-12-30T12:03:00.000Z",
+    "tags": [
+      "AI",
+      "News",
+      "Industry",
+      "LLM"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://openai.com/index/voyager/",
+    "content": "**OpenAI announced Voyager on December 21: a gated program where approved companies get models that are not publicly available, starting with GPT-Ada. There is no public release date and no stated price.**\n\n[OpenAI's page](https://openai.com/index/voyager/) says access goes to a small group of companies and research organizations that apply, granted per use case, through Codex, the API and partner platforms. Named partners include AMD, Shopify, Higgsfield, Epic Games and Diode Computers. Under its Preparedness Framework OpenAI rates GPT-Ada at the Critical threshold for cybersecurity and High for biological and chemical capabilities and for AI self-improvement.\n\nThe performance figures are OpenAI's claims. It reports 37.1 on a chip-design benchmark (GDPx) against 15.6 for Claude Fable 5.2, and says SemiAnalysis validated some benchmarks; we have not seen an independent run of the rest. [Secondary coverage](https://letsdatascience.com/news/openai-launches-voyager-program-giving-select-partners-gpt-a-16acfa4a) adds that Greg Brockman said the models will be charged for, and that unnamed-source reports describe some businesses viewing the offers as coercive. OpenAI told Axios its commitment to broadly accessible AI is unchanged.\n\n**Why it matters:** The strongest model is no longer the one you can call from the API, so if you build on frontier models, plan for a gap between what labs use internally or with partners and what you can ship against.\n\n**Sources:** [OpenAI: Voyager](https://openai.com/index/voyager/); [Lets Data Science](https://letsdatascience.com/news/openai-launches-voyager-program-giving-select-partners-gpt-a-16acfa4a)"
+  },
+  {
     "id": "2026-12-30-01-anthropic-14-day-speed-limit-pilot-model-8-capabilities-research",
     "title": "Anthropic Held Its New Model Out of Capabilities Research for 14 Days — and Says the Rule Could Not Be Fully Enforced",
     "excerpt": "Anthropic's first 14-day \"speed limit\" on using a new model to build more advanced AI: usage on capabilities work fell from 12% to 0.3% by its own count, with minor violations and unenforceable parts.",
