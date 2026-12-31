@@ -10,7 +10,81 @@
     <atom:link href="https://cloudcodetree.com/feed.xml" rel="self" type="application/rss+xml" />
     <description>Daily field notes on AI-assisted engineering.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 30 Dec 2026 15:08:00 +0000</lastBuildDate>
+    <lastBuildDate>Thu, 31 Dec 2026 04:03:00 +0000</lastBuildDate>
+    <item>
+      <title>Congress Wrote AI-Chip Export Controls Into Law Unanimously; Trump Won't Sign or Veto</title>
+      <link>https://www.timesofisrael.com/trump-to-tighten-chinas-access-to-american-ai-chips-beijing-threatens-retaliation/</link>
+      <guid isPermaLink="false">2026-12-31-02-export-controls-modernization-act-ai-chips-china-no-signature</guid>
+      <pubDate>Thu, 31 Dec 2026 12:20:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>News</category>
+      <category>Policy</category>
+      <category>Hardware</category>
+      <description>The Export Controls Modernization Act passed both chambers unanimously. Trump says he will neither sign nor veto it, so it becomes law after 10 days. Beijing is weighing rare-earth retaliation.</description>
+      <content:encoded><![CDATA[**Congress passed the Export Controls Modernization Act of 2026 unanimously; Trump says he won't sign or veto it, so it becomes law on its own, and Beijing is weighing rare-earth retaliation.**
+
+Per [Reuters via The Times of Israel](https://www.timesofisrael.com/trump-to-tighten-chinas-access-to-american-ai-chips-beijing-threatens-retaliation/), the bill strengthens controls on advanced AI chips and chipmaking equipment, gives Congress more oversight of chip exports, requires companies to track chips to prevent smuggling, and pushes allies to tighten equipment exports to China. [Android Headlines](https://www.androidheadlines.com/2026/12/trump-lets-ai-chip-export-control-bill-become-law.html) adds that it limits the administration's unilateral power to approve advanced-chip sales, requires notifying Congress of approvals, bans Nvidia Blackwell sales to China, requires location verification on exported chips and raises penalties.
+
+The politics shifted within days. On Dec 24 Trump said he would sign. By Dec 28 he said in a Truth Social post he would neither sign nor veto it, calling it "not necessary" and damaging to the China relationship. An unsigned, unvetoed bill becomes law after 10 days. China's embassy promised "resolute countermeasures," and Reuters reported Beijing is considering broad rare-earth export restrictions, possibly a ban. The Commerce Ministry's six-month trade-truce extension does not cover export controls.
+
+Caveat: the provisions come from press summaries, not the bill text, and we have not seen any Chinese measure actually enacted.
+
+**Why it matters:** Location-verification and tracking rules add compliance cost to every accelerator sold, and a rare-earth retaliation would hit chip and hardware supply; both feed into GPU prices and availability for anyone training or serving models.
+
+**Sources:** [Times of Israel / Reuters](https://www.timesofisrael.com/trump-to-tighten-chinas-access-to-american-ai-chips-beijing-threatens-retaliation/), [Android Headlines](https://www.androidheadlines.com/2026/12/trump-lets-ai-chip-export-control-bill-become-law.html)]]></content:encoded>
+    </item>
+    <item>
+      <guid isPermaLink="false">2026-12-31-01-attention-is-a-weighted-average-twelve-lines-numpy-causal-mask</guid>
+      <title>Attention Is a Weighted Average: Twelve Lines of NumPy and a Causal Mask Show How a Transformer Reads</title>
+      <link>https://jalammar.github.io/illustrated-transformer/</link>
+      <pubDate>Thu, 31 Dec 2026 04:03:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>Tutorial</category>
+      <category>AI Concepts</category>
+      <category>LLM</category>
+      <description>Write self-attention in a dozen lines of NumPy, print the weight matrix, and see why a causal mask makes chat models generate left to right. Paired with Jay Alammar's Illustrated Transformer.</description>
+      <content:encoded><![CDATA[**What you'll be able to do after this:** write self-attention in a dozen lines of NumPy and read its weight matrix, so "context window" and "causal mask" stop being vocabulary.
+
+**One resource:** Jay Alammar's [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/), written in 2018 for the original architecture from [Attention Is All You Need](https://arxiv.org/abs/1706.03762). Read it once, then run the code below beside it.
+
+- Each token becomes three vectors: a query (what I am looking for), a key (what I offer) and a value (what I hand over).
+- Scores are query-key dot products, divided by the square root of the key dimension. Alammar says this gives more stable gradients. Softmax turns each row into weights that sum to 1.
+- The output for a token is a weighted average of value vectors. Multi-head attention runs several of these side by side with separate weights and concatenates the results.
+
+**Walk-through** (needs only `numpy`; the weights are random, so the numbers show mechanics, not meaning):
+
+```python
+import numpy as np
+rng = np.random.default_rng(0)
+d = 4
+X = rng.normal(size=(3, d))                      # 3 tokens: "the cat sat"
+Wq, Wk, Wv = (rng.normal(size=(d, d)) for _ in range(3))
+Q, K, V = X @ Wq, X @ Wk, X @ Wv
+
+S = Q @ K.T / np.sqrt(d)                         # token-vs-token scores
+S[np.triu(np.ones((3, 3), bool), 1)] = -np.inf   # causal mask: no peeking ahead
+A = np.exp(S - S.max(1, keepdims=True))
+A /= A.sum(1, keepdims=True)                     # softmax per row
+print(A.round(2))
+out = A @ V                                      # weighted average of values
+```
+
+With this seed, the weight matrix prints as below. Row 0 can only see itself. Row 1 splits 0.61/0.39 between "the" and "cat". Row 2 puts 0.94 on "sat" itself. Every row sums to 1, and the upper triangle is zero because of the mask. That mask is why a chat model generates left to right.
+
+```
+[[1.   0.   0.  ]
+ [0.61 0.39 0.  ]
+ [0.05 0.01 0.94]]
+```
+
+**Try it:** delete the `np.sqrt(d)` division and raise `d` to 64. The rows saturate toward 0 and 1, which is the instability the scaling avoids.
+
+**Where this stops being the whole story:** the sketch has no positional information, no multiple heads, no feed-forward layer, and no trained weights. Cost grows with the square of sequence length, which is why long contexts are expensive to serve. Alammar's post covers the 2018 encoder-decoder design; current chat models are mostly decoder-only variants of it, which this post does not walk through.
+
+**Sources:** [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/) (Jay Alammar); [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (Vaswani et al.)]]></content:encoded>
+    </item>
     <item>
       <guid isPermaLink="false">2026-12-30-03-claude-3d-builds-printable-model-stress-test-one-part-at-a-time</guid>
       <title>Claude 3D Builds Designs Parts You Can Print. Its Stress Test Checks One Part at a Time</title>
@@ -5713,106 +5787,7 @@ At 95%, auto-compaction is a rescue operation: the model has been silently losin
 **Sources:** [agentsroom.dev: Claude Code auto-compact threshold](https://agentsroom.dev/blog/claude-code-auto-compact-threshold) · [DEV Community: Stop Claude Code from lobotomizing itself mid-task](https://dev.to/ianlpaterson/stop-claude-code-from-lobotomizing-itself-mid-task-15fl) · [levelup: Why I compact at 20 not 90](https://levelup.gitconnected.com/why-i-compact-my-ai-coding-agent-at-20-not-90-1a665c0c4e5d) · [GitHub issue #42149](https://github.com/anthropics/claude-code/issues/42149)
 ]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[AWS re:Invent Developer Keynote: Shared Kiro Crew Gives Teams One Persistent AI Coding Agent; Project C2 Pairs an LLM With a Theorem Prover to Catch Concurrency Bugs]]></title>
-    <link>https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise</link>
-    <guid isPermaLink="false">2026-12-03-07-aws-reinvent-shared-kiro-crew-project-c2-team-agent-theorem-prover</guid>
-    <pubDate>Thu, 03 Dec 2026 20:13:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[AWS re:Invent developer keynote: Shared Kiro Crew brings shared memory and skills to team AI coding agents; Project C2 uses theorem provers to find concurrency bugs LLMs miss.]]></description>
-    <category>AI</category>
-    <category>News</category>
-    <category>Agents</category>
-    <category>Developer Tools</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Two items from AWS's re:Invent developer keynote (Nov 30) not in the earlier round-up: Shared Kiro Crew brings shared persistent memory to team AI coding agent sessions; Project C2 combines an LLM with the Lean theorem prover to verify that code matches its intended behavior and find concurrency bugs that code review misses.**
-
-**Shared Kiro Crew**
-Kiro is AWS's AI coding agent (open-sourced August 2026). Shared Kiro Crew, launched November 30, extends the per-developer Crew model to whole engineering teams. A Shared Crew gets its own IAM Identity Center identity, shared memory (what it learned from past sessions — library preferences, naming conventions), shared skills (codified deployment steps, project-specific procedures), and persistent task checkpoints that survive restarts. Personal memories stay siloed from team memory. Access: everyone you add can see all sessions.
-
-**Why it matters:** This is the first AWS-native AI coding agent option with shared persistent context and permissions across a team — corrections stick for everyone, not just the developer who made them. The constraint is IAM Identity Center: this is a managed-org product, not a personal-account setup.
-
-**Project C2 (Code Confidence)**
-Project C2 reads a codebase and its documentation to infer intended behavior, then uses the Lean theorem prover to check whether the implementation matches. A mismatch is either a wrong inference (which the system refines) or a real bug. When it confirms a bug, C2 generates a test that exercises it and proposes a fix. Its preview focus is concurrency bugs — specifically race conditions and time-of-check/time-of-use (TOCTOU) vulnerabilities.
-
-AWS reports finding 800+ bugs across 22 popular open-source projects, including nine thread-safety issues in a single Rust profiling library. Access is gated (early preview). The 800-bug figure is AWS's own; eWeek notes no independent benchmark comparison against existing static analysis tools has been published.
-
-**Why it matters:** Concurrency bugs are the class LLM code review consistently misses because verifying them requires reasoning about interleaved execution, not just individual code paths. C2's approach (formal proof + generated reproduction test) is different from both LLM review and standard static analysis.
-
-**Sources:** [Amazon: Shared Kiro Crew](https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise) · [Kiro docs: shared crews](https://kiro.dev/docs/crew/shared-crews/) · [Amazon: Project C2](https://aboutamazon.com/news/aws/aws-project-c2-finds-bugs-ai-models-miss) · [The Next Web](https://thenextweb.com/news/aws-project-c2-ai-bug-finder) · [eWeek](https://www.eweek.com/news/aws-project-c2-bug-finder/)
-]]></content:encoded>
-  </item>
-  <item>
-    <title><![CDATA[Your Fine-Tuned Model Gets Better Scores on Your Training Data — Run lm-evaluation-harness on Base and Adapter to See What You Gained and What You Lost]]></title>
-    <link>https://github.com/EleutherAI/lm-evaluation-harness</link>
-    <guid isPermaLink="false">2026-12-03-06-lm-eval-harness-fine-tune-benchmark-delta-mmlu-hellaswag-lora-adapter</guid>
-    <pubDate>Thu, 03 Dec 2026 20:12:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[After fine-tuning, run lm_eval on both the base model and your LoRA adapter with the same benchmark tasks. The delta in acc_norm shows whether you specialized your model or degraded it.]]></description>
-    <category>AI</category>
-    <category>Tutorial</category>
-    <category>Fine-Tuning</category>
-    <category>HuggingFace</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Run `lm_eval` on your base model and your LoRA adapter with the same benchmark tasks; the delta in `acc_norm` across MMLU and Hellaswag shows whether you specialized your model or degraded it — a 2–3+ point general drop is a warning sign worth investigating before you ship.**
-
-**What you'll be able to do after this:**
-- Run automated benchmarks against any HuggingFace model or LoRA adapter checkpoint in one command
-- Compare base vs. fine-tuned scores to separate healthy specialization from catastrophic forgetting
-- Build a check into your fine-tuning loop so you don't deploy a model that regressed on general tasks
-
-After fine-tuning, you typically have one number: validation loss. That tells you whether training converged, not whether the model actually improved at your task — and it tells you nothing about whether it regressed on tasks it previously handled well. Catastrophic forgetting is real: a successful LoRA run can silently knock 5 points off MMLU while improving your specific task by 10.
-
-**Install**
-```bash
-pip install "lm_eval[hf]"
-```
-
-**Run on the base model**
-```bash
-lm_eval --model hf \
-  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct \
-  --tasks mmlu,hellaswag \
-  --device cuda:0 --batch_size 4 \
-  --output_path ./eval/base
-```
-
-**Run on your fine-tuned LoRA adapter**
-```bash
-lm_eval --model hf \
-  --model_args pretrained=unsloth/Llama-3.2-3B-Instruct,peft=./my_adapter_checkpoint \
-  --tasks mmlu,hellaswag \
-  --device cuda:0 --batch_size 4 \
-  --output_path ./eval/finetuned
-```
-The `peft=` argument loads a LoRA adapter via HuggingFace PEFT without merging weights. For a fully merged model checkpoint, use `pretrained=./merged_model` with no `peft=`.
-
-**Compare the delta**
-```python
-import json
-
-base = json.load(open('./eval/base/results.json'))['results']
-ft   = json.load(open('./eval/finetuned/results.json'))['results']
-
-for task in base:
-    b = base[task].get('acc_norm,none', base[task].get('acc,none', 0))
-    f = ft[task].get('acc_norm,none', ft[task].get('acc,none', 0))
-    print(f'{task}: {b:.3f} → {f:.3f}  Δ={f-b:+.3f}')
-```
-
-**What the delta means**
-- **Near-zero general delta + improved task-specific score**: healthy specialization — the fine-tune added capability without erasing general knowledge.
-- **2–3+ point drop on MMLU or Hellaswag**: catastrophic forgetting; consider reducing learning rate, adding more LoRA dropout, or using a smaller rank.
-- **Improved general benchmarks**: common with broad instruction-tuning; means the base was under-tuned for this task family.
-
-Always pair these general benchmarks with a **task-specific hold-out set** — examples the model never saw during training. A model that holds MMLU but fails your real use-case samples has the wrong training signal; this combination reveals that failure before deployment.
-
-**Limits**: Running all 57 MMLU subtasks takes 20–40 minutes on a single GPU; use `--tasks mmlu_stem` or `--tasks hellaswag` alone during iterative development. The `peft=` argument is in the HuggingFace backend only — older forks that use `hf-causal-experimental` as the model name use different syntax. Check the main README for the current adapter-loading argument before relying on community examples.
-
-**Sources:** [EleutherAI lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness) · [How to Evaluate an LLM: Benchmarks, Metrics, and Practical Workflows — machinelearningplus](https://machinelearningplus.com/nlp/llm-evaluation-benchmark-model/) · [LitGPT evaluation tutorial](https://github.com/Lightning-AI/litgpt/blob/main/tutorials/evaluation.md)
-]]></content:encoded>
-  </item>
-                                          
+                                              
   
   
 
