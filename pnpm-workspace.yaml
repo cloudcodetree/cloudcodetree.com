@@ -37,7 +37,11 @@ overrides:
   # wrangler>miniflare). Dev and build tools only; nothing ships to the site.
   # 7.1.2 over 7.1.0: three 7.1.x patches shipped within a day.
   'cross-spawn@>=7.0.0 <7.1.0': 7.1.2
-  'ws@>=8.0.0 <8.23.0': 8.23.1
+  # GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w and
+  # GHSA-25qv-j4h4-x525 (all high): ws <8.23.4, via wrangler>miniflare.
+  'ws@>=8.0.0 <8.23.4': 8.23.4
+  # GHSA-2xrw-5p2q-h55j (high): js-yaml 4.x <4.3.3, via eslint (lint only).
+  'js-yaml@>=4.0.0 <4.3.3': 4.3.3
 
 # Advisories with no patched release, accepted with a reason. Remove each entry
 # once a fixed version ships and an override above can replace it.
