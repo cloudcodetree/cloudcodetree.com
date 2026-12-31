@@ -1,5 +1,23 @@
 [
   {
+    "id": "2026-12-31-01-attention-is-a-weighted-average-twelve-lines-numpy-causal-mask",
+    "title": "Attention Is a Weighted Average: Twelve Lines of NumPy and a Causal Mask Show How a Transformer Reads",
+    "excerpt": "Write self-attention in a dozen lines of NumPy, print the weight matrix, and see why a causal mask makes chat models generate left to right. Paired with Jay Alammar's Illustrated Transformer.",
+    "author": "Chris Harper",
+    "date": "12-31-2026",
+    "publishedAt": "2026-12-31T04:03:00.000Z",
+    "tags": [
+      "AI",
+      "Tutorial",
+      "AI Concepts",
+      "LLM"
+    ],
+    "readTime": 3,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://jalammar.github.io/illustrated-transformer/",
+    "content": "**What you'll be able to do after this:** write self-attention in a dozen lines of NumPy and read its weight matrix, so \"context window\" and \"causal mask\" stop being vocabulary.\n\n**One resource:** Jay Alammar's [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/), written in 2018 for the original architecture from [Attention Is All You Need](https://arxiv.org/abs/1706.03762). Read it once, then run the code below beside it.\n\n- Each token becomes three vectors: a query (what I am looking for), a key (what I offer) and a value (what I hand over).\n- Scores are query-key dot products, divided by the square root of the key dimension. Alammar says this gives more stable gradients. Softmax turns each row into weights that sum to 1.\n- The output for a token is a weighted average of value vectors. Multi-head attention runs several of these side by side with separate weights and concatenates the results.\n\n**Walk-through** (needs only `numpy`; the weights are random, so the numbers show mechanics, not meaning):\n\n```python\nimport numpy as np\nrng = np.random.default_rng(0)\nd = 4\nX = rng.normal(size=(3, d))                      # 3 tokens: \"the cat sat\"\nWq, Wk, Wv = (rng.normal(size=(d, d)) for _ in range(3))\nQ, K, V = X @ Wq, X @ Wk, X @ Wv\n\nS = Q @ K.T / np.sqrt(d)                         # token-vs-token scores\nS[np.triu(np.ones((3, 3), bool), 1)] = -np.inf   # causal mask: no peeking ahead\nA = np.exp(S - S.max(1, keepdims=True))\nA /= A.sum(1, keepdims=True)                     # softmax per row\nprint(A.round(2))\nout = A @ V                                      # weighted average of values\n```\n\nWith this seed, the weight matrix prints as below. Row 0 can only see itself. Row 1 splits 0.61/0.39 between \"the\" and \"cat\". Row 2 puts 0.94 on \"sat\" itself. Every row sums to 1, and the upper triangle is zero because of the mask. That mask is why a chat model generates left to right.\n\n```\n[[1.   0.   0.  ]\n [0.61 0.39 0.  ]\n [0.05 0.01 0.94]]\n```\n\n**Try it:** delete the `np.sqrt(d)` division and raise `d` to 64. The rows saturate toward 0 and 1, which is the instability the scaling avoids.\n\n**Where this stops being the whole story:** the sketch has no positional information, no multiple heads, no feed-forward layer, and no trained weights. Cost grows with the square of sequence length, which is why long contexts are expensive to serve. Alammar's post covers the 2018 encoder-decoder design; current chat models are mostly decoder-only variants of it, which this post does not walk through.\n\n**Sources:** [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/) (Jay Alammar); [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (Vaswani et al.)"
+  },
+  {
     "id": "2026-12-30-03-claude-3d-builds-printable-model-stress-test-one-part-at-a-time",
     "title": "Claude 3D Builds Designs Parts You Can Print. Its Stress Test Checks One Part at a Time",
     "excerpt": "Anthropic's 3D Builds beta turns a description, photo or sketch into a model you can export as STL, 3MF or STEP. Its stress test is an estimate that checks single parts, not joints or tipping.",
