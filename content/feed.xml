@@ -12,6 +12,29 @@
     <language>en-us</language>
     <lastBuildDate>Thu, 31 Dec 2026 04:03:00 +0000</lastBuildDate>
     <item>
+      <title>Congress Wrote AI-Chip Export Controls Into Law Unanimously; Trump Won't Sign or Veto</title>
+      <link>https://www.timesofisrael.com/trump-to-tighten-chinas-access-to-american-ai-chips-beijing-threatens-retaliation/</link>
+      <guid isPermaLink="false">2026-12-31-02-export-controls-modernization-act-ai-chips-china-no-signature</guid>
+      <pubDate>Thu, 31 Dec 2026 12:20:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>News</category>
+      <category>Policy</category>
+      <category>Hardware</category>
+      <description>The Export Controls Modernization Act passed both chambers unanimously. Trump says he will neither sign nor veto it, so it becomes law after 10 days. Beijing is weighing rare-earth retaliation.</description>
+      <content:encoded><![CDATA[**Congress passed the Export Controls Modernization Act of 2026 unanimously; Trump says he won't sign or veto it, so it becomes law on its own, and Beijing is weighing rare-earth retaliation.**
+
+Per [Reuters via The Times of Israel](https://www.timesofisrael.com/trump-to-tighten-chinas-access-to-american-ai-chips-beijing-threatens-retaliation/), the bill strengthens controls on advanced AI chips and chipmaking equipment, gives Congress more oversight of chip exports, requires companies to track chips to prevent smuggling, and pushes allies to tighten equipment exports to China. [Android Headlines](https://www.androidheadlines.com/2026/12/trump-lets-ai-chip-export-control-bill-become-law.html) adds that it limits the administration's unilateral power to approve advanced-chip sales, requires notifying Congress of approvals, bans Nvidia Blackwell sales to China, requires location verification on exported chips and raises penalties.
+
+The politics shifted within days. On Dec 24 Trump said he would sign. By Dec 28 he said in a Truth Social post he would neither sign nor veto it, calling it "not necessary" and damaging to the China relationship. An unsigned, unvetoed bill becomes law after 10 days. China's embassy promised "resolute countermeasures," and Reuters reported Beijing is considering broad rare-earth export restrictions, possibly a ban. The Commerce Ministry's six-month trade-truce extension does not cover export controls.
+
+Caveat: the provisions come from press summaries, not the bill text, and we have not seen any Chinese measure actually enacted.
+
+**Why it matters:** Location-verification and tracking rules add compliance cost to every accelerator sold, and a rare-earth retaliation would hit chip and hardware supply; both feed into GPU prices and availability for anyone training or serving models.
+
+**Sources:** [Times of Israel / Reuters](https://www.timesofisrael.com/trump-to-tighten-chinas-access-to-american-ai-chips-beijing-threatens-retaliation/), [Android Headlines](https://www.androidheadlines.com/2026/12/trump-lets-ai-chip-export-control-bill-become-law.html)]]></content:encoded>
+    </item>
+    <item>
       <guid isPermaLink="false">2026-12-31-01-attention-is-a-weighted-average-twelve-lines-numpy-causal-mask</guid>
       <title>Attention Is a Weighted Average: Twelve Lines of NumPy and a Causal Mask Show How a Transformer Reads</title>
       <link>https://jalammar.github.io/illustrated-transformer/</link>
@@ -5734,36 +5757,7 @@ At 95%, auto-compaction is a rescue operation: the model has been silently losin
 **Sources:** [agentsroom.dev: Claude Code auto-compact threshold](https://agentsroom.dev/blog/claude-code-auto-compact-threshold) · [DEV Community: Stop Claude Code from lobotomizing itself mid-task](https://dev.to/ianlpaterson/stop-claude-code-from-lobotomizing-itself-mid-task-15fl) · [levelup: Why I compact at 20 not 90](https://levelup.gitconnected.com/why-i-compact-my-ai-coding-agent-at-20-not-90-1a665c0c4e5d) · [GitHub issue #42149](https://github.com/anthropics/claude-code/issues/42149)
 ]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[AWS re:Invent Developer Keynote: Shared Kiro Crew Gives Teams One Persistent AI Coding Agent; Project C2 Pairs an LLM With a Theorem Prover to Catch Concurrency Bugs]]></title>
-    <link>https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise</link>
-    <guid isPermaLink="false">2026-12-03-07-aws-reinvent-shared-kiro-crew-project-c2-team-agent-theorem-prover</guid>
-    <pubDate>Thu, 03 Dec 2026 20:13:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[AWS re:Invent developer keynote: Shared Kiro Crew brings shared memory and skills to team AI coding agents; Project C2 uses theorem provers to find concurrency bugs LLMs miss.]]></description>
-    <category>AI</category>
-    <category>News</category>
-    <category>Agents</category>
-    <category>Developer Tools</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Two items from AWS's re:Invent developer keynote (Nov 30) not in the earlier round-up: Shared Kiro Crew brings shared persistent memory to team AI coding agent sessions; Project C2 combines an LLM with the Lean theorem prover to verify that code matches its intended behavior and find concurrency bugs that code review misses.**
-
-**Shared Kiro Crew**
-Kiro is AWS's AI coding agent (open-sourced August 2026). Shared Kiro Crew, launched November 30, extends the per-developer Crew model to whole engineering teams. A Shared Crew gets its own IAM Identity Center identity, shared memory (what it learned from past sessions — library preferences, naming conventions), shared skills (codified deployment steps, project-specific procedures), and persistent task checkpoints that survive restarts. Personal memories stay siloed from team memory. Access: everyone you add can see all sessions.
-
-**Why it matters:** This is the first AWS-native AI coding agent option with shared persistent context and permissions across a team — corrections stick for everyone, not just the developer who made them. The constraint is IAM Identity Center: this is a managed-org product, not a personal-account setup.
-
-**Project C2 (Code Confidence)**
-Project C2 reads a codebase and its documentation to infer intended behavior, then uses the Lean theorem prover to check whether the implementation matches. A mismatch is either a wrong inference (which the system refines) or a real bug. When it confirms a bug, C2 generates a test that exercises it and proposes a fix. Its preview focus is concurrency bugs — specifically race conditions and time-of-check/time-of-use (TOCTOU) vulnerabilities.
-
-AWS reports finding 800+ bugs across 22 popular open-source projects, including nine thread-safety issues in a single Rust profiling library. Access is gated (early preview). The 800-bug figure is AWS's own; eWeek notes no independent benchmark comparison against existing static analysis tools has been published.
-
-**Why it matters:** Concurrency bugs are the class LLM code review consistently misses because verifying them requires reasoning about interleaved execution, not just individual code paths. C2's approach (formal proof + generated reproduction test) is different from both LLM review and standard static analysis.
-
-**Sources:** [Amazon: Shared Kiro Crew](https://aboutamazon.com/news/aws/kiro-crew-shared-ai-agent-enterprise) · [Kiro docs: shared crews](https://kiro.dev/docs/crew/shared-crews/) · [Amazon: Project C2](https://aboutamazon.com/news/aws/aws-project-c2-finds-bugs-ai-models-miss) · [The Next Web](https://thenextweb.com/news/aws-project-c2-ai-bug-finder) · [eWeek](https://www.eweek.com/news/aws-project-c2-bug-finder/)
-]]></content:encoded>
-  </item>
-                                            
+                                              
   
   
 
