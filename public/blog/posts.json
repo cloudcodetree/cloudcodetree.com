@@ -1,5 +1,23 @@
 [
   {
+    "id": "2027-01-01-01-banyan-ard-1-0-agents-find-open-data-variables-mcp",
+    "title": "Hugging Face's Banyan Lets Agents Find Public Data Variables Through MCP — Its Efficiency Numbers Are Self-Reported",
+    "excerpt": "Hugging Face published Agentic Resource Discovery 1.0, which now covers datasets, and Banyan, an MCP-reachable index of 125,000+ public data variables. The 65% wall-time cut is the authors' own test.",
+    "author": "Chris Harper",
+    "date": "01-01-2027",
+    "publishedAt": "2027-01-01T12:20:00.000Z",
+    "tags": [
+      "AI",
+      "News",
+      "Agents",
+      "MCP"
+    ],
+    "readTime": 2,
+    "image": "https://img.cloudcodetree.com/_default.png",
+    "imageSource": "https://huggingface.co/blog/agentic-resource-discovery",
+    "content": "**Hugging Face published ARD 1.0, a discovery format that now covers datasets as well as tools and skills, and Banyan, an index that lets an agent find the right public data variable and then query the publisher's live API.**\n\nAgentic Resource Discovery (ARD) is an open specification for finding MCP servers, agent cards, skills and APIs before calling them; the [IETF drafts](https://datatracker.ietf.org/doc/html/draft-bu-dawn-ard-architecture-00) from October are individual submissions, not a standard. [Hugging Face's post](https://huggingface.co/blog/agentic-resource-discovery) (Dec 30) adds datasets, a JSON-LD catalog entry format and federated search that keeps provenance. Banyan, built on it, indexes descriptions of 125,000+ variables from sources such as SEC EDGAR, the World Bank, Eurostat and the US Census, without copying the data, and is reachable over an MCP endpoint with no API key.\n\nThe authors report that on an 18-question test (five runs per model) Banyan cut wall time 65%, tokens 56% and cost 50% with equal or better accuracy. That is a small internal test with no independent validation.\n\nLimits the post itself names: coverage is a fixed set of sources, answers depend on publishers' APIs being up, and private or federated use means writing your own descriptions and hosting an ARD endpoint.\n\n**Why it matters:** If you build agents that answer questions from public data, discovery is becoming its own layer next to MCP; try it against your own questions before trusting the savings.\n\n**Sources:** [Hugging Face: Agentic Resource Discovery 1.0 and Banyan](https://huggingface.co/blog/agentic-resource-discovery), [IETF draft: ARD architecture](https://datatracker.ietf.org/doc/html/draft-bu-dawn-ard-architecture-00), [AWS: ARD open specification](https://aws.amazon.com/blogs/machine-learning/agentic-resource-discovery-ard-an-open-specification-for-agent-discovery/)"
+  },
+  {
     "id": "2026-12-31-04-cline-credits-end-jan-15-move-unattended-jobs-own-key",
     "title": "Cline's Hosted Credits End January 15 — Move Unattended Jobs to Your Own Key First",
     "excerpt": "Replit bought Cline on Dec 16 and the agent stays Apache 2.0, but Cline credits, ClinePass and the Cline provider reportedly end Jan 15, 2027. CI jobs on Cline credits will stop silently.",

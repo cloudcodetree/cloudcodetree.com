@@ -12,6 +12,29 @@
     <language>en-us</language>
     <lastBuildDate>Thu, 31 Dec 2026 04:03:00 +0000</lastBuildDate>
     <item>
+      <title>Hugging Face's Banyan Lets Agents Find Public Data Variables Through MCP — Its Efficiency Numbers Are Self-Reported</title>
+      <link>https://huggingface.co/blog/agentic-resource-discovery</link>
+      <guid isPermaLink="false">2027-01-01-01-banyan-ard-1-0-agents-find-open-data-variables-mcp</guid>
+      <pubDate>Fri, 01 Jan 2027 12:20:00 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>News</category>
+      <category>Agents</category>
+      <category>MCP</category>
+      <description>Hugging Face published Agentic Resource Discovery 1.0, which now covers datasets, and Banyan, an MCP-reachable index of 125,000+ public data variables. The 65% wall-time cut is the authors' own test.</description>
+      <content:encoded><![CDATA[**Hugging Face published ARD 1.0, a discovery format that now covers datasets as well as tools and skills, and Banyan, an index that lets an agent find the right public data variable and then query the publisher's live API.**
+
+Agentic Resource Discovery (ARD) is an open specification for finding MCP servers, agent cards, skills and APIs before calling them; the [IETF drafts](https://datatracker.ietf.org/doc/html/draft-bu-dawn-ard-architecture-00) from October are individual submissions, not a standard. [Hugging Face's post](https://huggingface.co/blog/agentic-resource-discovery) (Dec 30) adds datasets, a JSON-LD catalog entry format and federated search that keeps provenance. Banyan, built on it, indexes descriptions of 125,000+ variables from sources such as SEC EDGAR, the World Bank, Eurostat and the US Census, without copying the data, and is reachable over an MCP endpoint with no API key.
+
+The authors report that on an 18-question test (five runs per model) Banyan cut wall time 65%, tokens 56% and cost 50% with equal or better accuracy. That is a small internal test with no independent validation.
+
+Limits the post itself names: coverage is a fixed set of sources, answers depend on publishers' APIs being up, and private or federated use means writing your own descriptions and hosting an ARD endpoint.
+
+**Why it matters:** If you build agents that answer questions from public data, discovery is becoming its own layer next to MCP; try it against your own questions before trusting the savings.
+
+**Sources:** [Hugging Face: Agentic Resource Discovery 1.0 and Banyan](https://huggingface.co/blog/agentic-resource-discovery), [IETF draft: ARD architecture](https://datatracker.ietf.org/doc/html/draft-bu-dawn-ard-architecture-00), [AWS: ARD open specification](https://aws.amazon.com/blogs/machine-learning/agentic-resource-discovery-ard-an-open-specification-for-agent-discovery/)]]></content:encoded>
+    </item>
+    <item>
       <title>Cline's Hosted Credits End January 15 — Move Unattended Jobs to Your Own Key First</title>
       <link>https://www.replit.com/news/replit-acquires-cline</link>
       <guid isPermaLink="false">2026-12-31-04-cline-credits-end-jan-15-move-unattended-jobs-own-key</guid>
@@ -5661,28 +5684,7 @@ for task, effort in steps:
 
 **Sources:** [Anthropic: Steering thinking with adaptive effort — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [LiteLLM: Anthropic effort parameter](https://docs.litellm.ai/docs/providers/anthropic_effort.md) · [Vercel AI Gateway: Anthropic reasoning modes](https://vercel.com/docs/ai-gateway/models-and-providers/reasoning/anthropic)]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Anthropic Pauses Pre-Training of Its Next Frontier Model Until January — No Criteria for Lifting the Hold Have Been Published]]></title>
-    <link>https://www.adn.com/nation-world/2026/11/30/anthropic-delays-the-training-of-its-latest-ai-model-over-safety-concerns/</link>
-    <guid isPermaLink="false">2026-12-04-02-anthropic-next-model-pretraining-pause-safety-january</guid>
-    <pubDate>Fri, 04 Dec 2026 04:03:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[Dario Amodei's Nov 30 essay paused next frontier model pre-training for at least six weeks (restart: January at earliest), citing weight security and alignment. No clearing criteria were published.]]></description>
-    <category>AI</category>
-    <category>News</category>
-    <category>LLM</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Anthropic pushed back pre-training of its next frontier model by at least six weeks — restart in January at earliest — citing weight security and alignment; no clearing criteria have been published.**
-
-Dario Amodei's essay "We Must Pace the Frontier, Part 2" (November 30) also pauses general release of new frontier models while misuse classifiers improve, and adds a 14-day wait after training a capability-advancing model before using it to train the next. Amodei said no specific incident triggered the hold, and called it a proactive move. Anthropic also moved more than 100 staff to safety-related work.
-
-For engineers building on Claude: Claude Sonnet 5.5 and Opus 5.5 remain fully available — the pause is on new pre-training, not on existing API services.
-
-**Why it matters:** No new Claude API model before late January at the earliest; if safety progress is insufficient by then, the hold extends further. If your roadmap depends on a capability jump from a next-generation model, mid-Q1 2027 is now the earliest realistic target. Lock in your 5.5-based implementations rather than waiting for a date that cannot be scheduled around.
-
-**Sources:** [Dario Amodei: We Must Pace the Frontier, Part 2 — AP/ADN](https://www.adn.com/nation-world/2026/11/30/anthropic-delays-the-training-of-its-latest-ai-model-over-safety-concerns/) · [VentureBeat](https://venturebeat.com/security/anthropic-ceo-says-next-major-ai-model-will-be-delayed-for-6-weeks-to-improve-safety-what-does-it-mean-for-customers/) · [InfoWorld](https://www.infoworld.com/article/4255107/anthropic-pauses-frontier-model-releases-seeks-ai-regulation-2.html)]]></content:encoded>
-  </item>
-                                                  
+                                                    
   
   
 
