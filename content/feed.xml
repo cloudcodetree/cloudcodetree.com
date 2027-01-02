@@ -158,6 +158,47 @@ With this seed, the weight matrix prints as below. Row 0 can only see itself. Ro
 **Sources:** [The Illustrated Transformer](https://jalammar.github.io/illustrated-transformer/) (Jay Alammar); [Attention Is All You Need](https://arxiv.org/abs/1706.03762) (Vaswani et al.)]]></content:encoded>
     </item>
     <item>
+      <guid isPermaLink="false">2026-12-30-04-claude-5-6-check-stop-reason-structured-outputs-thinking-changes</guid>
+      <title>Check stop_reason Before You Parse: Three API Changes in Claude Opus 5.6 and Sonnet 5.6</title>
+      <link>https://claude.com/changelog/structured-outputs-v2</link>
+      <pubDate>Wed, 30 Dec 2026 20:30:14 +0000</pubDate>
+      <dc:creator>Chris Harper</dc:creator>
+      <category>AI</category>
+      <category>News</category>
+      <category>LLM</category>
+      <category>Developer Tools</category>
+      <description>Opus 5.6 and Sonnet 5.6 can return HTTP 200 with output that misses your schema. Sonnet 5.6 rejects thinking-off requests, and thinking summaries no longer stream. What to change in your code.</description>
+      <content:encoded><![CDATA[**Claude Opus 5.6 and Sonnet 5.6 can return output that misses your schema, with HTTP 200. Check `stop_reason` before you parse. Two thinking changes also need code updates.**
+
+All three changes shipped with the models on December 21, nine days before this post. Models numbered 5.5 or lower keep the old behavior. An alias or default fallback [won't move a schema request](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models#aliases-and-fallbacks) to 5.6.
+
+**1. A schema match is no longer guaranteed (both models).** The changelog calls it "[a breaking change](https://claude.com/changelog/structured-outputs-v2): the API no longer guarantees that a response matches your schema." It covers JSON outputs and strict tool use. A miss ends with a new stop reason, `schema_enforcement_failed`. [Per the docs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting#schema-enforcement-failed), `content` can be empty, the SDK doesn't retry, and you are billed. Amazon Bedrock returns a 400 instead. Batch results still say `succeeded`.
+
+```python
+if response.stop_reason == "end_turn":
+    text = [b.text for b in response.content if b.type == "text"][-1]
+    data = json.loads(text)
+else:  # schema_enforcement_failed, max_tokens, refusal...
+    print(f"No usable output: {response.stop_reason}")
+```
+
+On `schema_enforcement_failed`, discard the response, run none of its tool calls, and cap your retries. Run strict tools only when the stop reason is `tool_use`.
+
+**2. Thinking is always on in Sonnet 5.6.** Sonnet 5.5 let you skip up-front thinking with `thinking: {"type": "between_tools"}`. Sonnet 5.6 [returns a 400](https://claude.com/changelog/claude-sonnet-5-6-thinking-always-on) for it. Send `adaptive` and set `output_config.effort` to `low`. Thinking bills as output and counts toward `max_tokens`, so [raise that limit](https://platform.claude.com/docs/en/models/sonnet-5-6/migration-guide#thinking-off-use-cases): Anthropic suggests about 1,024 more for classifiers and chat, 16,000 for coding and agents. Responses can now open with a thinking block, so select text by type, as above.
+
+**3. Thinking summaries no longer stream (both models).** Each one [arrives when its thinking block finishes](https://claude.com/changelog/thinking-summaries-no-longer-stream). A live "thinking" panel will sit still until then. Response text still streams. The replacements, [thinking titles or an estimated token count](https://platform.claude.com/docs/en/build-with-claude/thinking/reference/blocks#summaries-that-dont-stream), are both in beta. Reset idle timeouts on every stream event, not only on text.
+
+**How often does a schema miss happen?** Anthropic says "rare" and gives no rate in these docs. Outside reports disagree. A Roboflow developer [saw about 7%](https://www.techcityauthority.com/2026/12/claude-5-6-drops-json-sche.html) on an image segmentation job. [Sulat](https://news.sulat.com/2026/12/23/claude-structured-outputs/) got none in 146 requests with simple schemas.
+
+**Your framework may hide it.** [LeanZero](https://leanzero.net/blog/claude-structured-outputs-schema-enforcement-failed) fed a simulated failure to several libraries. LangChain named the stop reason. LiteLLM 1.115.0 reported a normal `stop`. LiteLLM has [merged a fix](https://github.com/BerriAI/litellm/pull/60612), but it is not in 1.116.0, the stable release as of December 30.
+
+**Why it matters:** code that reads HTTP 200 as "valid JSON" now has a silent failure path. Add the check before you change the model ID. Then test it with the impossible schema on Anthropic's troubleshooting page, which fails on purpose and is billed.
+
+**Sources:** [Claude changelog: structured outputs](https://claude.com/changelog/structured-outputs-v2); [Claude changelog: thinking always on](https://claude.com/changelog/claude-sonnet-5-6-thinking-always-on); [Claude changelog: thinking summaries](https://claude.com/changelog/thinking-summaries-no-longer-stream); [Claude docs: troubleshooting structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/troubleshooting); [LeanZero](https://leanzero.net/blog/claude-structured-outputs-schema-enforcement-failed); [Sulat](https://news.sulat.com/2026/12/23/claude-structured-outputs/); [Tech City Authority](https://www.techcityauthority.com/2026/12/claude-5-6-drops-json-sche.html)]]></content:encoded>
+      <media:content url="https://assets.claude.com/445c59b8fedd1e584c43993462678567a4beadc7.png?rect=0%2C72%2C3840%2C2016&amp;w=1200&amp;h=630&amp;fit=crop" medium="image"/>
+      <media:thumbnail url="https://assets.claude.com/445c59b8fedd1e584c43993462678567a4beadc7.png?rect=0%2C72%2C3840%2C2016&amp;w=1200&amp;h=630&amp;fit=crop"/>
+    </item>
+    <item>
       <guid isPermaLink="false">2026-12-30-03-claude-3d-builds-printable-model-stress-test-one-part-at-a-time</guid>
       <title>Claude 3D Builds Designs Parts You Can Print. Its Stress Test Checks One Part at a Time</title>
       <link>https://claude.com/resources/articles/claude-3d-builds</link>
@@ -5619,72 +5660,7 @@ export default [
 **Sources:** [Frontend Masters: AI-Generated UI Is Inaccessible by Default](https://frontendmasters.com/blog/ai-generated-ui-is-inaccessible-by-default/) · [Playwright: Accessibility testing with axe-core](https://playwright.dev/docs/accessibility-testing) · [DEV: We Ran axe-core on AI-Generated UI Code — the Findings Surprised Us](https://dev.to/agentkit/we-ran-axe-core-on-ai-generated-ui-code-the-findings-surprised-us-111m)
 ]]></content:encoded>
   </item>
-  <item>
-    <title><![CDATA[Your Claude 5 Agent Still Sets thinking: {budget_tokens: N} — That API Is Gone; Switch to output_config.effort and Set Thinking Intensity Per Step]]></title>
-    <link>https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking</link>
-    <guid isPermaLink="false">2026-12-04-03-adaptive-thinking-output-config-effort-claude-5-agent-steps</guid>
-    <pubDate>Fri, 04 Dec 2026 04:04:00 +0000</pubDate>
-    <dc:creator>Chris Harper</dc:creator>
-    <description><![CDATA[Claude 5 models don't accept thinking: {budget_tokens: N}. The new interface is output_config: {effort: "auto"|"low"|"high"|"xhigh"|"max"}. Here's the migration and how to set effort per agent step.]]></description>
-    <category>AI</category>
-    <category>Workflow</category>
-    <category>Claude Code</category>
-    <category>Best Practices</category>
-    <category>Building AI Products</category>
-    <content:encoded><![CDATA[**Claude 5 models don't accept `thinking: {budget_tokens: N}` — that API is for Claude 4. The new interface is `output_config: {"effort": "auto" | "low" | "high" | "xhigh" | "max"}` and the model decides whether and how much to think at each effort level.**
-
-If you upgraded from `claude-sonnet-4-6` to `claude-sonnet-5-5` and kept the same `budget_tokens` block, you are likely getting a 400 or falling back to no thinking at all. The old and new interfaces are not compatible.
-
-**Migration:**
-
-```python
-# Old (Claude 4 / budget_tokens — fails on Claude 5)
-response = client.messages.create(
-    model="claude-sonnet-5-5",
-    thinking={"type": "enabled", "budget_tokens": 8000},
-    max_tokens=16000,
-    messages=messages,
-)
-
-# New (Claude 5 — adaptive thinking, model decides how much to think)
-response = client.messages.create(
-    model="claude-sonnet-5-5",
-    output_config={"effort": "auto"},  # or "low", "high", "xhigh", "max"
-    max_tokens=16000,
-    messages=messages,
-)
-```
-
-**Effort levels:**
-- `"auto"` — model decides whether to think and how much. Good default; use this unless you have a cost or quality problem.
-- `"low"` — minimal thinking, faster and cheaper. Right for routing decisions, simple classification, or steps where you have measured that thinking does not improve quality.
-- `"high"` / `"xhigh"` / `"max"` — progressively more thinking tokens. Reserve `"max"` for the hardest steps in your pipeline. `"max"` costs significantly more — test on a sample set before enabling at scale.
-
-**Agent-workflow pattern — set effort per step, not globally:**
-
-Not every step in an agent pipeline has the same difficulty. A file-routing decision runs fine at `"low"`. A multi-document synthesis step benefits from `"high"` or `"xhigh"`.
-
-```python
-steps = [
-    ("route files to agents",          "low"),
-    ("generate implementation plan",    "xhigh"),
-    ("write unit tests for the plan",   "auto"),
-    ("synthesize final report",         "high"),
-]
-for task, effort in steps:
-    response = client.messages.create(
-        model="claude-sonnet-5-5",
-        output_config={"effort": effort},
-        max_tokens=16000,
-        messages=[{"role": "user", "content": task}],
-    )
-```
-
-**Limits:** `output_config.effort` requires Claude 4.6 or later; Opus 4.5 needs an `effort-2025-11-24` beta header and is being retired January 22, 2027. Interleaved thinking (thinking mid-tool-call) only activates at `"high"` and above. When using `tool_choice: required` with high effort, thinking tokens fire before the tool call and add cost — test on a sample first. `output_config` cannot be combined with the deprecated `structured_output` parameter; use LangChain's `.with_structured_output()` as an alternative.
-
-**Sources:** [Anthropic: Steering thinking with adaptive effort — platform.claude.com](https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking) · [LiteLLM: Anthropic effort parameter](https://docs.litellm.ai/docs/providers/anthropic_effort.md) · [Vercel AI Gateway: Anthropic reasoning modes](https://vercel.com/docs/ai-gateway/models-and-providers/reasoning/anthropic)]]></content:encoded>
-  </item>
-                                                    
+                                                      
   
   
 
